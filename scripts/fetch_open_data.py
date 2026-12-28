@@ -1206,6 +1206,17 @@ SOURCES = [
         'direct_url': 'https://www.donneesquebec.ca/recherche/dataset/ec849ced-33e2-48b2-870f-892fb303d7a8/resource/a77c7f07-4e7c-43ab-b848-fd146cc751b4/download/vdq-schemagrandeaffectation.geojson',
         'portal_url': 'https://www.donneesquebec.ca/recherche/dataset/grandes-affectations-du-territoire',
     },
+    # --- v2.4 StatCan 2021 Census Profile CT (98-401-X2021007) ---
+    {
+        'id': 'statcan_98401_ct_2021',
+        'metro': 'national',
+        'group': 'v24_ct_prices',
+        'target': 'v24/ct_housing_2021.json',
+        'label': 'Statistics Canada 2021 Census Profile — Census Tracts (98-401-X2021007: values, tenure, condo, shelter stress)',
+        'license': 'Statistics Canada Open Licence',
+        'direct_url': None,
+        'portal_url': 'https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/details/download-telecharger.cfm?Lang=E',
+    },
 ]
 
 

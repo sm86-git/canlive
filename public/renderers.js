@@ -220,13 +220,18 @@
 
         if (c.medianDwellingValue) {
           const isAssess = h && h.dwellingValueScope === 'neighbourhood_assessment_2026';
+          const isCt21 = h && h.dwellingValueScope === 'census_tract_2021';
           const vLabel = isAssess
             ? (isFr ? 'Médiane d’évaluation municipale 2026' : '2026 municipal assessment median')
+            : isCt21
+            ? (isFr ? 'Médiane SR Recensement 2021' : '2021 CT census median')
             : (isFr ? 'Valeur médiane déclarée' : 'Owner-estimated median value');
           const vScope = isAssess
             ? (h.priceSamples ? (isFr ? ` (${h.priceSamples.all.toLocaleString()} parcelles)` : ` (${h.priceSamples.all.toLocaleString()} parcels)`) : '')
+            : isCt21
+            ? (h.ctCountPrice ? (isFr ? ` (${h.ctCountPrice} SR)` : ` (${h.ctCountPrice} CT${h.ctCountPrice === 1 ? '' : 's'})`) : '')
             : (h && h.dwellingValueScope ? ` (${escapeHtml(h.dwellingValueScope)})` : '');
-          const rangeTxt = isAssess && h.priceRange && h.priceRange.p25 && h.priceRange.p75
+          const rangeTxt = (isAssess || isCt21) && h.priceRange && h.priceRange.p25 && h.priceRange.p75
             ? (isFr
                 ? ` · Écart P25–P75 ${Math.round(h.priceRange.p25 / 1000).toLocaleString()}–${Math.round(h.priceRange.p75 / 1000).toLocaleString()} k$`
                 : ` · IQR $${Math.round(h.priceRange.p25 / 1000).toLocaleString()}k–$${Math.round(h.priceRange.p75 / 1000).toLocaleString()}k`)

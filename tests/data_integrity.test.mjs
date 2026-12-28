@@ -420,7 +420,7 @@ test('v2.1 CMHC 2026 polygon crosswalk, strict rentStatus, YRT/DRT GTA routing, 
       if (h.rentScope === 'cma') {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} CMA fallback must not be labelled high confidence`);
       }
-      if (!['neighbourhood', 'neighbourhood_census_2021', 'neighbourhood_assessment_2026'].includes(h.dwellingValueScope)) {
+      if (!['neighbourhood', 'neighbourhood_census_2021', 'census_tract_2021', 'neighbourhood_assessment_2026'].includes(h.dwellingValueScope)) {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} flat municipal/CMA price (${h.dwellingValueScope}) must not be labelled high confidence`);
       }
       assert.ok(h.evidence && h.evidence.income && h.evidence.rent && h.evidence.price, `${spec.id}:${n.id} missing housing.evidence`);
@@ -498,4 +498,43 @@ test('v2.3 Halifax/Montréal 2026 assessments, Toronto local structure prices, Q
       }
     }
   }
+});
+
+test('v2.4 StatCan 2021 CT profile (98-401-X2021007) enriches remaining metros without overwriting 2026 assessments', () => {
+  const minDistinctAll = {
+    gta: 120,
+    vancouver: 38,
+    montreal: 30,
+    calgary: 180,
+    ottawa: 70,
+    halifax: 16,
+    edmonton: 195,
+    hamilton: 40,
+    quebec: 30,
+    winnipeg: 150
+  };
+  let localCount = 0;
+  for (const spec of EXPECTED_METROS) {
+    const p = spec.id === 'gta'
+      ? path.join(ROOT, 'data', 'gta-real.json')
+      : path.join(ROOT, 'data', 'metros', `${spec.id}-real.json`);
+    const ns = JSON.parse(fs.readFileSync(p, 'utf8')).neighbourhoods;
+    const distinct = new Set(ns.map((n) => n.census.medianDwellingValue).filter(Boolean)).size;
+    assert.ok(distinct >= minDistinctAll[spec.id], `${spec.id}: distinct medianDwellingValue=${distinct} < ${minDistinctAll[spec.id]}`);
+    for (const n of ns) {
+      const sc = (n.housing && n.housing.dwellingValueScope) || '';
+      if (['neighbourhood_assessment_2026', 'neighbourhood_census_2021', 'census_tract_2021'].includes(sc)) {
+        localCount++;
+      }
+    }
+  }
+  assert.ok(localCount >= 1440, `Expected >= 1440/1463 areas with local price scope, got ${localCount}`);
+
+  // Confirm 2026 municipal assessments were preserved untouched
+  const cal = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'calgary-real.json'), 'utf8')).neighbourhoods;
+  assert.equal(cal.filter((n) => n.housing.dwellingValueScope === 'neighbourhood_assessment_2026').length, 215);
+  const hfx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'halifax-real.json'), 'utf8')).neighbourhoods;
+  assert.equal(hfx.filter((n) => n.housing.dwellingValueScope === 'neighbourhood_assessment_2026').length, 16);
+  const mtl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'montreal-real.json'), 'utf8')).neighbourhoods;
+  assert.equal(mtl.filter((n) => n.housing.dwellingValueScope === 'neighbourhood_assessment_2026').length, 19);
 });

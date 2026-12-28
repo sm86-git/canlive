@@ -6,7 +6,7 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
-  const DATA_V = '20261228a';
+  const DATA_V = '20261228b';
 
   const state = {
     metroId: 'gta',

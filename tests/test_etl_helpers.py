@@ -313,5 +313,58 @@ class TestV23DataHelpers(unittest.TestCase):
         self.assertFalse(v23_mod.calibrate_toronto_structure_record(non_to))
 
 
+v24_spec = importlib.util.spec_from_file_location(
+    'enrich_v24_ct_prices',
+    os.path.join(ROOT, 'scripts', 'enrich_v24_ct_prices.py'),
+)
+v24_mod = importlib.util.module_from_spec(v24_spec)
+v24_spec.loader.exec_module(v24_mod)
+
+
+class TestV24CtPricesHelpers(unittest.TestCase):
+    def test_apply_ct_preserves_2026_assessments_and_upgrades_muni_areas(self):
+        cts = [
+            {'ten_tot': 1000, 'ten_own': 700, 'ten_rnt': 300, 'cnd_tot': 1000, 'cnd_yes': 250, 'cnd_no': 750,
+             'st_tot': 1000, 'st_det': 400, 'st_semi': 100, 'st_row': 100, 'st_dup': 50, 'st_apt_lt5': 150, 'st_apt_5p': 200,
+             'own_hh': 700, 'own_stress': 22.0, 'med_val': 850000, 'rnt_hh': 300, 'rnt_stress': 38.0},
+            {'ten_tot': 800, 'ten_own': 500, 'ten_rnt': 300, 'cnd_tot': 800, 'cnd_yes': 200, 'cnd_no': 600,
+             'st_tot': 800, 'st_det': 300, 'st_semi': 50, 'st_row': 50, 'st_dup': 50, 'st_apt_lt5': 150, 'st_apt_5p': 200,
+             'own_hh': 500, 'own_stress': 25.0, 'med_val': 750000, 'rnt_hh': 300, 'rnt_stress': 42.0},
+        ]
+        # Municipal area gets CT prices + tenure + condo + stress
+        muni = {
+            'region': 'Ottawa',
+            'census': {'medianIncome': 100000, 'medianDwellingValue': 600000},
+            'housing': {
+                'incomeScope': 'census_tract', 'rentScope': 'zone',
+                'rentStatus': {'br2': 'observed'}, 'rentQuality': {'br2': 'a'},
+                'dwellingValueScope': 'municipality', 'confidence': 'medium',
+            },
+        }
+        ua, up = v24_mod.apply_ct_aggregate_to_area(muni, cts, ratio=1.30)
+        self.assertTrue(ua and up)
+        self.assertEqual(muni['housing']['dwellingValueScope'], 'census_tract_2021')
+        self.assertEqual(muni['housing']['tenureScope'], 'census_tract')
+        self.assertEqual(muni['housing']['condoScope'], 'census_tract')
+        self.assertEqual(muni['census']['medianDwellingValue'], 808000)
+        self.assertEqual(muni['housing']['confidence'], 'high')
+
+        # 2026 municipal assessment price MUST NOT be overwritten
+        assessed = {
+            'region': 'Calgary',
+            'census': {'medianIncome': 100000, 'medianDwellingValue': 620000},
+            'housing': {
+                'incomeScope': 'census_tract', 'rentScope': 'zone',
+                'rentStatus': {'br2': 'observed'}, 'rentQuality': {'br2': 'a'},
+                'dwellingValueScope': 'neighbourhood_assessment_2026', 'confidence': 'high',
+            },
+        }
+        ua2, up2 = v24_mod.apply_ct_aggregate_to_area(assessed, cts, ratio=1.30)
+        self.assertTrue(ua2)
+        self.assertFalse(up2)
+        self.assertEqual(assessed['census']['medianDwellingValue'], 620000)
+        self.assertEqual(assessed['housing']['dwellingValueScope'], 'neighbourhood_assessment_2026')
+
+
 if __name__ == '__main__':
     unittest.main()
