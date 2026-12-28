@@ -4,13 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>canlive — Canadian Livability &amp; Neighbourhood Explorer (GTA, Vancouver, Montréal, Calgary, Ottawa &amp; Halifax)</title>
-  <meta name="description" content="Explore and compare 708 official neighbourhoods, boroughs, wards, communities, and municipalities across 6 Canadian metros using real Statistics Canada, CMHC, Police CSI, Ontario EQAO, BC FSA/Grad, Alberta PAT/Diploma, GTFS, and Environment Canada open data." />
+  <meta name="description" content="Explore and compare 1,463 official neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across 10 Canadian metros using official Statistics Canada, CMHC, Police CSI, provincial exam, GTFS, and Environment Canada open data." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F5C6E'/%3E%3Cpath d='M16 6l8 18-8-4.5L8 24z' fill='%23F7F6F2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261227t" />
+  <link rel="stylesheet" href="./styles.css?v=20261227u" />
 </head>
 <body>
   <header class="topbar" role="banner">
@@ -70,7 +70,7 @@
             type="search"
             id="search-input"
             class="search-input"
-            placeholder="Search area, high school, GO/TTC station, or park..."
+            placeholder="Search area, school, station, or park..."
             autocomplete="off"
           />
         </div>
@@ -180,7 +180,7 @@
         </div>
       </section>
 
-      <!-- Panel 4: Household Affordability Budget (v1.5) -->
+      <!-- Panel 4: Household Affordability Budget -->
       <section class="sidebar-panel" id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
         <div class="control-section">
           <div class="section-head">
@@ -223,8 +223,14 @@
             </div>
 
             <div class="mode-row" style="margin-top:4px">
-              <span class="mode-label" style="width:auto;margin-right:8px">Commuters</span>
-              <div class="segmented-ctrl" id="budget-commuters" role="group" aria-label="Household commuters and earners">
+              <span class="mode-label" style="width:auto;margin-right:8px">Earners</span>
+              <div class="segmented-ctrl" id="budget-earners" role="group" aria-label="Income earners">
+                <button type="button" class="seg-btn active" data-earners="1">1</button>
+                <button type="button" class="seg-btn" data-earners="2">2</button>
+              </div>
+              <span class="mode-label" style="width:auto;margin:0 8px 0 12px">Commuters</span>
+              <div class="segmented-ctrl" id="budget-commuters" role="group" aria-label="Commuting household members">
+                <button type="button" class="seg-btn" data-commuters="0" title="Remote (no commute cost)">0</button>
                 <button type="button" class="seg-btn active" data-commuters="1">1</button>
                 <button type="button" class="seg-btn" data-commuters="2">2</button>
               </div>
@@ -251,9 +257,9 @@
     </aside>
 
     <!-- Right Map & Dossier Stage -->
-    <section class="stage" aria-label="Interactive GTA choropleth map and area dossier">
+    <section class="stage" aria-label="Interactive choropleth map and area dossier">
       <div class="map-shell">
-        <div id="gta-map" class="gta-map" aria-label="Interactive choropleth map of all 278 Greater Toronto Area polygons"></div>
+        <div id="gta-map" class="gta-map" aria-label="Interactive choropleth map of official metro areas"></div>
 
         <div class="map-legend" aria-label="Anchored fit score legend">
           <div class="legend-title">Anchored Fit Score</div>
@@ -294,7 +300,7 @@
             <span class="overlay-dot" style="background:#0F5C6E"></span>
             Elementary Schools
           </button>
-          <button type="button" class="overlay-pill" data-overlay="highSchools" aria-pressed="false" title="Public &amp; Catholic high schools across all 6 Canadian metros (Gr. 9 Math &amp; Gr. 10 OSSLT EQAO in Ontario)">
+          <button type="button" class="overlay-pill" data-overlay="highSchools" aria-pressed="false" title="Public &amp; Catholic high schools across all 10 Canadian metros (Gr. 9 Math &amp; Gr. 10 OSSLT EQAO in Ontario)">
             <span class="overlay-dot" style="background:#6D28D9"></span>
             High Schools
           </button>
@@ -302,10 +308,10 @@
       </div>
 
       <!-- Area Dossier Drawer -->
-      <article class="dossier" id="dossier-panel" aria-live="polite" aria-label="Selected GTA area details">
+      <article class="dossier" id="dossier-panel" aria-live="polite" aria-label="Selected area details">
         <div class="dossier-empty" id="dossier-empty">
-          <h1>278 official GTA neighbourhoods, wards &amp; towns backed by real Canadian open data.</h1>
-          <p>Explore all 158 Toronto neighbourhoods alongside sub-city neighbourhoods and wards in Mississauga, Brampton, Oakville, Burlington, Markham, Vaughan, Richmond Hill, Pickering, Whitby, and Ajax—plus all 14 outer 905 municipalities.</p>
+          <h1>1,463 official areas across 10 Canadian metros, built on open government data.</h1>
+          <p>Compare neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across GTA, Metro Vancouver, Greater Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg.</p>
           <div class="quick-picks" id="quick-picks"></div>
         </div>
         <div class="dossier-content" id="dossier-content" hidden></div>
@@ -319,7 +325,7 @@
       <header class="modal-header">
         <div>
           <h2 id="compare-modal-title">Side-by-Side Area Comparison</h2>
-          <p class="modal-subtitle">Verified open-data figures alongside anchored fit scores. Geographic scale (Neighbourhood, Ward, Community, Municipality) is labelled explicitly.</p>
+          <p class="modal-subtitle">Open-data figures alongside anchored fit scores. Geographic scale (Neighbourhood, Quartier, Ward, Community, Municipality) is labelled explicitly.</p>
         </div>
         <button type="button" class="icon-close" data-close="compare-modal" aria-label="Close comparison">&times;</button>
       </header>
@@ -333,7 +339,7 @@
       <header class="modal-header">
         <div>
           <h2 id="method-modal-title">Open Data Sources &amp; Scoring Methodology</h2>
-          <p class="modal-subtitle">278 official GTA polygons (158 Toronto neighbourhoods + 106 sub-city 905 neighbourhoods/wards across 10 major cities + 14 outer municipalities) plus 430 areas across Vancouver, Montréal, Calgary, Ottawa &amp; Halifax ingested directly from public government feeds.</p>
+          <p class="modal-subtitle">1,463 official areas across 10 Canadian metros (GTA, Vancouver, Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg) built from federal, provincial, and municipal open data.</p>
         </div>
         <button type="button" class="icon-close" data-close="method-modal" aria-label="Close methodology">&times;</button>
       </header>
@@ -344,16 +350,16 @@
         <h3>2. Sub-City 905 Granularity &amp; Scale Transparency</h3>
         <p><strong>canlive</strong> maps official sub-city boundaries across <strong>10 major 905 cities</strong> (Mississauga, Brampton, Burlington, Oakville, Markham, Vaughan, Richmond Hill, Pickering, Whitby, Ajax) alongside Toronto's 158 neighbourhoods and 14 outer towns. For every sub-city 905 polygon, <strong>schools (2024–25 EQAO &amp; value-add), GO/TTC rapid transit, public parks, acute hospitals, and airport proximity radius zones (screening proxy)</strong> are spatially joined to that exact polygon. Municipal-level 2021 Census income, structural dwelling mix, and shelter stress are transparently labelled as citywide rather than fabricated at the ward level.</p>
 
-        <h3>3. Key Methodological Safeguards</h3>
+        <h3>3. Methodological Safeguards</h3>
         <ul>
-          <li><strong>Housing Precision (CT Income, CMHC Oct 2026 Zones &amp; Tenure/Condo Split):</strong> Housing scores use CMHC October 2026 zone-level rents by bedroom category (Studio, 1BR, 2BR, 3BR+), vacancy rates, and rental condo rents where published — never mixing 2021 Census rents with current surveys. Sub-city household income and population are spatially joined from Statistics Canada 2021 Census Tracts (<code>98-10-0014</code>, <code>98-10-0058</code>). Legal tenure (<code>98-10-0240</code>), condominium status (<code>98-10-0256</code> / Toronto 158-model), owner-estimated median dwelling values (<code>98-10-0257</code>), and structural dwelling type are tracked separately with explicit <code>High / Medium / Low</code> confidence badges.</li>
-          <li><strong>Multi-Agency GTFS &amp; OSM Routing:</strong> Preset workplace anchors across all 6 metros use Reverse Connection Scan Algorithm (RCSA) morning-peak transit routing across 11 official GTFS agencies (08:15–09:00 weekday arrivals, ≤3 transfers, cross-agency footpath transfers) alongside OpenStreetMap/OSRM road-network driving durations (+22% peak corridor calibration) loaded on demand per metro. User-picked custom workplace areas continue to label straight-line heuristics explicitly.</li>
-          <li><strong>Rapid Transit Overlays, Parks GIS &amp; Local Amenities:</strong> Enables GTFS rapid transit line and station overlays across all 6 metros (SkyTrain/WCE/SeaBus, STM Métro/exo Rail, CTrain, O-Train, Halifax Ferries/Corridor Bus). Ingests municipal and regional park polygons for Calgary (223/223), Ottawa (115/115), Halifax (16/16), Vancouver (38/42), and Montréal (27/34), keeping regional-only suburban/demerged cities without matched polygons as <code>null</code> (neutral 50/100). Spatially joins 83,336 Statistics Canada Proximity Measures Database (PMD, Cat. 17-26-0002) Dissemination Blocks across all 708 areas for population-weighted grocery, pharmacy, healthcare, childcare, park, and library walking accessibility.</li>
-          <li><strong>Household Affordability Calculator:</strong> Pure client-side monthly cost calculator (<code>public/affordability.js</code>) combining CMHC Oct 2026 zone rents, owner-estimated values, 2026 municipal property tax rates, GTFS/OSM commute costs, Canadian semi-annual mortgage compounding, $1.5M CMHC insured-mortgage rules, OSFI B-20 stress testing (<code>max(5.25%, rate + 2%)</code>, GDS ≤ 39%), and 2026 federal/provincial net take-home estimates. Planning estimates only — not mortgage pre-approval or tax advice.</li>
-          <li><strong>Official Open-Government Provincial Exam Data (ON, BC &amp; AB):</strong> Uses official Open-Government-Licensed datasets directly (no proprietary third-party rankings). In Ontario (GTA &amp; Ottawa), fits separate Elementary (Gr. 3/6: <span id="method-ols-eq"></span>) and Secondary (Gr. 9 Math &amp; Gr. 10 OSSLT: <span id="method-hs-ols-eq"></span>) OLS value-add models. Metro Vancouver uses BC FSA (Gr. 4/7) &amp; Graduation Assessments (Gr. 10/12); Calgary uses Alberta PAT (Gr. 6/9) &amp; Diploma Exams. Montréal &amp; Halifax display official public secondary directories with transparent neutral scoring (50/100).</li>
-          <li><strong>Unified 2025 Crime Severity Scale:</strong> Toronto's 158 neighbourhoods use official 2025 TPS rates calibrated to Toronto's official StatCan 2025 CSI (60.0); York Region's 9 municipalities use 48,009 official 2024 York Regional Police occurrences per capita calibrated to York's official StatCan 2025 CSI (50.3); Peel (59.4), Halton (30.6), Caledon OPP (38.9), and Durham (43.2) use official 2025 StatCan Police Service CSI.</li>
-          <li><strong>Hard Deal-Breaker Guardrails &amp; Missing-Data Safety:</strong> Breaching any enabled guardrail (including min Elementary or High School exam score) vetoes the area outright instead of averaging away flaws. Unmatched municipal park polygon GIS feeds (11 regional-only suburban/demerged municipalities) are never coerced to zero and do not falsely trigger minimum parkland vetoes.</li>
-          <li><strong>Airport Proximity Radius Proxy:</strong> Airport flags represent simple distance-radius screening zones around major terminals — not official NAV CANADA runway flight tracks or Transport Canada NEF noise contours.</li>
+          <li><strong>Housing Precision (Official CMHC 2026 Polygons &amp; Strict Unavailable States):</strong> Rental zones across all 1,463 areas are assigned via official CMHC HMIP 2026 <code>Survey_Zone</code> polygons (191 polygons) population-weighted by 124,542 Statistics Canada PMD Dissemination Blocks — preserving multi-zone weights. Suppressed bedroom cells remain strictly <code>null</code> (never replaced with 2BR rent). Missing purchase prices never fall back to hardcoded defaults. Multi-axis confidence badges reserve <code>high</code> strictly for areas with neighbourhood/CT income, observed zone-level CMHC rent (a/b), and neighbourhood-level purchase prices.</li>
+          <li><strong>Multi-Agency GTFS &amp; OSM Routing:</strong> Preset workplace anchors across all 10 metros use Reverse Connection Scan Algorithm (RCSA) morning-peak transit routing across 17 official GTFS agencies (including YRT and DRT in the GTA), each evaluated on a single concrete mid-week service date (avoiding holiday-week schedules where regular dates exist), alongside OpenStreetMap/OSRM road-network driving durations (+22% peak calibration). Strict <code>Transit</code> mode never substitutes driving when no AM-peak GTFS route exists; substitution occurs only under <code>Fastest</code>.</li>
+          <li><strong>Rapid Transit Overlays, Parks GIS &amp; Local Amenities:</strong> GTFS rapid transit line and station overlays cover all 10 metros (36 GeoJSON overlays total). Municipal and regional park polygons cover GTA (278/278), Calgary (223/223), Ottawa (115/115), Halifax (16/16), Edmonton (304/304), Hamilton (209/209), Winnipeg (207/207), Vancouver (40/42), and Montréal (27/34); the 44 unmatched areas remain <code>null</code> (neutral 50/100). Spatially joins 105,421 matched Statistics Canada Proximity Measures Database (PMD, Cat. 17-26-0002) Dissemination Blocks for walkable daily amenity access.</li>
+          <li><strong>Household Affordability Calculator:</strong> Pure client-side monthly cost calculator (<code>public/affordability.js</code>) with independent <code>Earners</code> (1|2) and <code>Commuters</code> (0 Remote | 1 | 2) controls, Canadian semi-annual mortgage compounding, $1.5M CMHC insured-mortgage rules, OSFI B-20 stress testing (<code>max(5.25%, rate + 2%)</code>, GDS ≤ 39%), and 2026 federal/provincial net take-home estimates (ON, BC, QC, AB, NS, MB). Planning estimates only — not mortgage pre-approval or tax advice.</li>
+          <li><strong>Official Open-Government Provincial Exam Data:</strong> Uses official Open-Government-Licensed datasets directly (no proprietary third-party rankings). Ontario (GTA, Ottawa &amp; Hamilton) fits separate Elementary (Gr. 3/6: <span id="method-ols-eq"></span>) and Secondary (Gr. 9 Math &amp; Gr. 10 OSSLT: <span id="method-hs-ols-eq"></span>) OLS value-add models. Metro Vancouver uses BC FSA (Gr. 4/7) &amp; Graduation Assessments (Gr. 10/12); Calgary uses Alberta PAT (Gr. 6/9) &amp; Diploma Exams. Montréal, Halifax, Edmonton, Québec City, and Winnipeg display official public secondary directories with neutral scoring (50/100).</li>
+          <li><strong>Unified 2025 Crime Severity Scale:</strong> Toronto's 158 neighbourhoods use official 2025 TPS rates calibrated to Toronto's official StatCan 2025 CSI (60.0); York Region's 9 municipalities use 48,009 official 2024 York Regional Police occurrences per capita calibrated to York's official StatCan 2025 CSI (50.3); Peel (59.4), Halton (30.6), Caledon OPP (38.9), and Durham (43.2) use official 2025 StatCan Police Service CSI. All other metros use official 2025 StatCan CMA CSI (Table 35-10-0026-01).</li>
+          <li><strong>Hard Deal-Breaker Guardrails &amp; Missing-Data Safety:</strong> Breaching any enabled guardrail vetoes the area outright instead of averaging away flaws. Unmatched municipal park GIS feeds are never coerced to zero and do not falsely trigger minimum parkland vetoes.</li>
+          <li><strong>Airport Proximity Radius Proxy:</strong> Airport flags represent distance-radius screening zones around major terminals — not official NAV CANADA runway flight tracks or Transport Canada NEF noise contours.</li>
         </ul>
 
         <h3>4. Open Source &amp; Companion Project</h3>
@@ -365,11 +371,11 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./i18n.js?v=20261227t"></script>
-  <script src="./affordability.js?v=20261227t"></script>
-  <script src="./scoring.js?v=20261227t"></script>
-  <script src="./url-state.js?v=20261227t"></script>
-  <script src="./renderers.js?v=20261227t"></script>
-  <script src="./app.js?v=20261227t"></script>
+  <script src="./i18n.js?v=20261227u"></script>
+  <script src="./affordability.js?v=20261227u"></script>
+  <script src="./scoring.js?v=20261227u"></script>
+  <script src="./url-state.js?v=20261227u"></script>
+  <script src="./renderers.js?v=20261227u"></script>
+  <script src="./app.js?v=20261227u"></script>
 </body>
 </html>

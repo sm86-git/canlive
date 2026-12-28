@@ -43,6 +43,7 @@
       downPayment: 'Down Payment',
       mortgageRate: 'Mortgage Rate (5-yr)',
       commuters: 'Commuters',
+      earners: 'Earners',
       monthlyCap: 'Hard Monthly Cost Cap',
       quickAfford: 'Where can I afford?',
       legendTitle: 'Anchored Fit Score',
@@ -62,7 +63,7 @@
       off: 'Off',
       active: 'Active',
       monthlyCostTitle: 'Household Monthly Cost',
-      breakdownTitle: '7-Dimension Verified Open-Data Breakdown',
+      breakdownTitle: '7-Dimension Open-Data Breakdown',
       contextTitle: 'Unscored Context & Screening Proxies'
     },
     fr: {
@@ -97,6 +98,7 @@
       downPayment: 'Mise de fonds',
       mortgageRate: 'Taux hypothécaire (5 ans)',
       commuters: 'Navetteurs',
+      earners: 'Salariés',
       monthlyCap: 'Plafond mensuel strict',
       quickAfford: 'Où puis-je acheter/louer?',
       legendTitle: 'Indice d’adéquation',
@@ -116,7 +118,7 @@
       off: 'Inactif',
       active: 'Actif',
       monthlyCostTitle: 'Coût mensuel du ménage',
-      breakdownTitle: 'Ventilation vérifiée sur 7 dimensions',
+      breakdownTitle: 'Ventilation sur 7 dimensions',
       contextTitle: 'Contexte non pondéré et indicateurs'
     }
   };

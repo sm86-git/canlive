@@ -155,13 +155,10 @@
     }
     const d = haversineKm(n.lat, n.lng, commuteAnchor.lat, commuteAnchor.lng);
     const roadKm = d * 1.24;
-    // Rush-hour speed blends smoothly from 24 km/h (inner urban) to 44 km/h (regional 400-series)
+    // Straight-line blended road-speed approximation for uncached custom workplace anchors (non-timetable)
     const blend = clamp((d - 6) / 18, 0, 1);
     const speedKmh = 24 + blend * 20;
-    let mins = Math.round(5 + (roadKm / speedKmh) * 60);
-    if (commuteAnchor.railHub && n.transit.stationDistKm <= 2.0 && d >= 8) {
-      mins = Math.max(8, mins - Math.min(6, Math.round(mins * 0.1)));
-    }
+    const mins = Math.round(5 + (roadKm / speedKmh) * 60);
     return {
       mins,
       distKm: Math.round(d * 10) / 10,
@@ -239,8 +236,8 @@
       : '2br';
     const commute = computeCommuteEstimate(n, options.commuteAnchor, options);
 
-    // 1. Housing, Taxes & Shelter Stress — v1.2: separated Tenure, Condo status,
-    // Structural type, owner-estimated values, and CMHC zone bedroom rents.
+    // 1. Housing, Taxes & Shelter Stress: separated Tenure, Condo status,
+    // Structural type, owner-estimated values, and official CMHC zone bedroom rents.
     const taxScore = anchor(n.taxRate2026, 0.72, 1.58, true);
     const ownerStress = anchor(c.ownerStressPct, 14, 38, true);
     const renterStress = anchor(c.renterStressPct, 28, 56, true);
@@ -307,7 +304,7 @@
       ]);
     }
 
-    // 2. Rapid Transit & Commute Anchor (v1.3: Multi-agency GTFS + OSM road network)
+    // 2. Rapid Transit & Commute Anchor (multi-agency GTFS + OSM road network)
     const distScore = anchor(tr.stationDistKm, 0.3, 12.0, true);
     const insideBonus = tr.stationsInsideCount > 0 ? Math.min(100, 62 + tr.stationsInsideCount * 12) : 25;
     const modeScore = anchor(c.transitModePct, 12, 52, false);

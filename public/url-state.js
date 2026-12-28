@@ -83,6 +83,7 @@
         grossIncome: 120000,
         downPayment: 100000,
         interestRate: 4.5,
+        earners: 1,
         commuters: 1,
         enforceCap: false,
         maxMonthlyCost: null
@@ -236,8 +237,13 @@
       }
     }
 
+    const neRaw = params.get('ne');
+    if (neRaw === '1' || neRaw === '2') {
+      result.budget.earners = Number(neRaw);
+    }
+
     const ncRaw = params.get('nc');
-    if (ncRaw === '1' || ncRaw === '2') {
+    if (ncRaw === '0' || ncRaw === '1' || ncRaw === '2') {
       result.budget.commuters = Number(ncRaw);
     }
 
@@ -306,8 +312,11 @@
       if (typeof b.interestRate === 'number' && Number.isFinite(b.interestRate) && Math.abs(b.interestRate - 4.5) >= 0.05 && b.interestRate >= 2.0 && b.interestRate <= 9.0) {
         params.set('ir', b.interestRate.toFixed(1));
       }
-      if (b.commuters === 2) {
-        params.set('nc', '2');
+      if (b.earners === 2) {
+        params.set('ne', '2');
+      }
+      if (b.commuters === 0 || b.commuters === 2) {
+        params.set('nc', String(b.commuters));
       }
       if (b.enforceCap && Number.isInteger(b.maxMonthlyCost) && b.maxMonthlyCost >= 1000 && b.maxMonthlyCost <= 15000) {
         params.set('mb', String(b.maxMonthlyCost));

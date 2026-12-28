@@ -6,7 +6,7 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
-  const DATA_V = '20261227t';
+  const DATA_V = '20261227u';
 
   const state = {
     metroId: 'gta',
@@ -38,7 +38,7 @@
     commuteAnchorId: 'union',
     customAnchor: null,
     lang: 'en',
-    budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, commuters: 1, enforceCap: false, maxMonthlyCost: null },
+    budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, enforceCap: false, maxMonthlyCost: null },
     overlays: { transit: false, risk: false, schools: false, highSchools: false },
     overlayData: {}
   };
@@ -1097,6 +1097,9 @@
     if (rateEl) rateEl.value = String(b.interestRate);
     const rateVal = $('budget-rate-val');
     if (rateVal) rateVal.textContent = `${b.interestRate.toFixed(1)}%`;
+    document.querySelectorAll('#budget-earners .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.earners) === b.earners);
+    });
     document.querySelectorAll('#budget-commuters .seg-btn').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.commuters) === b.commuters);
     });
@@ -1117,7 +1120,7 @@
     const el = $('budget-summary-card');
     if (!el || !A) return;
     const prov = A.PROVINCE_BY_METRO[state.metroId] || 'ON';
-    const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.commuters);
+    const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.earners);
     const avgTax = state.rawNeighbourhoods.length > 0
       ? state.rawNeighbourhoods.reduce((s, n) => s + (n.taxRate2026 || 1.0), 0) / state.rawNeighbourhoods.length
       : 1.0;
@@ -1568,12 +1571,23 @@
         recomputeAndRender();
       });
     }
+    const bEarn = $('budget-earners');
+    if (bEarn) {
+      bEarn.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-earners]');
+        if (!btn) return;
+        state.budget.earners = Number(btn.dataset.earners) === 2 ? 2 : 1;
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
     const bComm = $('budget-commuters');
     if (bComm) {
       bComm.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-commuters]');
         if (!btn) return;
-        state.budget.commuters = Number(btn.dataset.commuters) === 2 ? 2 : 1;
+        const val = Number(btn.dataset.commuters);
+        state.budget.commuters = [0, 1, 2].includes(val) ? val : 1;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1602,7 +1616,7 @@
       bReset.addEventListener('click', () => {
         state.budget = A
           ? { ...A.DEFAULT_BUDGET }
-          : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, commuters: 1, enforceCap: false, maxMonthlyCost: null };
+          : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, enforceCap: false, maxMonthlyCost: null };
         renderBudgetControls();
         recomputeAndRender();
         showToast('Reset household budget to defaults');
@@ -1656,7 +1670,7 @@
       qAfford.addEventListener('click', () => {
         if (A) {
           const prov = A.PROVINCE_BY_METRO[state.metroId] || 'ON';
-          const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.commuters);
+          const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.earners);
           state.budget.enforceCap = true;
           state.budget.maxMonthlyCost = Math.max(1500, Math.min(12000, Math.round((netMo * 0.35) / 100) * 100));
           renderBudgetControls();
@@ -1828,7 +1842,7 @@
       state.selectedId = null;
       state.commuteAnchorId = 'union';
       state.customAnchor = null;
-      // Hide GTA-only risk overlay when leaving GTA; refresh rapid transit across all 6 metros
+      // Hide GTA-only risk overlay when leaving GTA; refresh rapid transit across all 10 metros
       if (metroId !== 'gta') {
         state.overlays.risk = false;
         setLayerVis(['ov-valley-fill', 'ov-valley-line', 'ov-flight-zone', 'ov-flight-zone-line', 'ov-flight-runway'], false);

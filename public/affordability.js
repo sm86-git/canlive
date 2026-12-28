@@ -1,15 +1,16 @@
 'use strict';
 
 /**
- * canlive — Pure Canadian Household Affordability & Monthly Cost Engine (v1.5)
+ * canlive — Pure Canadian Household Affordability & Monthly Cost Engine
  *
  * Models monthly housing + commute outlays using:
  *   - Exact Canadian semi-annual mortgage compounding (Bank Act / Interest Act)
  *   - Canadian minimum down-payment rules & $1.5M CMHC insured-mortgage cap
  *   - OSFI B-20 stress test (max(5.25%, contractRate + 2.0%), GDS <= 39%)
- *   - 2026 Federal + Provincial (ON, BC, QC, AB, NS) progressive income tax,
+ *   - 2026 Federal + Provincial (ON, BC, QC, AB, NS, MB) progressive income tax,
  *     CPP/QPP, CPP2/QPP2, and EI payroll deductions (split by earners=1|2)
  *   - Published adult monthly transit pass baselines & driving operating costs
+ *     (scaled independently by commuters=0|1|2; 0 = remote worker)
  *
  * Zero external dependencies. Attaches window.CanliveAffordability.
  */
@@ -18,6 +19,7 @@
     grossIncome: 120000,
     downPayment: 100000,
     interestRate: 4.5,
+    earners: 1,
     commuters: 1,
     enforceCap: false,
     maxMonthlyCost: null
@@ -256,7 +258,17 @@
   }
 
   function computeCommuteMonthlyCost(commute, metroId = 'gta', commuters = 1) {
-    const nComm = commuters === 2 ? 2 : 1;
+    const rawComm = Number(commuters);
+    if (rawComm === 0) {
+      return {
+        monthly: 0,
+        available: true,
+        mode: 'remote',
+        label: 'Remote (0 commuters)',
+        breakdown: { commuters: 0 }
+      };
+    }
+    const nComm = rawComm === 2 ? 2 : 1;
     const cm = commute || {};
     const passCfg = TRANSIT_PASS_BY_METRO[metroId] || TRANSIT_PASS_BY_METRO.gta;
 
@@ -324,12 +336,14 @@
     const interestRate = Number.isFinite(Number(r.interestRate)) && Number(r.interestRate) >= 0
       ? Math.round(Number(r.interestRate) * 10) / 10
       : DEFAULT_BUDGET.interestRate;
-    const commuters = Number(r.commuters) === 2 ? 2 : 1;
+    const earners = Number(r.earners) === 2 ? 2 : 1;
+    const rawComm = r.commuters == null ? DEFAULT_BUDGET.commuters : Number(r.commuters);
+    const commuters = [0, 1, 2].includes(rawComm) ? rawComm : DEFAULT_BUDGET.commuters;
     const enforceCap = Boolean(r.enforceCap);
     const maxMonthlyCost = Number.isFinite(Number(r.maxMonthlyCost)) && Number(r.maxMonthlyCost) > 0
       ? Math.round(Number(r.maxMonthlyCost))
       : null;
-    return { grossIncome, downPayment, interestRate, commuters, enforceCap, maxMonthlyCost };
+    return { grossIncome, downPayment, interestRate, earners, commuters, enforceCap, maxMonthlyCost };
   }
 
   function computeHouseholdCost(n, commute, options = {}) {
@@ -346,7 +360,7 @@
     const c = (n && n.census) || {};
     const h = (n && n.housing) || null;
     const grossMonthly = Math.round(budget.grossIncome / 12);
-    const netMonthly = estimateMonthlyNetIncome(budget.grossIncome, province, budget.commuters);
+    const netMonthly = estimateMonthlyNetIncome(budget.grossIncome, province, budget.earners);
     const commuteCost = computeCommuteMonthlyCost(commute, metroId, budget.commuters);
 
     // 1. Rent scenario (strict per-bedroom lookup — NEVER silently substitute 2BR for suppressed Studio/3BR+)

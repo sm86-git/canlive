@@ -415,8 +415,21 @@ test('v2.1 CMHC 2026 polygon crosswalk, strict rentStatus, YRT/DRT GTA routing, 
       if (h.rentScope === 'cma') {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} CMA fallback must not be labelled high confidence`);
       }
+      if (h.dwellingValueScope !== 'neighbourhood') {
+        assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} flat municipal/CMA price (${h.dwellingValueScope}) must not be labelled high confidence`);
+      }
+      assert.ok(h.evidence && h.evidence.income && h.evidence.rent && h.evidence.price, `${spec.id}:${n.id} missing housing.evidence`);
     }
   }
+
+  // Anti-slop UI/copy checks: no stale v1.5 counts or Ontario-only leaks in shared templates
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  for (const stale of ['708 official', 'across 6 Canadian metros', '11 official GTFS', '83,336', '38/42']) {
+    assert.ok(!indexHtml.includes(stale), `Stale string in public/index.html: ${stale}`);
+  }
+  const renderersSrc = fs.readFileSync(path.join(ROOT, 'public', 'renderers.js'), 'utf8');
+  assert.ok(!renderersSrc.includes('on $750k MPAC'), 'public/renderers.js must not leak Ontario MPAC label outside ON');
+  assert.ok(renderersSrc.includes("sm.province === 'ON' ? 'Ontario avg = 57.2, Canada = 75.0' : 'Canada avg = 75.0'"), 'Ontario CSI avg must be gated to ON');
 
   // Known Toronto P0 geography regressions must match official CMHC 2026 polygons
   const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;

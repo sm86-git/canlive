@@ -35,14 +35,16 @@
         const bedLabels = { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
         const bedKeys = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' };
         const modeNotes = {
-          all: 'Balanced (tax, owner/renter stress, value, CMHC zone rent & price/income)',
+          all: 'Balanced (tax 25%, owner stress 20%, renter stress 20%, value 15%, CMHC rent 12%, price/income 8%)',
           rent: `Renting (renter stress 35%, CMHC ${bedLabels[bed] || '2BR'} rent 35%, renter share 20%, vacancy 10%)`,
-          condo: 'Condo (condo/owner-apt share 25%, tax 25%, owner stress 25%, apt value 25%)',
-          freehold: 'Freehold (owner ground-oriented share 30%, tax 25%, owner stress 20%, house value 25%)'
+          condo: 'Condo (condo/owner-apt share 22%, tax 22%, condo price/income 20%, owner stress 18%, apt value 18%)',
+          freehold: 'Freehold (owner ground-oriented share 26%, tax 22%, house price/income 20%, owner stress 16%, house value 16%)'
         };
+        const refVal = c.medianDwellingValue || 750000;
+        const refValLbl = c.medianDwellingValue ? `$${Math.round(refVal / 1000).toLocaleString()}k benchmark` : '$750k assessed';
         const lines = [
           `Mode: <strong>${modeNotes[housingMode] || modeNotes.all}</strong>`,
-          `2026 residential tax rate: <strong>${n.taxRate2026.toFixed(3)}%</strong> (~$${Math.round((n.taxRate2026 / 100) * 750000).toLocaleString()}/yr on $750k MPAC)`
+          `2026 residential tax rate: <strong>${n.taxRate2026.toFixed(3)}%</strong> (~$${Math.round((n.taxRate2026 / 100) * refVal).toLocaleString()}/yr on ${refValLbl})`
         ];
         const incScope = h && h.incomeScope === 'census_tract'
           ? `2021 CT avg, ${h.ctCount} tract${h.ctCount === 1 ? '' : 's'}`
@@ -137,9 +139,10 @@
             `York Region StatCan 2025 Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% YoY)`
           ];
         }
+        const csiBench = sm.province === 'ON' ? 'Ontario avg = 57.2, Canada = 75.0' : 'Canada avg = 75.0';
         return [
           `2025 Official CSI: <strong>${cr.csi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% vs 2024) — <strong>${escapeHtml(cr.policeService)}</strong>`,
-          `Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (Ontario avg = 57.2, Canada = 75.0)`,
+          `Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (${csiBench})`,
           `Scale note: Regional police service average covering ${escapeHtml(n.region)} municipalities.`
         ];
       }
@@ -571,7 +574,7 @@
         </div>
       </div>
 
-      <h2 class="section-heading">7-Dimension Verified Open-Data Breakdown</h2>
+      <h2 class="section-heading">7-Dimension Open-Data Breakdown</h2>
       <div class="dimensions-grid">
         ${ctx.dimensions
           .map((d) => {
@@ -580,12 +583,16 @@
             const w = ctx.weights[d.id];
             const col = S.scoreColor(val);
             const facts = buildDimensionFacts(d.id, n, ctx);
+            const ev = n.housing && n.housing.evidence;
+            const confTitle = ev
+              ? `Income: ${ev.income} · Rent: ${ev.rent} · Price: ${ev.price}`
+              : `Housing data precision (${n.dataPrecision.housing})`;
             return `
               <div class="dim-card">
                 <div class="dim-top">
                   <span class="dim-name">${escapeHtml(d.label)} ${w === 0 ? '<span style="color:var(--ink-muted);font-weight:500">(Ignored)</span>' : ''}${
                     d.id === 'housing' && n.dataPrecision && n.dataPrecision.housingConfidence
-                      ? ` <span class="conf-badge conf-${escapeHtml(n.dataPrecision.housingConfidence)}" title="Housing data precision confidence (${escapeHtml(n.dataPrecision.housing)})">${escapeHtml(n.dataPrecision.housingConfidence)}</span>`
+                      ? ` <span class="conf-badge conf-${escapeHtml(n.dataPrecision.housingConfidence)}" title="${escapeHtml(confTitle)}">${escapeHtml(n.dataPrecision.housingConfidence)}</span>`
                       : ''
                   }</span>
                   <span class="res-badge">${escapeHtml(d.resolution)}</span>

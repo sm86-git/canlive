@@ -262,6 +262,11 @@ def main():
                     shot_path = os.path.join(args.screenshots, shot_name)
                     page.screenshot(path=shot_path)
                     print(f'  [shot] Saved {shot_path}')
+                    if metro_id == 'calgary':
+                        cal_txt = page.locator('#dossier-content').inner_text()
+                        assert 'MPAC' not in cal_txt, 'Calgary dossier must not leak Ontario MPAC label'
+                        assert 'Ontario avg = 57.2' not in cal_txt, 'Calgary dossier must not leak Ontario CSI avg'
+                        print('  [ok] Calgary dossier free of Ontario MPAC/CSI leaks')
 
             # 6b. Test bilingual EN/FR toggle and quick affordability onboarding
             page.locator('#btn-lang').click()
@@ -275,6 +280,9 @@ def main():
             print('  [ok] Bilingual EN/FR toggle verified')
 
             page.locator('#tab-budget').click()
+            page.locator('#budget-earners [data-earners="2"]').click()
+            page.locator('#budget-commuters [data-commuters="0"]').click()
+            page.wait_for_timeout(200)
             page.locator('#btn-quick-afford').wait_for(state='visible', timeout=5000)
             page.locator('#btn-quick-afford').click()
             page.wait_for_timeout(300)

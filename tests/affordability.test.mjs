@@ -192,4 +192,20 @@ test('v2.1 affordability returns insufficient_evidence for no-transit-route, sup
   assert.equal(noPriceRes.own.status, 'insufficient_evidence');
   assert.equal(noPriceRes.totalMonthly, null);
   assert.equal(noPriceRes.status, 'insufficient_evidence');
+
+  // 4. Decoupled earners vs commuters (0 = remote worker): net income depends ONLY on earners
+  const e1c0 = A.computeHouseholdCost(sup3, { effectiveMode: 'transit', status: 'no_transit_route', distKm: 30 }, {
+    metroId: 'ottawa', housingMode: 'rent', rentBedrooms: '2br', budget: { ...A.DEFAULT_BUDGET, earners: 1, commuters: 0 }
+  });
+  const e1c1 = A.computeHouseholdCost(sup3, { effectiveMode: 'transit', status: 'routed', distKm: 10 }, {
+    metroId: 'ottawa', housingMode: 'rent', rentBedrooms: '2br', budget: { ...A.DEFAULT_BUDGET, earners: 1, commuters: 1 }
+  });
+  const e2c0 = A.computeHouseholdCost(sup3, { effectiveMode: 'transit', status: 'no_transit_route', distKm: 30 }, {
+    metroId: 'ottawa', housingMode: 'rent', rentBedrooms: '2br', budget: { ...A.DEFAULT_BUDGET, earners: 2, commuters: 0 }
+  });
+  assert.equal(e1c0.netMonthly, e1c1.netMonthly, 'Changing commuters must NOT change take-home pay');
+  assert.ok(e2c0.netMonthly > e1c0.netMonthly, 'Changing earners 1->2 MUST increase take-home pay');
+  assert.equal(e1c0.commuteMonthly, 0, 'Remote worker (commuters=0) must have $0 commute cost even without GTFS route');
+  assert.equal(e1c0.commute.mode, 'remote');
+  assert.ok(e1c0.totalMonthly != null && e1c0.status !== 'insufficient_evidence', 'Remote worker should not be blocked by no_transit_route');
 });

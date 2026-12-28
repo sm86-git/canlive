@@ -157,21 +157,23 @@ test('v1.5 budget URL parameters round-trip cleanly, omit defaults, and reject i
     assert.ok(!defUrl.includes(k), `default URL should omit ${k}: ${defUrl}`);
   }
 
-  // Non-defaults round-trip cleanly
-  const customBudget = { grossIncome: 185000, downPayment: 220000, interestRate: 5.2, commuters: 2, enforceCap: true, maxMonthlyCost: 5400 };
+  // Non-defaults round-trip cleanly (including decoupled earners=2, commuters=0 remote)
+  const customBudget = { grossIncome: 185000, downPayment: 220000, interestRate: 5.2, earners: 2, commuters: 0, enforceCap: true, maxMonthlyCost: 5400 };
   const customUrl = U.serializeUrlState(
     { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, budget: customBudget },
     { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
   );
+  assert.ok(customUrl.includes('ne=2') && customUrl.includes('nc=0'), `expected ne=2&nc=0 in ${customUrl}`);
   const parsed = U.parseUrlState(new URL(customUrl).search, ctx);
   assert.deepEqual(clonePlain(parsed.budget), customBudget);
 
   // Out-of-range / hostile values rejected
-  const bad = U.parseUrlState('?inc=5000&dp=-10&ir=25.0&nc=9&mb=99999', ctx);
+  const bad = U.parseUrlState('?inc=5000&dp=-10&ir=25.0&ne=5&nc=9&mb=99999', ctx);
   assert.deepEqual(clonePlain(bad.budget), {
     grossIncome: 120000,
     downPayment: 100000,
     interestRate: 4.5,
+    earners: 1,
     commuters: 1,
     enforceCap: false,
     maxMonthlyCost: null
