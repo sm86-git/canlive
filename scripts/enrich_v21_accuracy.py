@@ -838,7 +838,7 @@ def refresh_v20_routing_single_date():
                     't': tr['t'],
                     'tx': tr['tx'],
                     'ag': tr['ag'],
-                    'd': dr['d'],
+                    'd': v13.calibrate_peak_drive(dr['df'], metro_id),
                     'df': dr['df'],
                     'km': dr['km'],
                 }
@@ -850,16 +850,19 @@ def refresh_v20_routing_single_date():
                 n['transit']['doorToUnionMins'] = ut
                 union_hits += 1
 
+        mult, urban_add = v13.PEAK_DRIVE_CALIBRATION.get(metro_id, (v13.PEAK_DRIVE_FACTOR, 2))
         bundle = {
             'metroId': metro_id,
             'generatedAtUtc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'transitMethod': 'Reverse CSA morning-peak multi-agency GTFS (single weekday service date, 08:15-09:00 arrivals, <=3 transfers)',
-            'drivingMethod': f'OSRM OpenStreetMap road network (peak = free-flow x {v13.PEAK_DRIVE_FACTOR})',
+            'transitMethod': 'Reverse CSA morning-peak walk+transit GTFS (single weekday service date, exact arrival tracking across 08:05-09:05, <=3 transfers)',
+            'drivingMethod': f'OSRM OpenStreetMap road network (AM-peak calibrated: free-flow x {mult:.2f} + {urban_add}m urban overhead)',
             'agencies': [ag for ag, _ in feeds],
             'gtfsServiceDates': service_dates,
             'anchors': anchors,
             'routes': routes,
         }
+        if go_zp:
+            bundle['goFareSource'] = 'Metrolinx GO GTFS fare_attributes.txt + fare_rules.txt (exact station-zone cash fare CAD)'
         rpath = os.path.join(ROUTING_DIR, f'{metro_id}-routing.json')
         with open(rpath, 'w', encoding='utf-8') as f:
             json.dump(bundle, f, separators=(',', ':'), ensure_ascii=False)

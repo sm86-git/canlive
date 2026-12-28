@@ -487,7 +487,7 @@ test('v2.2 mapLayerColor returns valid colors across all 7 selectable choropleth
 test('v2.3 driveRange bounds, 2nd commuter anchor blending, and explainRankDrivers', () => {
   const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8'));
   const gtaRouting = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'routing', 'gta-routing.json'), 'utf8'));
-  const sample = gta.neighbourhoods[0];
+  const sample = gta.neighbourhoods.find((n) => n.id === 'to-100') || gta.neighbourhoods[0];
   const a1 = gtaRouting.anchors[0];
   const a2 = gtaRouting.anchors[1];
 
@@ -499,6 +499,7 @@ test('v2.3 driveRange bounds, 2nd commuter anchor blending, and explainRankDrive
   });
   assert.ok(Array.isArray(one.commute.driveRange) && one.commute.driveRange.length === 2);
   assert.ok(one.commute.driveRange[0] >= one.commute.driveFreeFlowMins);
+  assert.ok(one.commute.driveRange[0] <= one.commute.driveMins && one.commute.driveMins <= one.commute.driveRange[1]);
   assert.ok(one.commute.driveRange[1] > one.commute.driveRange[0]);
   assert.equal(one.commute2, null);
 

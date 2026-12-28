@@ -412,6 +412,25 @@ class TestV25VacantRentAndGoFares(unittest.TestCase):
         self.assertEqual(ags, frozenset({'MiWay', 'GO'}))
         self.assertEqual((first_gz, last_gz), ('10', '02'))
 
+    def test_reverse_csa_actual_arr_excludes_slice_alignment_wait(self):
+        # Train departs Port Credit 08:05 (485) -> arrives Union 08:34 (514), egress 3m -> actual arr 08:37 (517)
+        # Even when probed against target slice 08:45 (525), door-to-door must be 32m + access, NOT 40m + access!
+        conns = [(485, 514, 'GO:PC', 'GO:UN', 'GO:lw1', 'GO')]
+        dest = [('GO:UN', 3)]
+        go_zones = {'GO:PC': '10', 'GO:UN': '02'}
+        reached = v13_mod.route_reverse_csa(conns, {}, dest, target_arr_min=525, go_stop_zones=go_zones, return_actual_arr=True)
+        dep, tx, ags, act_arr, fgz, lgz = reached['GO:PC']
+        self.assertEqual(dep, 485)
+        self.assertEqual(act_arr, 517, 'actual_arr must equal train arrival (514) + egress (3), excluding wait until 525')
+        self.assertEqual(act_arr - dep, 32)
+        self.assertEqual((fgz, lgz), ('10', '02'))
+
+    def test_calibrate_peak_drive_per_metro_exceeds_free_flow(self):
+        self.assertEqual(v13_mod.calibrate_peak_drive(33, 'gta'), 66)
+        self.assertEqual(v13_mod.calibrate_peak_drive(17, 'calgary'), 26)
+        self.assertEqual(v13_mod.calibrate_peak_drive(25, 'vancouver'), 40)
+        self.assertIsNone(v13_mod.calibrate_peak_drive(None, 'gta'))
+
 
 if __name__ == '__main__':
     unittest.main()

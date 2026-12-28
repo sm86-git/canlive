@@ -115,8 +115,8 @@
 
       const driveRange = (driveFreeFlowMins != null && driveMins != null)
         ? [
-            Math.max(driveFreeFlowMins, Math.round(driveFreeFlowMins * 1.08)),
-            Math.max(driveMins + 2, Math.round(driveFreeFlowMins * ((driveKm || 0) >= 15 ? 1.38 : 1.32)))
+            Math.max(driveFreeFlowMins, Math.round(driveMins * 0.85)),
+            Math.max(driveMins + 3, Math.round(driveMins * ((driveKm || 0) >= 15 ? 1.22 : 1.18)))
           ]
         : null;
 
