@@ -511,7 +511,47 @@
     "guideRemember": "Remember my setup and shortlist",
     "guideForget": "Forget saved setup",
     "noMatchTitle": "No matching areas",
-    "relaxFiltersBtn": "Reset filters"
+    "relaxFiltersBtn": "Reset filters",
+    "headerTagline": "Compare monthly cost, commute, safety & schools across 1,463 Canadian neighbourhoods · Free open data",
+    "quickMatchBtn": "Quick match",
+    "pillHousing": "Housing",
+    "pillBudget": "Budget",
+    "pillCommute": "Commute",
+    "pillFilters": "Filters",
+    "activeFiltersLabel": "Active:",
+    "clearAllFilters": "Clear all",
+    "showMatchesPrefix": "Show ",
+    "matchingAreasSuffix": " matching areas",
+    "doneBtn": "Done",
+    "matcherEyebrow": "1,463 areas · 10 Canadian metros · Free open data",
+    "matcherTitle": "Find where in Canada fits your life.",
+    "matcherStep1": "1. City & housing",
+    "matcherStep2": "2. Monthly budget",
+    "matcherStep3": "3. Top priorities (pick up to 3)",
+    "matcherAnyBudget": "Any",
+    "matcherSkip": "Skip to map →",
+    "matcherShowBtn": "Show matching areas →",
+    "prioCommute": "Short commute",
+    "prioSafety": "Very safe",
+    "prioSchools": "Top schools",
+    "prioParks": "Parks & green",
+    "prioWalk": "Walkable",
+    "prioValue": "Lower cost",
+    "safetyVerySafe": "Very safe",
+    "safetySafe": "Safe",
+    "safetyModerate": "Moderate",
+    "safetyElevated": "Elevated",
+    "safetyLabel": "Safety",
+    "dtabSummary": "Summary",
+    "dtabFullData": "Full Data & Schools",
+    "closeDetails": "Close details",
+    "maxCommuteAny": "Any",
+    "maxCommuteLabel": "Max commute time",
+    "ofTotalMatching": "matching",
+    "regionLabel": "Region / Area",
+    "moreFiltersBtn": "More filters",
+    "advancedBtn": "Advanced",
+    "customWeightsChip": "Custom priorities"
 });
   Object.assign(STRINGS.fr, {
     "guideOpen": "Comment ça marche",
@@ -558,7 +598,47 @@
     "guideRemember": "Mémoriser mes réglages et ma sélection",
     "guideForget": "Oublier les réglages enregistrés",
     "noMatchTitle": "Aucun secteur correspondant",
-    "relaxFiltersBtn": "Réinitialiser les filtres"
+    "relaxFiltersBtn": "Réinitialiser les filtres",
+    "headerTagline": "Comparez coûts mensuels, trajets, sécurité et écoles dans 1 463 secteurs canadiens · Données ouvertes",
+    "quickMatchBtn": "Assistant",
+    "pillHousing": "Logement",
+    "pillBudget": "Budget",
+    "pillCommute": "Trajet",
+    "pillFilters": "Filtres",
+    "activeFiltersLabel": "Actifs :",
+    "clearAllFilters": "Tout effacer",
+    "showMatchesPrefix": "Voir ",
+    "matchingAreasSuffix": " secteurs",
+    "doneBtn": "Terminer",
+    "matcherEyebrow": "1 463 secteurs · 10 métropoles · Données ouvertes",
+    "matcherTitle": "Trouvez où au Canada vous sentir chez vous.",
+    "matcherStep1": "1. Ville et logement",
+    "matcherStep2": "2. Budget mensuel",
+    "matcherStep3": "3. Priorités principales (jusqu’à 3)",
+    "matcherAnyBudget": "Aucun",
+    "matcherSkip": "Passer à la carte →",
+    "matcherShowBtn": "Voir les secteurs →",
+    "prioCommute": "Trajet court",
+    "prioSafety": "Sécurité",
+    "prioSchools": "Bonnes écoles",
+    "prioParks": "Parcs et verdure",
+    "prioWalk": "Accès à pied",
+    "prioValue": "Meilleure valeur",
+    "safetyVerySafe": "Très sûr",
+    "safetySafe": "Sûr",
+    "safetyModerate": "Modéré",
+    "safetyElevated": "Élevé",
+    "safetyLabel": "Sécurité",
+    "dtabSummary": "Résumé",
+    "dtabFullData": "Données et écoles",
+    "closeDetails": "Fermer la fiche",
+    "maxCommuteAny": "Aucune",
+    "maxCommuteLabel": "Trajet maximal",
+    "ofTotalMatching": "admissibles",
+    "regionLabel": "Région / secteur",
+    "moreFiltersBtn": "Plus de filtres",
+    "advancedBtn": "Avancé",
+    "customWeightsChip": "Priorités personnalisées"
 });
 
   const DIM_LABELS_FR = {
@@ -844,6 +924,15 @@
     return raw;
   }
 
+  function localizeSafetyLabel(csi, lang = 'en') {
+    const val = Number(csi);
+    if (!Number.isFinite(val)) return normLang(lang) === 'fr' ? 'N/D' : 'N/A';
+    if (val <= 45) return t('safetyVerySafe', lang);
+    if (val <= 65) return t('safetySafe', lang);
+    if (val <= 90) return t('safetyModerate', lang);
+    return t('safetyElevated', lang);
+  }
+
   global.CanliveI18n = {
     VALID_LANGS,
     STRINGS,
@@ -856,6 +945,7 @@
     localizeDealBreakerLabel,
     localizeMapLegend,
     localizeScoreBand,
+    localizeSafetyLabel,
     localizeScope,
     localizeConfidence,
     localizeCommuteLabel,

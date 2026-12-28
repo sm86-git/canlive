@@ -132,7 +132,11 @@
       tipOsfi: 'Office of the Superintendent of Financial Institutions B-20 stress test (GDS ≤ 39%)',
       tipEqao: 'Education Quality and Accountability Office provincial assessments (Ontario)',
       tipPmd: 'Statistics Canada Proximity Measures Database (walkable daily amenities)',
-      tipAqhi: 'Environment and Climate Change Canada live Air Quality Health Index'
+      tipAqhi: 'Environment and Climate Change Canada live Air Quality Health Index',
+      safetyLabel: 'Safety',
+      dtabSummary: 'Summary',
+      dtabFullData: 'Full Data & Schools',
+      closeDetails: 'Close details'
     };
     const L = (k) => (I ? I.t(k, lang) : (EN_FALLBACK[k] || k));
     const S_LBL = (scope) => (I && typeof I.localizeScope === 'function' ? I.localizeScope(scope, lang) : String(scope || '').replace(/_/g, ' '));
@@ -529,7 +533,7 @@
     const { I, lang, isFr, L } = i18nHelper(ctx);
     const S = global.CanliveScoring;
     if (!visibleItems || visibleItems.length === 0) {
-      return `<p class="helper-copy" style="padding:12px 4px">${escapeHtml(L('noMatchCopy'))}</p>`;
+      return '';
     }
 
     const anc = ctx.activeCommuteAnchor || { id: 'union', short: 'Downtown' };
@@ -584,7 +588,11 @@
             ? `<span class="veto-tag">${escapeHtml(L('vetoedTag'))}</span>`
             : `<span class="meta-chip pass-chip">${escapeHtml(L('passesTag'))}</span>`;
         } else {
-          secondChipHtml = `<span class="meta-chip">${escapeHtml(L('tax2026'))} ${n.taxRate2026.toFixed(2)}%</span>`;
+          const safeWord = I && typeof I.localizeSafetyLabel === 'function'
+            ? I.localizeSafetyLabel(n.crime.csi2025, lang)
+            : `CSI ${n.crime.csi2025}`;
+          const safeTip = `${isFr ? 'IGC 2025' : '2025 CSI'} ${n.crime.csi2025} · ${isFr ? 'Taxe' : 'Tax'} ${n.taxRate2026.toFixed(2)}%`;
+          secondChipHtml = `<span class="meta-chip" title="${escapeHtml(safeTip)}">${escapeHtml(safeWord)}</span>`;
         }
 
         let costPillHtml = '';
@@ -643,7 +651,7 @@
     const aq = typeof ctx.nearestAqhi === 'function' ? ctx.nearestAqhi(n.lat, n.lng) : null;
     const compared = Boolean(ctx.isCompared);
     const scoreBg = n.isVetoed ? '#8A7E78' : S.scoreColor(n.fitScore);
-    const activeTab = ['overview', 'scores', 'local'].includes(ctx.dossierTab) ? ctx.dossierTab : 'overview';
+    const activeTab = ctx.dossierTab === 'scores' || ctx.dossierTab === 'local' ? 'scores' : 'overview';
     const budgetCustomized = Boolean(ctx.budgetCustomized);
     const popGrowth = c.population2021 > 0
       ? Math.round(((c.population2025 - c.population2021) / c.population2021) * 100)
@@ -979,10 +987,17 @@
         })()
       : '';
 
+    const safeWord = I && typeof I.localizeSafetyLabel === 'function'
+      ? I.localizeSafetyLabel(cr.csi2025, lang)
+      : `${isFr ? 'IGC' : 'CSI'} ${cr.csi2025}`;
+
     return `
       <div class="dossier-header">
         <div class="dossier-title-group">
-          <h1>${escapeHtml(n.name)}</h1>
+          <div class="dossier-title-row">
+            <h1>${escapeHtml(n.name)}</h1>
+            <button type="button" class="icon-close dossier-close-btn" id="dossier-close-btn" aria-label="${escapeHtml(L('closeDetails'))}">&times;</button>
+          </div>
           <div class="dossier-breadcrumbs">
             <span class="n-card-fsa">${escapeHtml(n.geoLevel)}</span>
             <span>${escapeHtml(n.subArea)}</span>
@@ -1044,9 +1059,9 @@
           <div class="kpi-sub">${commuteKpiSub}</div>
         </div>
         <div class="kpi-tile" title="${escapeHtml(L('tipCsi'))}">
-          <div class="kpi-label">${escapeHtml(L('kpiCrime'))}</div>
-          <div class="kpi-value">${isFr ? 'IGC' : 'CSI'} ${cr.csi2025}</div>
-          <div class="kpi-sub">${escapeHtml(cr.sourceLevel)} · ${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% ${isFr ? '1 an' : 'YoY'}</div>
+          <div class="kpi-label">${escapeHtml(L('safetyLabel'))}</div>
+          <div class="kpi-value">${escapeHtml(safeWord)}</div>
+          <div class="kpi-sub">${isFr ? 'IGC' : 'CSI'} ${cr.csi2025} · ${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% ${isFr ? '1 an' : 'YoY'}</div>
         </div>
         <div class="kpi-tile" title="${escapeHtml(L('tipEqao'))}">
           <div class="kpi-label">${escapeHtml(L('kpiSchools'))}</div>
@@ -1056,14 +1071,13 @@
       </div>
 
       <div class="dossier-tabs" role="tablist" aria-label="Area details sections">
-        <button type="button" class="dtab-btn${activeTab === 'overview' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'overview'}" data-dtab="overview">${escapeHtml(L('dtabOverview'))}</button>
-        <button type="button" class="dtab-btn${activeTab === 'scores' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'scores'}" data-dtab="scores">${escapeHtml(L('dtabScores'))}</button>
-        <button type="button" class="dtab-btn${activeTab === 'local' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'local'}" data-dtab="local">${escapeHtml(L('dtabLocal'))}</button>
+        <button type="button" class="dtab-btn${activeTab === 'overview' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'overview'}" data-dtab="overview">${escapeHtml(L('dtabSummary'))}</button>
+        <button type="button" class="dtab-btn${activeTab === 'scores' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'scores'}" data-dtab="scores">${escapeHtml(L('dtabFullData'))}</button>
       </div>
 
       <div class="dossier-tab-panel" data-dtab-panel="overview"${activeTab !== 'overview' ? ' hidden' : ''}>
-        ${explainSectionHtml.explainCardHtml}
         ${affordSectionHtml}
+        ${explainSectionHtml.explainCardHtml}
         ${explainSectionHtml.spreadCardHtml}
         ${explainSectionHtml.sourcesCardHtml}
       </div>
@@ -1125,9 +1139,7 @@
             })
             .join('')}
         </div>
-      </div>
 
-      <div class="dossier-tab-panel" data-dtab-panel="local"${activeTab !== 'local' ? ' hidden' : ''}>
         ${hsSectionHtml}
         <h2 class="section-heading">${escapeHtml(L('contextTitle'))}</h2>
         <div class="reality-grid">

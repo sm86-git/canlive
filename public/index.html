@@ -10,14 +10,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261228d" />
+  <link rel="stylesheet" href="./styles.css?v=20261228e" />
 </head>
 <body>
+  <!-- Row 1: Identity + Persistent 1-Line Explainer + Global Actions -->
   <header class="topbar" role="banner">
     <div class="topbar-brand">
       <a href="./" class="brand-mark" id="brand-home" aria-label="canlive Home">
         <span class="brand-compass" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
             <path d="M12 2L20 20L12 15.5L4 20L12 2Z" fill="currentColor"/>
           </svg>
         </span>
@@ -26,183 +27,94 @@
         </span>
       </a>
       <span class="brand-divider" aria-hidden="true"></span>
-      <label for="metro-select" class="sr-only" data-i18n="metroPickerLabel">Switch Canadian metro</label>
-      <select id="metro-select" class="metro-select" aria-label="Switch Canadian metro">
-        <option value="gta">GTA (278)</option>
-        <option value="vancouver">Vancouver (42)</option>
-        <option value="montreal">Montréal (34)</option>
-        <option value="calgary">Calgary (223)</option>
-        <option value="ottawa">Ottawa (115)</option>
-        <option value="halifax">Halifax (16)</option>
-        <option value="edmonton">Edmonton (304)</option>
-        <option value="hamilton">Hamilton (209)</option>
-        <option value="quebec">Québec (35)</option>
-        <option value="winnipeg">Winnipeg (207)</option>
-      </select>
+      <p class="topbar-explainer" data-i18n="headerTagline">Compare monthly cost, commute, safety &amp; schools across 1,463 Canadian neighbourhoods · Free open data</p>
     </div>
 
     <div class="topbar-actions">
+      <button type="button" class="btn btn-subtle" id="btn-matcher" data-i18n="quickMatchBtn">Quick match</button>
+      <button type="button" class="btn btn-subtle" id="btn-guide" data-i18n="guideOpen">How it works</button>
       <button type="button" class="btn btn-primary" id="btn-compare" disabled>
         Compare (<span id="compare-count">0</span>/3)
       </button>
-      <button type="button" class="btn btn-subtle" id="btn-share" title="Copy share link">
-        Share
-      </button>
-      <button type="button" class="btn btn-subtle" id="btn-guide" data-i18n="guideOpen">How it works</button>
+      <button type="button" class="btn btn-subtle" id="btn-share" title="Copy share link">Share</button>
       <button type="button" class="btn btn-subtle" id="btn-method" data-i18n="guideMethod">About the data</button>
-      <button type="button" class="btn btn-subtle btn-lang" id="btn-lang" aria-label="Switch language EN/FR">
-        FR
-      </button>
+      <button type="button" class="btn btn-subtle btn-lang" id="btn-lang" aria-label="Switch language EN/FR">FR</button>
     </div>
   </header>
 
-  <section class="welcome" id="welcome" aria-labelledby="welcome-title" hidden>
-    <div class="welcome-copy">
-      <p class="welcome-eyebrow"><span class="welcome-dot" aria-hidden="true"></span><span data-i18n="welcomeEyebrow">Canadian neighbourhood explorer</span></p>
-      <h1 id="welcome-title" data-i18n="welcomeTitle">Find your place in Canada.</h1>
-      <p class="welcome-description" data-i18n="welcomeDescription">See what it costs to live there, how long it takes to get to work and how well the neighbourhood fits your life.</p>
-      <p class="welcome-coverage" data-i18n="welcomeCoverage">1,463 areas · 10 metros · Free access · Open data · No account needed</p>
-    </div>
-    <div class="welcome-actions">
-      <button type="button" class="welcome-action" data-guide-action="prefs"><span data-i18n="welcomeMove">I want to move</span><strong data-i18n="welcomeMatch">Find my match</strong></button>
-      <button type="button" class="welcome-action" data-guide-action="budget"><span data-i18n="welcomeAfford">What can I afford?</span><strong data-i18n="welcomeBudget">My budget</strong></button>
-      <button type="button" class="welcome-action" data-guide-action="map"><span data-i18n="welcomeExplore">I’m exploring</span><strong data-i18n="welcomeMap">Explore the map</strong></button>
-      <button type="button" class="welcome-guide link-btn" data-guide-action="guide" data-i18n="welcomeQuestion">Try a question</button>
-    </div>
-    <button type="button" class="icon-close welcome-close" data-guide-action="dismiss"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="welcomeDismiss">Dismiss introduction</span></button>
-  </section>
+  <!-- Row 2: Unified Filter Bar (Active Pills Highlight in Pine) -->
+  <div class="filter-bar" id="filter-bar" role="region" aria-label="Search and filter controls">
+    <label for="metro-select" class="sr-only" data-i18n="metroPickerLabel">Switch Canadian metro</label>
+    <select id="metro-select" class="metro-select" aria-label="Switch Canadian metro">
+      <option value="gta">GTA (278)</option>
+      <option value="vancouver">Vancouver (42)</option>
+      <option value="montreal">Montréal (34)</option>
+      <option value="calgary">Calgary (223)</option>
+      <option value="ottawa">Ottawa (115)</option>
+      <option value="halifax">Halifax (16)</option>
+      <option value="edmonton">Edmonton (304)</option>
+      <option value="hamilton">Hamilton (209)</option>
+      <option value="quebec">Québec (35)</option>
+      <option value="winnipeg">Winnipeg (207)</option>
+    </select>
 
-  <nav class="mobile-view-bar" id="mobile-view-bar" aria-label="Mobile view switcher">
-    <button type="button" class="mob-view-btn" data-mobile-view="list" data-i18n="mobList">List</button>
-    <button type="button" class="mob-view-btn active" data-mobile-view="map" data-i18n="mobMap">Map</button>
-    <button type="button" class="mob-view-btn" data-mobile-view="details" data-i18n="mobDetails">Details</button>
-  </nav>
-
-  <main class="workspace" id="main-workspace" data-mobile-view="map">
-    <!-- Left Control & Results Column -->
-    <aside class="sidebar" aria-label="Filters and area rankings">
-      <div class="sidebar-sticky">
-        <div class="search-wrap">
-          <label for="search-input" class="sr-only">Search neighbourhood, ward, city, high school, GO/TTC station, or park</label>
-          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-          </svg>
-          <input
-            type="search"
-            id="search-input"
-            class="search-input"
-            placeholder="Search area, school, station, or park..."
-            autocomplete="off"
-          />
-        </div>
-
-        <div class="intent-row">
-          <div class="segmented-ctrl intent-ctrl" id="housing-mode-bar" role="group" aria-label="Housing mode">
-            <button type="button" class="seg-btn active" data-hmode="all" data-i18n="modeAll">Balanced</button>
-            <button type="button" class="seg-btn" data-hmode="rent" data-i18n="modeRent">Renting</button>
-            <button type="button" class="seg-btn" data-hmode="condo" data-i18n="modeCondo">Condo</button>
-            <button type="button" class="seg-btn" data-hmode="freehold" data-i18n="modeFreehold">Freehold</button>
-          </div>
-          <button type="button" class="filters-toggle-btn" id="btn-filters-toggle" aria-expanded="false" aria-controls="filters-drawer">
-            <span data-i18n="filtersBtn">Filters</span>
-            <span class="badge-count badge-pine" id="filters-badge" hidden>0</span>
-          </button>
-        </div>
-
-        <button type="button" class="filter-summary-btn" id="filter-summary-btn" aria-expanded="false" aria-controls="filters-drawer">
-          All GTA · Union Stn · Transit
-        </button>
-
-        <div class="filters-drawer" id="filters-drawer" hidden>
-          <div class="region-bar" id="region-filters" role="group" aria-label="Filter by region">
-            <button type="button" class="chip active" data-region="ALL">All GTA</button>
-            <button type="button" class="chip" data-region="Toronto">Toronto</button>
-            <button type="button" class="chip" data-region="Peel">Peel</button>
-            <button type="button" class="chip" data-region="York">York</button>
-            <button type="button" class="chip" data-region="Halton">Halton</button>
-            <button type="button" class="chip" data-region="Durham">Durham</button>
-          </div>
-
-          <div class="mode-anchor-bar">
-            <div class="mode-row" id="rent-unit-row" hidden>
-              <span class="mode-label" data-i18n="rentUnit">Rent Unit</span>
-              <div class="segmented-ctrl" id="rent-bedrooms-bar" role="group" aria-label="CMHC bedroom category">
-                <button type="button" class="seg-btn" data-bedrooms="studio" data-i18n="bedStudio">Studio</button>
-                <button type="button" class="seg-btn" data-bedrooms="1br" data-i18n="bed1br">1BR</button>
-                <button type="button" class="seg-btn active" data-bedrooms="2br" data-i18n="bed2br">2BR</button>
-                <button type="button" class="seg-btn" data-bedrooms="3br" data-i18n="bed3br">3BR+</button>
-              </div>
+    <!-- Pill 1: Housing -->
+    <div class="filter-menu-wrap" data-pop-wrap="housing">
+      <button type="button" class="filter-pill" id="btn-pop-housing" data-pop-trigger="housing" aria-expanded="false" aria-controls="pop-housing">
+        <span class="fp-label" id="fp-housing-label">Balanced</span>
+      </button>
+      <div class="filter-popover" id="pop-housing" role="dialog" aria-label="Housing type" hidden>
+        <div class="pop-body">
+          <div class="pop-field">
+            <span class="pop-field-label" data-i18n="housing">Housing</span>
+            <div class="segmented-ctrl" id="housing-mode-bar" role="group" aria-label="Housing mode">
+              <button type="button" class="seg-btn active" data-hmode="all" data-i18n="modeAll">Balanced</button>
+              <button type="button" class="seg-btn" data-hmode="rent" data-i18n="modeRent">Renting</button>
+              <button type="button" class="seg-btn" data-hmode="condo" data-i18n="modeCondo">Condo</button>
+              <button type="button" class="seg-btn" data-hmode="freehold" data-i18n="modeFreehold">Freehold</button>
             </div>
-            <div class="mode-row">
-              <label for="commute-anchor-select" class="mode-label" data-i18n="commute">Commute</label>
-              <select id="commute-anchor-select" class="anchor-select" aria-label="Commute workplace anchor"></select>
-            </div>
-            <div class="mode-row">
-              <span class="mode-label" data-i18n="travel">Travel</span>
-              <div class="segmented-ctrl seg-3" id="commute-mode-bar" role="group" aria-label="Commute travel mode">
-                <button type="button" class="seg-btn active" data-cmode="transit" data-i18n="cmodeTransit">Transit</button>
-                <button type="button" class="seg-btn" data-cmode="drive" data-i18n="cmodeDrive">Driving</button>
-                <button type="button" class="seg-btn" data-cmode="best" data-i18n="cmodeBest">Fastest</button>
-              </div>
+          </div>
+          <div class="mode-row" id="rent-unit-row" hidden>
+            <span class="mode-label" data-i18n="rentUnit">Rent Unit</span>
+            <div class="segmented-ctrl" id="rent-bedrooms-bar" role="group" aria-label="CMHC bedroom category">
+              <button type="button" class="seg-btn" data-bedrooms="studio" data-i18n="bedStudio">Studio</button>
+              <button type="button" class="seg-btn" data-bedrooms="1br" data-i18n="bed1br">1BR</button>
+              <button type="button" class="seg-btn active" data-bedrooms="2br" data-i18n="bed2br">2BR</button>
+              <button type="button" class="seg-btn" data-bedrooms="3br" data-i18n="bed3br">3BR+</button>
             </div>
           </div>
         </div>
-
-        <div class="controls-tabs controls-tabs-3" role="tablist" aria-label="Explorer controls">
-          <button type="button" class="tab-btn active" role="tab" aria-selected="true" id="tab-list" data-panel="panel-list">
-            Explore (<span id="match-count">0</span>)
-          </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-budget" data-panel="panel-budget">
-            Budget
-          </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-prefs" data-panel="panel-prefs">
-            Preferences <span class="badge-count" id="veto-badge" hidden>0</span>
-          </button>
+        <div class="pop-footer">
+          <button type="button" class="btn btn-primary pop-done-btn" data-close-pop data-pop-done>Show areas</button>
         </div>
       </div>
+    </div>
 
-      <!-- Panel 1: Explore / Ranked Areas -->
-      <section class="sidebar-panel active" id="panel-list" role="tabpanel" aria-labelledby="tab-list">
-        <div class="list-toolbar">
-          <div class="list-toolbar-meta">
-            <span class="area-count-stat" id="map-summary-stat">Loading 278 official GTA areas…</span>
-            <span class="active-profile-pill">
-              <span class="pill-label" data-i18n="profileLabel">Profile:</span>
-              <strong id="active-persona-label">Balanced</strong>
-            </span>
-          </div>
-          <label class="toggle-inline">
-            <input type="checkbox" id="toggle-show-vetoed" checked />
-            <span data-i18n="showVetoed">Show excluded</span>
-          </label>
+    <!-- Pill 2: Budget -->
+    <div class="filter-menu-wrap" data-pop-wrap="budget">
+      <button type="button" class="filter-pill" id="btn-pop-budget" data-pop-trigger="budget" aria-expanded="false" aria-controls="pop-budget">
+        <span class="fp-label" id="fp-budget-label">Budget</span>
+      </button>
+      <div class="filter-popover pop-wide" id="pop-budget" role="dialog" aria-label="Household budget" hidden>
+        <div class="pop-head">
+          <h2 data-i18n="householdBudget">Household Budget</h2>
+          <button type="button" class="link-btn" id="btn-reset-budget">Reset</button>
         </div>
-
-        <div class="quick-start-bar" id="quick-start-bar" role="region" aria-label="Quick start presets">
-          <div class="qs-head">
-            <span class="qs-label" data-i18n="quickStartLabel">Start with:</span>
-            <button type="button" class="qs-dismiss" id="btn-dismiss-quickstart" aria-label="Dismiss quick start" title="Dismiss">&times;</button>
-          </div>
-          <div class="qs-chips">
-            <button type="button" class="qs-chip" data-quickstart="rent" data-i18n="qsRent">Renting · 2BR</button>
-            <button type="button" class="qs-chip" data-quickstart="cap4500" data-i18n="qsUnderCap">Under $4.5k/mo</button>
-            <button type="button" class="qs-chip" data-quickstart="family" data-i18n="qsFamily">Family &amp; Schools</button>
-            <button type="button" class="qs-chip" data-quickstart="transit" data-i18n="qsTransit">Fast Transit</button>
-          </div>
-        </div>
-
-        <div class="neighbourhood-list" id="neighbourhood-list" role="list"></div>
-      </section>
-
-      <!-- Panel 2: Household Affordability Budget -->
-      <section class="sidebar-panel" id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
-        <div class="control-section">
-          <div class="section-head">
-            <h2 data-i18n="householdBudget">Household Budget</h2>
-            <button type="button" class="link-btn" id="btn-reset-budget">Reset</button>
-          </div>
-          <p class="helper-copy" data-i18n="householdBudgetHelp">Estimates monthly housing + commute outlays using Canadian semi-annual mortgage compounding, 2026 federal/provincial tax brackets, and OSFI B-20 stress testing.</p>
-
+        <div class="pop-body">
           <div class="budget-summary" id="budget-summary-card"></div>
+
+          <div class="veto-card" id="budget-cap-card" style="margin-bottom:10px">
+            <div class="veto-header">
+              <label class="veto-check">
+                <input type="checkbox" id="budget-cap-enable" />
+                <span id="budget-cap-label">Hard Monthly Cost Cap</span>
+              </label>
+              <span class="veto-readout" id="budget-cap-readout">Off</span>
+            </div>
+            <div class="veto-slider-wrap">
+              <input type="range" id="budget-cap-range" min="1500" max="12000" step="100" value="4500" disabled />
+            </div>
+          </div>
 
           <div class="sliders-stack">
             <div class="slider-row">
@@ -235,7 +147,7 @@
               <input type="range" id="budget-rate" min="2.5" max="8.0" step="0.1" value="4.5" />
             </div>
 
-            <div class="mode-row" style="margin-top:4px">
+            <div class="mode-row">
               <span class="mode-label" style="width:auto;min-width:0;margin-right:4px" data-i18n="earners">Earners</span>
               <div class="segmented-ctrl seg-2" id="budget-earners" role="group" aria-label="Income earners">
                 <button type="button" class="seg-btn active" data-earners="1">1</button>
@@ -249,7 +161,7 @@
               </div>
             </div>
 
-            <div class="mode-row" style="margin-top:6px">
+            <div class="mode-row">
               <span class="mode-label" style="width:auto;margin-right:8px" data-i18n="officeDays">Office days/wk</span>
               <div class="segmented-ctrl seg-5" id="budget-office-days" role="group" aria-label="Office days per week">
                 <button type="button" class="seg-btn" data-odays="1">1</button>
@@ -259,67 +171,165 @@
                 <button type="button" class="seg-btn active" data-odays="5">5</button>
               </div>
             </div>
+          </div>
 
-            <div class="mode-row" id="commute-anchor2-row" style="margin-top:6px" hidden>
-              <label for="commute-anchor2-select" class="mode-label" style="width:auto;margin-right:8px" data-i18n="secondWorkplace">2nd Workplace</label>
+          <button type="button" class="btn btn-subtle" id="btn-quick-afford" style="width:100%;justify-content:center;margin-top:10px">
+            Where can I afford?
+          </button>
+          <p class="helper-copy pop-footnote" data-i18n="householdBudgetHelp">Estimates monthly housing + commute outlays using Canadian semi-annual mortgage compounding, 2026 federal/provincial tax brackets, and OSFI B-20 stress testing.</p>
+        </div>
+        <div class="pop-footer">
+          <button type="button" class="btn btn-primary pop-done-btn" data-close-pop data-pop-done>Show areas</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pill 3: Commute -->
+    <div class="filter-menu-wrap" data-pop-wrap="commute">
+      <button type="button" class="filter-pill" id="btn-pop-commute" data-pop-trigger="commute" aria-expanded="false" aria-controls="pop-commute">
+        <span class="fp-label" id="fp-commute-label">Commute</span>
+      </button>
+      <div class="filter-popover" id="pop-commute" role="dialog" aria-label="Commute settings" hidden>
+        <div class="pop-body">
+          <div class="mode-anchor-bar">
+            <div class="mode-row">
+              <label for="commute-anchor-select" class="mode-label" data-i18n="commute">Commute</label>
+              <select id="commute-anchor-select" class="anchor-select" aria-label="Commute workplace anchor"></select>
+            </div>
+            <div class="mode-row">
+              <span class="mode-label" data-i18n="travel">Travel</span>
+              <div class="segmented-ctrl seg-3" id="commute-mode-bar" role="group" aria-label="Commute travel mode">
+                <button type="button" class="seg-btn active" data-cmode="transit" data-i18n="cmodeTransit">Transit</button>
+                <button type="button" class="seg-btn" data-cmode="drive" data-i18n="cmodeDrive">Driving</button>
+                <button type="button" class="seg-btn" data-cmode="best" data-i18n="cmodeBest">Fastest</button>
+              </div>
+            </div>
+            <div class="mode-row" id="commute-anchor2-row" hidden>
+              <label for="commute-anchor2-select" class="mode-label" data-i18n="secondWorkplace">2nd Workplace</label>
               <select id="commute-anchor2-select" class="anchor-select" aria-label="Second commuter workplace"></select>
             </div>
           </div>
 
-          <div class="veto-card" id="budget-cap-card" style="margin-top:12px">
+          <div class="veto-card" id="commute-max-card" style="margin-top:8px">
             <div class="veto-header">
               <label class="veto-check">
-                <input type="checkbox" id="budget-cap-enable" />
-                <span id="budget-cap-label">Hard Monthly Cost Cap</span>
+                <input type="checkbox" id="commute-max-enable" />
+                <span data-i18n="maxCommuteLabel">Max commute time</span>
               </label>
-              <span class="veto-readout" id="budget-cap-readout">Off</span>
+              <span class="veto-readout" id="commute-max-readout">Any</span>
             </div>
             <div class="veto-slider-wrap">
-              <input type="range" id="budget-cap-range" min="1500" max="12000" step="100" value="4500" disabled />
+              <input type="range" id="commute-max-range" min="15" max="90" step="5" value="45" disabled />
             </div>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-quick-afford" style="width:100%;justify-content:center;margin-top:10px">
-            Where can I afford?
-          </button>
         </div>
-      </section>
-
-      <!-- Panel 3: Preferences (Profiles, Guardrails & Weights) -->
-      <section class="sidebar-panel" id="panel-prefs" role="tabpanel" aria-labelledby="tab-prefs">
-        <div class="control-section">
-          <div class="section-head">
-            <h2 data-i18n="starterProfiles">Starter Profiles</h2>
-            <button type="button" class="link-btn" id="btn-reset-weights">Reset</button>
-          </div>
-          <p class="helper-copy" data-i18n="starterProfilesHelp">Scores stay anchored to real Canadian public benchmarks rather than triple-ranked percentiles.</p>
-          <div class="persona-grid" id="persona-grid"></div>
+        <div class="pop-footer">
+          <button type="button" class="btn btn-primary pop-done-btn" data-close-pop data-pop-done>Show areas</button>
         </div>
+      </div>
+    </div>
 
-        <details class="pref-accordion" id="acc-guardrails" open>
-          <summary class="pref-accordion-head">
-            <span data-i18n="hardGuardrails">Must-Haves</span>
-            <button type="button" class="link-btn" id="btn-clear-vetoes">Clear all</button>
-          </summary>
-          <div class="pref-accordion-body">
-            <p class="helper-copy" data-i18n-html="hardGuardrailsHelp">Exclude areas that miss your non-negotiable requirements. Excluded areas are dimmed and marked <strong>Excluded</strong>.</p>
-            <div class="veto-stack" id="veto-stack"></div>
+    <!-- Pill 4: Region, Priorities & Must-Haves -->
+    <div class="filter-menu-wrap" data-pop-wrap="filters">
+      <button type="button" class="filter-pill" id="btn-pop-filters" data-pop-trigger="filters" aria-expanded="false" aria-controls="pop-filters">
+        <span data-i18n="pillFilters">Filters</span>
+        <span class="badge-count badge-pine" id="filters-badge" hidden>0</span>
+      </button>
+      <div class="filter-popover pop-wide" id="pop-filters" role="dialog" aria-label="Filters, priorities and must-haves" hidden>
+        <div class="pop-head">
+          <h2 data-i18n="tabPrefs">Preferences</h2>
+          <button type="button" class="link-btn" id="btn-reset-weights">Reset</button>
+        </div>
+        <div class="pop-body">
+          <div class="pop-field">
+            <span class="pop-field-label" data-i18n="regionLabel">Region / Area</span>
+            <div class="region-bar" id="region-filters" role="group" aria-label="Filter by region">
+              <button type="button" class="chip active" data-region="ALL">All GTA</button>
+              <button type="button" class="chip" data-region="Toronto">Toronto</button>
+              <button type="button" class="chip" data-region="Peel">Peel</button>
+              <button type="button" class="chip" data-region="York">York</button>
+              <button type="button" class="chip" data-region="Halton">Halton</button>
+              <button type="button" class="chip" data-region="Durham">Durham</button>
+            </div>
           </div>
-        </details>
 
-        <details class="pref-accordion" id="acc-weights">
-          <summary class="pref-accordion-head">
-            <span data-i18n="dimWeights">Dimension Weights</span>
-            <span class="mono-note" data-i18n="dimWeightsNote">0 = Ignore · 5 = Crucial</span>
-          </summary>
-          <div class="pref-accordion-body">
-            <div class="sliders-stack" id="weights-stack"></div>
+          <div class="pop-field">
+            <span class="pop-field-label" data-i18n="starterProfiles">Starter Profiles</span>
+            <div class="persona-grid" id="persona-grid"></div>
           </div>
-        </details>
-      </section>
+
+          <details class="pref-accordion" id="acc-guardrails" open>
+            <summary class="pref-accordion-head">
+              <span data-i18n="hardGuardrails">Must-Haves</span>
+              <button type="button" class="link-btn" id="btn-clear-vetoes">Clear all</button>
+            </summary>
+            <div class="pref-accordion-body">
+              <p class="helper-copy" data-i18n-html="hardGuardrailsHelp">Exclude areas that miss your non-negotiable requirements. Excluded areas are dimmed and marked <strong>Excluded</strong>.</p>
+              <div class="veto-stack" id="veto-stack"></div>
+            </div>
+          </details>
+
+          <details class="pref-accordion" id="acc-weights">
+            <summary class="pref-accordion-head">
+              <span data-i18n="dimWeights">Dimension Weights</span>
+              <span class="mono-note" data-i18n="dimWeightsNote">0 = Ignore · 5 = Crucial</span>
+            </summary>
+            <div class="pref-accordion-body">
+              <div class="sliders-stack" id="weights-stack"></div>
+            </div>
+          </details>
+        </div>
+        <div class="pop-footer">
+          <button type="button" class="btn btn-primary pop-done-btn" data-close-pop data-pop-done>Show areas</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-wrap filter-search">
+      <label for="search-input" class="sr-only">Search neighbourhood, ward, city, high school, GO/TTC station, or park</label>
+      <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input
+        type="search"
+        id="search-input"
+        class="search-input"
+        placeholder="Search area, school, station, or park..."
+        autocomplete="off"
+      />
+    </div>
+  </div>
+
+  <!-- Row 3: Removable Active-Filter Chips Strip (only visible when filters differ from default) -->
+  <div class="active-filters-bar" id="active-filters-bar" role="region" aria-label="Active filters" hidden>
+    <span class="af-label" data-i18n="activeFiltersLabel">Active:</span>
+    <div class="af-chips" id="active-filter-chips"></div>
+    <button type="button" class="link-btn af-clear" id="btn-clear-all-filters" data-i18n="clearAllFilters">Clear all</button>
+  </div>
+
+  <!-- Clean 2-Pane Consumer Workspace -->
+  <main class="workspace" id="main-workspace" data-mobile-view="map">
+    <!-- Left Ranked List Column -->
+    <aside class="sidebar" aria-label="Matching neighbourhoods">
+      <div class="list-toolbar">
+        <span class="area-count-stat" id="map-summary-stat">Loading 278 official GTA areas…</span>
+        <label class="toggle-inline">
+          <input type="checkbox" id="toggle-show-vetoed" checked />
+          <span data-i18n="showVetoed">Show excluded</span>
+        </label>
+      </div>
+      <div class="list-scroll" id="panel-list">
+        <div class="neighbourhood-list" id="neighbourhood-list" role="list"></div>
+        <div class="list-no-match" id="list-no-match" hidden>
+          <h2 class="no-match-title" data-i18n="noMatchTitle">No matching areas</h2>
+          <p data-i18n="noMatchCopy">No areas match your current search or filters. Try relaxing a deal-breaker or resetting region filters.</p>
+          <button type="button" class="btn btn-subtle" id="btn-relax-filters" data-i18n="relaxFiltersBtn">Reset filters</button>
+        </div>
+      </div>
     </aside>
 
-    <!-- Right Map & Dossier Stage -->
-    <section class="stage" id="stage" aria-label="Interactive choropleth map and area dossier">
+    <!-- Full-Height Interactive Map + Slide-Over Detail Sheet -->
+    <section class="stage" id="stage" aria-label="Interactive choropleth map">
       <div class="map-shell">
         <div id="gta-map" class="gta-map" aria-label="Interactive choropleth map of official metro areas"></div>
 
@@ -381,28 +391,85 @@
 
           <button type="button" class="map-chip" id="btn-fit-gta">Reset view</button>
           <button type="button" class="map-chip" id="btn-zoom-toronto" data-i18n="zoomToronto">Zoom Toronto</button>
-          <button type="button" class="map-chip map-expand-btn" id="btn-map-expand" aria-pressed="false">Expand map</button>
         </div>
       </div>
 
-      <!-- Area Dossier Drawer -->
-      <article class="dossier" id="dossier-panel" aria-live="polite" aria-label="Selected area details">
-        <div class="dossier-empty" id="dossier-empty">
-          <div id="dossier-welcome-empty">
-            <h1 data-i18n="emptyHeadline">1,463 official areas across 10 Canadian metros, built on open government data.</h1>
-            <p data-i18n="emptyCopy">Compare neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across GTA, Metro Vancouver, Greater Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg.</p>
-            <div class="quick-picks" id="quick-picks"></div>
-          </div>
-          <div id="dossier-no-match" hidden>
-            <h2 class="no-match-title" data-i18n="noMatchTitle">No matching areas</h2>
-            <p data-i18n="noMatchCopy">No areas match your current search or filters. Try relaxing a deal-breaker or resetting region filters.</p>
-            <button type="button" class="btn btn-subtle" id="btn-relax-filters" data-i18n="relaxFiltersBtn">Reset filters</button>
-          </div>
-        </div>
-        <div class="dossier-content" id="dossier-content" hidden></div>
+      <!-- Slide-Over Area Detail Sheet (Opens on card/polygon click) -->
+      <article class="dossier detail-sheet" id="dossier-panel" aria-live="polite" aria-label="Selected area details" hidden>
+        <div class="dossier-content" id="dossier-content"></div>
       </article>
     </section>
   </main>
+
+  <!-- Floating Mobile View Switcher (Map | List) -->
+  <nav class="mobile-view-bar" id="mobile-view-bar" aria-label="Mobile view switcher">
+    <button type="button" class="mob-view-btn active" data-mobile-view="map" data-i18n="mobMap">Map</button>
+    <button type="button" class="mob-view-btn" data-mobile-view="list" data-i18n="mobList">List</button>
+  </nav>
+
+  <!-- Skippable First-Visit 3-Step Quick Matcher -->
+  <section class="matcher-backdrop" id="welcome" role="dialog" aria-modal="true" aria-labelledby="matcher-title" hidden>
+    <div class="matcher-card">
+      <button type="button" class="icon-close matcher-close" data-guide-action="dismiss"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="welcomeDismiss">Dismiss introduction</span></button>
+      <p class="welcome-eyebrow"><span class="welcome-dot" aria-hidden="true"></span><span data-i18n="matcherEyebrow">1,463 areas · 10 Canadian metros · Free open data</span></p>
+      <h1 id="matcher-title" data-i18n="matcherTitle">Find where in Canada fits your life.</h1>
+
+      <div class="matcher-step">
+        <span class="matcher-step-label" data-i18n="matcherStep1">1. City &amp; housing</span>
+        <div class="matcher-row">
+          <select id="matcher-metro" class="metro-select" aria-label="Choose metro">
+            <option value="gta">GTA (278)</option>
+            <option value="vancouver">Vancouver (42)</option>
+            <option value="montreal">Montréal (34)</option>
+            <option value="calgary">Calgary (223)</option>
+            <option value="ottawa">Ottawa (115)</option>
+            <option value="halifax">Halifax (16)</option>
+            <option value="edmonton">Edmonton (304)</option>
+            <option value="hamilton">Hamilton (209)</option>
+            <option value="quebec">Québec (35)</option>
+            <option value="winnipeg">Winnipeg (207)</option>
+          </select>
+          <div class="segmented-ctrl" id="matcher-housing" role="group" aria-label="Choose housing goal">
+            <button type="button" class="seg-btn active" data-mhmode="all" data-i18n="modeAll">Balanced</button>
+            <button type="button" class="seg-btn" data-mhmode="rent" data-i18n="modeRent">Renting</button>
+            <button type="button" class="seg-btn" data-mhmode="condo" data-i18n="modeCondo">Condo</button>
+            <button type="button" class="seg-btn" data-mhmode="freehold" data-i18n="modeFreehold">Freehold</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="matcher-step">
+        <span class="matcher-step-label" data-i18n="matcherStep2">2. Monthly budget</span>
+        <div class="matcher-chips" id="matcher-budget" role="group" aria-label="Monthly budget limit">
+          <button type="button" class="chip active" data-mcap="" data-i18n="matcherAnyBudget">Any</button>
+          <button type="button" class="chip" data-mcap="2200">≤ $2,200</button>
+          <button type="button" class="chip" data-mcap="2800">≤ $2,800</button>
+          <button type="button" class="chip" data-mcap="3500">≤ $3,500</button>
+          <button type="button" class="chip" data-mcap="4500">≤ $4,500</button>
+        </div>
+      </div>
+
+      <div class="matcher-step">
+        <span class="matcher-step-label" data-i18n="matcherStep3">3. Top priorities (pick up to 3)</span>
+        <div class="matcher-chips" id="matcher-priorities" role="group" aria-label="Top priorities">
+          <button type="button" class="chip" data-mprio="transit" data-i18n="prioCommute">Short commute</button>
+          <button type="button" class="chip" data-mprio="safety" data-i18n="prioSafety">Very safe</button>
+          <button type="button" class="chip" data-mprio="schools" data-i18n="prioSchools">Top schools</button>
+          <button type="button" class="chip" data-mprio="green" data-i18n="prioParks">Parks &amp; green</button>
+          <button type="button" class="chip" data-mprio="winterClimate" data-i18n="prioWalk">Walkable</button>
+          <button type="button" class="chip" data-mprio="housing" data-i18n="prioValue">Lower cost</button>
+        </div>
+      </div>
+
+      <div class="matcher-footer">
+        <button type="button" class="btn btn-primary" id="btn-matcher-apply">Show matching areas →</button>
+        <div class="matcher-footer-links">
+          <button type="button" class="link-btn" data-guide-action="map" data-i18n="matcherSkip">Skip to map →</button>
+          <button type="button" class="link-btn" data-guide-action="guide" data-i18n="welcomeQuestion">Try a question</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <dialog class="guide-dialog" id="guide-dialog" aria-labelledby="guide-title">
     <header class="guide-header">
@@ -539,12 +606,12 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./i18n.js?v=20261228d"></script>
-  <script src="./affordability.js?v=20261228d"></script>
-  <script src="./scoring.js?v=20261228d"></script>
-  <script src="./url-state.js?v=20261228d"></script>
-  <script src="./renderers.js?v=20261228d"></script>
-  <script src="./guide.js?v=20261228d"></script>
-  <script src="./app.js?v=20261228d"></script>
+  <script src="./i18n.js?v=20261228e"></script>
+  <script src="./affordability.js?v=20261228e"></script>
+  <script src="./scoring.js?v=20261228e"></script>
+  <script src="./url-state.js?v=20261228e"></script>
+  <script src="./renderers.js?v=20261228e"></script>
+  <script src="./guide.js?v=20261228e"></script>
+  <script src="./app.js?v=20261228e"></script>
 </body>
 </html>

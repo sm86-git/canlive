@@ -83,7 +83,7 @@ test('renderers output native French labels with zero undefined/NaN', () => {
   };
 
   const listHtml = R.renderListHtml(scored, ctx);
-  assert.match(listHtml, /Taxe 2026/);
+  assert.match(listHtml, /Très sûr|Sûr|Modéré|Élevé/);
   assert.match(listHtml, /\+ Comparer/);
   assert.doesNotMatch(listHtml, /\bundefined\b|\bNaN\b/);
 
@@ -93,8 +93,8 @@ test('renderers output native French labels with zero undefined/NaN', () => {
   assert.match(dossierHtml, /Ventilation sur 7 dimensions/);
   assert.match(dossierHtml, /Lieu de travail/);
   assert.match(dossierHtml, /Contexte non pondéré/);
-  assert.match(dossierHtml, /Aperçu/);
-  assert.match(dossierHtml, /Écoles et local/);
+  assert.match(dossierHtml, /Résumé/);
+  assert.match(dossierHtml, /Données et écoles/);
   assert.doesNotMatch(dossierHtml, /neighbourhood_census_2021|census_tract_2021|neighbourhood_assessment_2026/);
   assert.doesNotMatch(dossierHtml, /\bundefined\b|\bNaN\b/);
 
@@ -104,6 +104,14 @@ test('renderers output native French labels with zero undefined/NaN', () => {
   assert.match(cmpHtml, /Taux foncier 2026/);
   assert.doesNotMatch(cmpHtml, /neighbourhood_census_2021|census_tract_2021|neighbourhood_assessment_2026/);
   assert.doesNotMatch(cmpHtml, /\bundefined\b|\bNaN\b/);
+});
+
+test('localizeSafetyLabel maps CSI values to plain EN/FR labels', () => {
+  assert.equal(I.localizeSafetyLabel(38, 'en'), 'Very safe');
+  assert.equal(I.localizeSafetyLabel(38, 'fr'), 'Très sûr');
+  assert.equal(I.localizeSafetyLabel(55, 'en'), 'Safe');
+  assert.equal(I.localizeSafetyLabel(75, 'en'), 'Moderate');
+  assert.equal(I.localizeSafetyLabel(110, 'fr'), 'Élevé');
 });
 
 test('localizeScope maps internal scope tokens to plain EN/FR labels', () => {
