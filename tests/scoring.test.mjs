@@ -406,3 +406,39 @@ test('v1.3 routing bundles resolve preset anchors via GTFS/OSM and support trans
     assert.equal(customRes.commute.method, 'straight_line_heuristic');
   }
 });
+
+test('v2.1 strict transit mode never substitutes driving and missing bedroom rent never substitutes 2BR', () => {
+  // Dunrobin (Ottawa) has no AM-peak GTFS route to downtown; must remain transit + null mins + vetoed
+  const ottawa = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'ottawa-real.json'), 'utf8'));
+  const ottRouting = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'routing', 'ottawa-routing.json'), 'utf8'));
+  const dunrobin = ottawa.neighbourhoods.find((n) => /dunrobin/i.test(n.name));
+  assert.ok(dunrobin, 'Expected Dunrobin area in Ottawa');
+
+  const tr = S.computeDimensionScores(dunrobin, {
+    commuteAnchor: ottRouting.anchors[0],
+    commuteMode: 'transit',
+    routingMatrix: ottRouting
+  });
+  assert.equal(tr.commute.effectiveMode, 'transit');
+  assert.equal(tr.commute.status, 'no_transit_route');
+  assert.equal(tr.commute.mins, null);
+  const vReasons = S.evaluateVetoes(dunrobin, { maxUnionMins: 60 }, tr.commute);
+  assert.ok(vReasons.some((r) => /No AM-peak GTFS route/i.test(r)), `Expected no-transit veto, got: ${vReasons.join('; ')}`);
+
+  const best = S.computeDimensionScores(dunrobin, {
+    commuteAnchor: ottRouting.anchors[0],
+    commuteMode: 'best',
+    routingMatrix: ottRouting
+  });
+  assert.equal(best.commute.effectiveMode, 'drive');
+  assert.equal(best.commute.method, 'osm_road_network');
+  assert.ok(Number.isFinite(best.commute.mins) && best.commute.mins > 0);
+
+  // Suppressed 3BR+ rent must stay null / unavailable (never silently return br2)
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
+  const suppressed3br = gta.find((n) => n.housing && n.housing.rents && n.housing.rents.br3 === null);
+  assert.ok(suppressed3br, 'Expected at least one GTA area with suppressed 3BR+ rent');
+  const info = S.resolveActiveRentInfo(suppressed3br, '3br');
+  assert.equal(info.rent, null);
+  assert.equal(info.status, 'unavailable');
+});

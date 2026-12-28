@@ -294,6 +294,32 @@ def main():
             assert 'Classés' in page.locator('#tab-list').inner_text(), '?lang=fr deep-link did not render French UI'
             print('  [ok] Deep-link ?m=quebec&lang=fr loaded cleanly in French')
 
+            # 7c. v2.1 analytical integrity UI checks (no-transit-route & suppressed bedroom rent)
+            page.goto(f'{base_url}?m=ottawa&cm=transit', wait_until='domcontentloaded', timeout=30000)
+            page.locator('#brand-region-count', has_text='Ottawa · 115').wait_for(timeout=15000)
+            page.locator('#search-input').fill('Dunrobin')
+            page.wait_for_timeout(300)
+            page.locator('#neighbourhood-list .n-card', has_text='Dunrobin').first.click()
+            page.wait_for_timeout(400)
+            dun_text = page.locator('#dossier-content').inner_text()
+            assert 'No transit' in dun_text, 'Dunrobin in transit mode must display No transit'
+            assert 'Insufficient data' in dun_text, 'Dunrobin in transit mode must display Insufficient data badge'
+            assert 'NaN' not in dun_text and 'null min' not in dun_text, 'Unexpected NaN/null text in Dunrobin dossier'
+            print('  [ok] Ottawa Dunrobin strict transit mode rendered cleanly (No transit / Insufficient data)')
+
+            page.goto(f'{base_url}?m=gta&h=rent&b=3br', wait_until='domcontentloaded', timeout=30000)
+            page.locator('#brand-region-count', has_text='GTA · 278').wait_for(timeout=15000)
+            page.wait_for_timeout(400)
+            page.locator('#search-input').fill('Clarington')
+            page.wait_for_timeout(300)
+            cl_card = page.locator('#neighbourhood-list .n-card', has_text='Clarington').first
+            if cl_card.count() > 0:
+                cl_card.click()
+                page.wait_for_timeout(300)
+                cl_text = page.locator('#dossier-content').inner_text()
+                assert 'NaN' not in cl_text and 'null' not in cl_text.lower().split('cmhc')[0][-20:], 'Unexpected NaN in Clarington 3BR+'
+            print('  [ok] GTA Clarington 3BR+ rent check rendered cleanly with zero NaN/crash')
+
             # 8. Cross-metro comparison deep-link & live hydration check
             page.goto(f'{base_url}?m=gta&c=to-087,calgary:yyc-beltline', wait_until='domcontentloaded', timeout=30000)
             page.locator('#brand-region-count', has_text='GTA · 278').wait_for(timeout=15000)

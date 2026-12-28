@@ -81,28 +81,45 @@
       let effectiveMode = 'transit';
       let mins = transitMins;
       let method = 'gtfs_timetable';
+      let status = 'routed';
 
-      if (commuteMode === 'drive' || (commuteMode === 'transit' && transitMins == null && driveMins != null)) {
+      if (commuteMode === 'drive') {
         effectiveMode = 'drive';
         mins = driveMins;
         method = 'osm_road_network';
+        status = driveMins != null ? 'routed' : 'unavailable';
       } else if (commuteMode === 'best') {
         if (transitMins != null && (driveMins == null || transitMins <= driveMins)) {
           effectiveMode = 'transit';
           mins = transitMins;
           method = 'gtfs_timetable';
+          status = 'routed';
         } else {
           effectiveMode = 'drive';
           mins = driveMins;
           method = 'osm_road_network';
+          status = driveMins != null ? 'routed' : 'unavailable';
+        }
+      } else {
+        // Strict Transit mode: NEVER silently substitute driving when GTFS has no AM-peak route
+        effectiveMode = 'transit';
+        method = 'gtfs_timetable';
+        if (transitMins != null) {
+          mins = transitMins;
+          status = 'routed';
+        } else {
+          mins = null;
+          status = 'no_transit_route';
         }
       }
 
       return {
-        mins: mins != null ? mins : n.transit.doorToUnionMins,
+        mins,
         distKm: driveKm != null ? driveKm : Math.round(haversineKm(n.lat, n.lng, ref.lat, ref.lng) * 10) / 10,
         isGtfsUnion: isDefault,
         isEstimated: false,
+        isHeuristic: false,
+        status,
         method,
         effectiveMode,
         transitMins,
@@ -122,6 +139,8 @@
         distKm: Math.round(haversineKm(n.lat, n.lng, ref.lat, ref.lng) * 10) / 10,
         isGtfsUnion: true,
         isEstimated: !isGtaUnion,
+        isHeuristic: false,
+        status: n.transit.doorToUnionMins != null ? 'routed' : 'unavailable',
         method: isGtaUnion ? 'gtfs_scheduled' : 'station_estimate',
         effectiveMode: commuteMode === 'drive' ? 'drive' : 'transit',
         transitMins: n.transit.doorToUnionMins,
@@ -148,6 +167,8 @@
       distKm: Math.round(d * 10) / 10,
       isGtfsUnion: false,
       isEstimated: true,
+      isHeuristic: true,
+      status: 'heuristic',
       method: 'straight_line_heuristic',
       effectiveMode: commuteMode === 'drive' ? 'drive' : 'transit',
       transitMins: null,
@@ -175,17 +196,31 @@
     '3br': 'br3'
   };
 
+  function resolveActiveRentInfo(n, rentBedrooms) {
+    const c = (n && n.census) || {};
+    const h = (n && n.housing) || null;
+    const bed = Object.prototype.hasOwnProperty.call(RENT_KEY_BY_BEDROOM, rentBedrooms) ? rentBedrooms : '2br';
+    const key = RENT_KEY_BY_BEDROOM[bed];
+    if (h && h.rents) {
+      if (h.rents[key] != null) {
+        return {
+          rent: h.rents[key],
+          status: (h.rentStatus && h.rentStatus[key]) || 'observed',
+          bedroom: bed
+        };
+      }
+      // Strict per-bedroom semantics: NEVER silently substitute br2 for suppressed studio/br3
+      return { rent: null, status: 'unavailable', bedroom: bed };
+    }
+    // Legacy synthetic/unit-test objects without n.housing (2BR only)
+    if (bed === '2br' && c.cmhcRent2Br2025 != null) {
+      return { rent: c.cmhcRent2Br2025, status: 'observed', bedroom: bed };
+    }
+    return { rent: null, status: 'unavailable', bedroom: bed };
+  }
+
   function resolveActiveRent(n, rentBedrooms) {
-    const c = n.census || {};
-    const h = n.housing || null;
-    const key = RENT_KEY_BY_BEDROOM[rentBedrooms] || 'br2';
-    if (h && h.rents && h.rents[key] != null) {
-      return h.rents[key];
-    }
-    if (h && h.rents && h.rents.br2 != null) {
-      return h.rents.br2;
-    }
-    return c.cmhcRent2Br2025 != null ? c.cmhcRent2Br2025 : null;
+    return resolveActiveRentInfo(n, rentBedrooms).rent;
   }
 
   function computeDimensionScores(n, options = {}) {
@@ -223,7 +258,8 @@
       17.0,
       true
     );
-    const activeRent = resolveActiveRent(n, rentBedrooms);
+    const activeRentInfo = resolveActiveRentInfo(n, rentBedrooms);
+    const activeRent = activeRentInfo.rent;
     const [rentLow, rentHigh] = RENT_BEDROOM_ANCHORS[rentBedrooms];
     const rentScore = anchor(activeRent, rentLow, rentHigh, true);
     const renterStockScore = anchor(c.renterPct ?? c.apartmentPct, 12, 75, false);
@@ -275,9 +311,11 @@
     const distScore = anchor(tr.stationDistKm, 0.3, 12.0, true);
     const insideBonus = tr.stationsInsideCount > 0 ? Math.min(100, 62 + tr.stationsInsideCount * 12) : 25;
     const modeScore = anchor(c.transitModePct, 12, 52, false);
-    const commScore = commute.effectiveMode === 'drive'
-      ? anchor(commute.mins, 8, 65, true)
-      : anchor(commute.mins, 10, commute.isGtfsUnion ? 88 : 80, true);
+    const commScore = commute.status === 'no_transit_route'
+      ? 0
+      : (commute.effectiveMode === 'drive'
+          ? anchor(commute.mins, 8, 65, true)
+          : anchor(commute.mins, 10, commute.isGtfsUnion ? 88 : 80, true));
     const transit = commute.effectiveMode === 'drive'
       ? weightedAvg([
           [commScore, 0.70],
@@ -363,10 +401,13 @@
       rentZone: (h && h.rentZone) || null,
       rentPeriod: (h && h.rentPeriod) || 'Oct 2025',
       activeRent,
+      activeRentStatus: activeRentInfo.status,
       activeRentBedroom: rentBedrooms,
+      rentGeoMethod: (h && h.rentGeoMethod) || null,
       commute: commute.method,
       commuteMode: commute.effectiveMode,
       commuteMethod: commute.method,
+      commuteStatus: commute.status,
       parks: gr.publicParkPct != null ? 'polygon_gis' : 'pending',
       amenities: am ? (am.scope || 'statcan_pmd_db') : 'none'
     };
@@ -403,8 +444,12 @@
     if (typeof vetoes.maxTaxRate === 'number' && n.taxRate2026 != null && n.taxRate2026 > vetoes.maxTaxRate) {
       reasons.push(`2026 tax rate ${n.taxRate2026.toFixed(3)}% exceeds ${vetoes.maxTaxRate.toFixed(2)}%`);
     }
-    if (typeof vetoes.maxUnionMins === 'number' && effMins != null && effMins > vetoes.maxUnionMins) {
-      reasons.push(`${effMins} min to ${anchorShort} exceeds ${vetoes.maxUnionMins} min cap`);
+    if (typeof vetoes.maxUnionMins === 'number') {
+      if (commute && commute.status === 'no_transit_route') {
+        reasons.push(`No AM-peak GTFS route to ${anchorShort} (exceeds ${vetoes.maxUnionMins} min cap)`);
+      } else if (effMins != null && effMins > vetoes.maxUnionMins) {
+        reasons.push(`${effMins} min to ${anchorShort} exceeds ${vetoes.maxUnionMins} min cap`);
+      }
     }
     if (typeof vetoes.maxCsi2025 === 'number' && cr.csi2025 != null && cr.csi2025 > vetoes.maxCsi2025) {
       reasons.push(`2025 CSI ${cr.csi2025} exceeds ${vetoes.maxCsi2025} ceiling`);
@@ -444,10 +489,13 @@
       budget.enforceCap &&
       typeof budget.maxMonthlyCost === 'number' &&
       budget.maxMonthlyCost > 0 &&
-      affordability &&
-      affordability.totalMonthly > budget.maxMonthlyCost
+      affordability
     ) {
-      reasons.push(`Est. monthly cost $${affordability.totalMonthly.toLocaleString()}/mo exceeds $${budget.maxMonthlyCost.toLocaleString()}/mo budget`);
+      if (affordability.totalMonthly != null && affordability.totalMonthly > budget.maxMonthlyCost) {
+        reasons.push(`Est. monthly cost $${affordability.totalMonthly.toLocaleString()}/mo exceeds $${budget.maxMonthlyCost.toLocaleString()}/mo budget`);
+      } else if (affordability.totalMonthly == null) {
+        reasons.push(`Cannot verify $${budget.maxMonthlyCost.toLocaleString()}/mo cap (${affordability.unavailableReason || 'insufficient data'})`);
+      }
     }
     return reasons;
   }
@@ -531,6 +579,8 @@
   global.CanliveScoring = {
     COMMUTE_ANCHORS,
     RENT_BEDROOM_ANCHORS,
+    resolveActiveRentInfo,
+    resolveActiveRent,
     computeCommuteEstimate,
     computeDimensionScores,
     evaluateVetoes,

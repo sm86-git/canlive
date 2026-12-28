@@ -6,7 +6,7 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
-  const DATA_V = '20261227s';
+  const DATA_V = '20261227t';
 
   const state = {
     metroId: 'gta',
@@ -382,9 +382,12 @@
       if (!n) return;
       const cMins = n.commute ? n.commute.mins : n.transit.doorToUnionMins;
       const cLbl = n.commute ? n.commute.anchorShort : 'Union';
+      const cTxt = n.commute && n.commute.status === 'no_transit_route'
+        ? `No transit to ${escapeHtml(cLbl)}`
+        : `${cMins != null ? cMins + 'm' : 'N/A'} ${escapeHtml(cLbl)}`;
       const status = n.isVetoed
         ? `<div style="color:#FFB4A2;margin-top:2px">Vetoed: ${escapeHtml(n.vetoReasons[0])}</div>`
-        : `<div style="opacity:0.88;margin-top:2px">${escapeHtml(n.region)} · ${cMins}m ${escapeHtml(cLbl)} · CSI ${n.crime.csi2025} · Tax ${n.taxRate2026.toFixed(2)}%</div>`;
+        : `<div style="opacity:0.88;margin-top:2px">${escapeHtml(n.region)} · ${cTxt} · CSI ${n.crime.csi2025} · Tax ${n.taxRate2026.toFixed(2)}%</div>`;
 
       hoverPopup
         .setLngLat(e.lngLat)

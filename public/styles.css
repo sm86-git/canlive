@@ -1805,6 +1805,10 @@ html, body {
   background: #FBECE8;
   color: #991B1B;
 }
+.budget-pill.insufficient_evidence {
+  background: #EEF1F4;
+  color: #4F5E6B;
+}
 .afford-card {
   background: var(--surface-subtle);
   border: 1px solid var(--border);
@@ -1858,6 +1862,11 @@ html, body {
   background: #FBECE8;
   color: #991B1B;
   border: 1px solid #FECACA;
+}
+.afford-badge.insufficient_evidence {
+  background: #EEF1F4;
+  color: #4F5E6B;
+  border: 1px solid #CBD5E1;
 }
 .afford-grid {
   display: grid;

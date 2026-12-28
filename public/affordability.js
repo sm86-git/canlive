@@ -260,6 +260,16 @@
     const cm = commute || {};
     const passCfg = TRANSIT_PASS_BY_METRO[metroId] || TRANSIT_PASS_BY_METRO.gta;
 
+    if (cm.status === 'no_transit_route') {
+      return {
+        monthly: null,
+        available: false,
+        mode: 'transit',
+        label: 'No AM-peak transit route',
+        breakdown: { commuters: nComm, reason: 'no_transit_route' }
+      };
+    }
+
     if (cm.effectiveMode === 'drive') {
       const oneWayKm = cm.driveKm != null && Number.isFinite(cm.driveKm)
         ? cm.driveKm
@@ -271,6 +281,7 @@
       const monthly = fuelMaint + parking + vehicleFixed;
       return {
         monthly,
+        available: true,
         mode: 'drive',
         label: nComm === 2 ? 'Driving (2 commuters)' : 'Driving (1 car)',
         breakdown: { oneWayKm: Math.round(oneWayKm * 10) / 10, monthlyKm, fuelMaint, parking, vehicleFixed }
@@ -295,6 +306,7 @@
 
     return {
       monthly: singlePass * nComm,
+      available: true,
       mode: 'transit',
       label: nComm === 2 ? `Transit pass ($${singlePass} × 2)` : `Transit pass ($${singlePass})`,
       breakdown: { singlePass, commuters: nComm }
@@ -337,61 +349,109 @@
     const netMonthly = estimateMonthlyNetIncome(budget.grossIncome, province, budget.commuters);
     const commuteCost = computeCommuteMonthlyCost(commute, metroId, budget.commuters);
 
-    // 1. Rent scenario
+    // 1. Rent scenario (strict per-bedroom lookup — NEVER silently substitute 2BR for suppressed Studio/3BR+)
     const bKey = RENT_KEY_BY_BEDROOM[rentBedrooms] || 'br2';
-    const monthlyRent = (h && h.rents && h.rents[bKey] != null)
-      ? h.rents[bKey]
-      : (h && h.rents && h.rents.br2 != null ? h.rents.br2 : (c.cmhcRent2Br2025 != null ? c.cmhcRent2Br2025 : 2000));
-    const rentUtilities = 135;
-    const rentHousingMonthly = Math.round(monthlyRent + rentUtilities);
-    const rentTotalMonthly = rentHousingMonthly + commuteCost.monthly;
-
-    // 2. Ownership scenario
-    let price = c.medianDwellingValue;
-    if (housingMode === 'condo') {
-      price = c.medianApartmentValue != null ? c.medianApartmentValue : c.medianDwellingValue;
-    } else if (housingMode === 'freehold') {
-      price = c.medianGroundOrientedValue != null ? c.medianGroundOrientedValue : c.medianDwellingValue;
+    const bedLabelMap = { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
+    let monthlyRent = null;
+    let rentStatus = 'unavailable';
+    if (h && h.rents) {
+      if (h.rents[bKey] != null) {
+        monthlyRent = Math.round(h.rents[bKey]);
+        rentStatus = (h.rentStatus && h.rentStatus[bKey]) || 'observed';
+      }
+    } else if (rentBedrooms === '2br' && c.cmhcRent2Br2025 != null) {
+      monthlyRent = Math.round(c.cmhcRent2Br2025);
+      rentStatus = 'observed';
     }
-    price = Number.isFinite(Number(price)) && Number(price) > 0 ? Math.round(Number(price)) : 750000;
+    const rentAvailable = monthlyRent != null;
+    const rentUtilities = 135;
+    const rentHousingMonthly = rentAvailable ? Math.round(monthlyRent + rentUtilities) : null;
+    const rentTotalMonthly = (rentAvailable && commuteCost.available !== false)
+      ? rentHousingMonthly + commuteCost.monthly
+      : null;
 
-    const minDown = minimumCanadianDownPayment(price);
-    const downShortfall = Math.max(0, minDown - budget.downPayment);
-    const effectiveDown = Math.min(price, budget.downPayment);
-    const cmhcPremium = downShortfall === 0 ? cmhcInsurancePremium(price, effectiveDown) : 0;
-    const principal = Math.max(0, price - effectiveDown + cmhcPremium);
-    const mortgageMonthly = Math.round(canadianMonthlyMortgage(principal, budget.interestRate, 25));
-    const stressRate = Math.round(Math.max(5.25, budget.interestRate + 2.0) * 10) / 10;
-    const stressMortgageMonthly = Math.round(canadianMonthlyMortgage(principal, stressRate, 25));
-    const taxRate = (n && Number.isFinite(n.taxRate2026)) ? n.taxRate2026 : 1.0;
-    const propertyTaxMonthly = Math.round((price * (taxRate / 100)) / 12);
+    // 2. Ownership scenario (NEVER fabricate a $750,000 purchase price when missing)
+    let rawPrice = c.medianDwellingValue;
+    if (housingMode === 'condo') {
+      rawPrice = c.medianApartmentValue != null ? c.medianApartmentValue : c.medianDwellingValue;
+    } else if (housingMode === 'freehold') {
+      rawPrice = c.medianGroundOrientedValue != null ? c.medianGroundOrientedValue : c.medianDwellingValue;
+    }
+    const ownAvailable = Number.isFinite(Number(rawPrice)) && Number(rawPrice) > 0;
+    const price = ownAvailable ? Math.round(Number(rawPrice)) : null;
     const isCondoOwn = housingMode === 'condo' || (housingMode === 'all' && (c.apartmentPct || 0) >= 60);
-    const condoFeeMonthly = isCondoOwn ? (CONDO_FEE_BY_BEDROOM[rentBedrooms] || 720) : 0;
-    const utilitiesMaintMonthly = isCondoOwn ? 165 : 530;
-    const heatingForGds = isCondoOwn ? 85 : 175;
-    const gdsPct = grossMonthly > 0
-      ? Math.round(((stressMortgageMonthly + propertyTaxMonthly + heatingForGds + 0.5 * condoFeeMonthly) / grossMonthly) * 1000) / 10
-      : 0;
-    const ownHousingMonthly = mortgageMonthly + propertyTaxMonthly + condoFeeMonthly + utilitiesMaintMonthly;
-    const ownTotalMonthly = ownHousingMonthly + commuteCost.monthly;
+    const stressRate = Math.round(Math.max(5.25, budget.interestRate + 2.0) * 10) / 10;
+
+    let minDown = null;
+    let downShortfall = 0;
+    let cmhcPremium = 0;
+    let principal = null;
+    let mortgageMonthly = null;
+    let stressMortgageMonthly = null;
+    let propertyTaxMonthly = null;
+    let condoFeeMonthly = 0;
+    let utilitiesMaintMonthly = isCondoOwn ? 165 : 530;
+    let gdsPct = null;
+    let ownHousingMonthly = null;
+    let ownTotalMonthly = null;
+
+    if (ownAvailable) {
+      minDown = minimumCanadianDownPayment(price);
+      downShortfall = Math.max(0, minDown - budget.downPayment);
+      const effectiveDown = Math.min(price, budget.downPayment);
+      cmhcPremium = downShortfall === 0 ? cmhcInsurancePremium(price, effectiveDown) : 0;
+      principal = Math.max(0, price - effectiveDown + cmhcPremium);
+      mortgageMonthly = Math.round(canadianMonthlyMortgage(principal, budget.interestRate, 25));
+      stressMortgageMonthly = Math.round(canadianMonthlyMortgage(principal, stressRate, 25));
+      const taxRate = (n && Number.isFinite(n.taxRate2026)) ? n.taxRate2026 : 1.0;
+      propertyTaxMonthly = Math.round((price * (taxRate / 100)) / 12);
+      condoFeeMonthly = isCondoOwn ? (CONDO_FEE_BY_BEDROOM[rentBedrooms] || 720) : 0;
+      const heatingForGds = isCondoOwn ? 85 : 175;
+      gdsPct = grossMonthly > 0
+        ? Math.round(((stressMortgageMonthly + propertyTaxMonthly + heatingForGds + 0.5 * condoFeeMonthly) / grossMonthly) * 1000) / 10
+        : 0;
+      ownHousingMonthly = mortgageMonthly + propertyTaxMonthly + condoFeeMonthly + utilitiesMaintMonthly;
+      ownTotalMonthly = commuteCost.available !== false ? ownHousingMonthly + commuteCost.monthly : null;
+    }
 
     // 3. Active scenario selection
     const activeIsRent = housingMode === 'rent';
     const housingMonthly = activeIsRent ? rentHousingMonthly : ownHousingMonthly;
     const totalMonthly = activeIsRent ? rentTotalMonthly : ownTotalMonthly;
-    const leftoverMonthly = netMonthly - totalMonthly;
-    const grossSharePct = grossMonthly > 0 ? Math.round((totalMonthly / grossMonthly) * 1000) / 10 : 0;
-    const netSharePct = netMonthly > 0 ? Math.round((totalMonthly / netMonthly) * 1000) / 10 : 0;
+    const commuteUnavailable = commuteCost.available === false;
+    const housingUnavailable = activeIsRent ? !rentAvailable : !ownAvailable;
 
     let status = 'comfortable';
-    if (budget.enforceCap && budget.maxMonthlyCost > 0 && totalMonthly > budget.maxMonthlyCost) {
-      status = 'over_budget';
-    } else if (!activeIsRent && (downShortfall > 0 || gdsPct > 39.0 || grossSharePct > 42.0)) {
-      status = 'over_budget';
-    } else if (activeIsRent && grossSharePct > 40.0) {
-      status = 'over_budget';
-    } else if (grossSharePct > 32.0 || (!activeIsRent && gdsPct > 32.0)) {
-      status = 'stretched';
+    let unavailableReason = null;
+    let leftoverMonthly = null;
+    let grossSharePct = null;
+    let netSharePct = null;
+
+    if (commuteUnavailable || housingUnavailable) {
+      status = 'insufficient_evidence';
+      const reasons = [];
+      if (activeIsRent && !rentAvailable) {
+        reasons.push(`CMHC ${bedLabelMap[rentBedrooms] || 'requested'} rent unavailable/suppressed for this zone`);
+      } else if (!activeIsRent && !ownAvailable) {
+        reasons.push('Purchase price benchmark unavailable for this area');
+      }
+      if (commuteUnavailable) {
+        reasons.push('No AM-peak GTFS transit route to selected workplace (switch to Driving or Fastest to estimate car costs)');
+      }
+      unavailableReason = reasons.join('; ');
+    } else {
+      leftoverMonthly = netMonthly - totalMonthly;
+      grossSharePct = grossMonthly > 0 ? Math.round((totalMonthly / grossMonthly) * 1000) / 10 : 0;
+      netSharePct = netMonthly > 0 ? Math.round((totalMonthly / netMonthly) * 1000) / 10 : 0;
+      if (budget.enforceCap && budget.maxMonthlyCost > 0 && totalMonthly > budget.maxMonthlyCost) {
+        status = 'over_budget';
+      } else if (!activeIsRent && (downShortfall > 0 || gdsPct > 39.0 || grossSharePct > 42.0)) {
+        status = 'over_budget';
+      } else if (activeIsRent && grossSharePct > 40.0) {
+        status = 'over_budget';
+      } else if (grossSharePct > 32.0 || (!activeIsRent && gdsPct > 32.0)) {
+        status = 'stretched';
+      }
     }
 
     return {
@@ -407,15 +467,21 @@
       grossSharePct,
       netSharePct,
       status,
+      unavailableReason,
+      rentStatus,
+      rentAvailable,
+      ownAvailable,
       rentTotalMonthly,
       ownTotalMonthly,
       rent: {
-        monthlyRent: Math.round(monthlyRent),
+        monthlyRent,
         utilities: rentUtilities,
-        totalHousing: rentHousingMonthly
+        totalHousing: rentHousingMonthly,
+        status: rentStatus
       },
       own: {
         price,
+        status: ownAvailable ? 'observed' : 'insufficient_evidence',
         isCondoOwn,
         minDown,
         downShortfall,

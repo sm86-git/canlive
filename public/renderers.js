@@ -53,14 +53,20 @@
 
         if (h && h.rents) {
           const bKey = bedKeys[bed] || 'br2';
-          const actRent = h.rents[bKey] ?? h.rents.br2;
+          const actRent = h.rents[bKey] != null ? h.rents[bKey] : null;
+          const actSt = (h.rentStatus && h.rentStatus[bKey]) || (actRent != null ? 'observed' : 'unavailable');
           const actQ = h.rentQuality && h.rentQuality[bKey] ? ` (quality ${h.rentQuality[bKey]})` : '';
           const vacTxt = h.vacancyPct != null ? ` · Vacancy <strong>${h.vacancyPct}%</strong>` : '';
-          lines.push(`CMHC ${escapeHtml(h.rentPeriod || 'Oct 2026')} <strong>${escapeHtml(h.rentZone)}</strong>: ${bedLabels[bed] || '2BR'} <strong>$${actRent ? actRent.toLocaleString() : '—'}/mo</strong>${actQ}${vacTxt}`);
+          const zoneSummary = Array.isArray(h.rentZones) && h.rentZones.length > 1
+            ? h.rentZones.map((z) => `${escapeHtml(z.zone)} (${Math.round(z.weight * 100)}%)`).join(' + ')
+            : escapeHtml(h.rentZone);
+          const rentDisp = actRent != null
+            ? `<strong>$${actRent.toLocaleString()}/mo</strong>${actQ}${actSt === 'cma_fallback' ? ' <em>(CMA fallback)</em>' : ''}`
+            : '<strong>Unavailable (CMHC suppressed)</strong>';
+          lines.push(`CMHC ${escapeHtml(h.rentPeriod || 'Oct 2026')} <strong>${zoneSummary}</strong>: ${bedLabels[bed] || '2BR'} ${rentDisp}${vacTxt}`);
           const parts = ['studio', 'br1', 'br2', 'br3']
-            .map((k, idx) => h.rents[k] ? `${['Studio', '1BR', '2BR', '3BR+'][idx]} $${h.rents[k].toLocaleString()}` : null)
-            .filter(Boolean);
-          if (parts.length > 0) lines.push(`All unit rents: <strong>${parts.join(' · ')}</strong>`);
+            .map((k, idx) => h.rents[k] != null ? `${['Studio', '1BR', '2BR', '3BR+'][idx]} $${h.rents[k].toLocaleString()}` : `${['Studio', '1BR', '2BR', '3BR+'][idx]} N/A`);
+          lines.push(`All unit rents: <strong>${parts.join(' · ')}</strong>`);
           if (h.condoRents && h.condoRents.br2) {
             lines.push(`Rental condo apt avg (${escapeHtml(h.rentPeriod || 'Oct 2026')} sub-area): 2BR <strong>$${h.condoRents.br2.toLocaleString()}/mo</strong>${h.condoRents.br1 ? ` · 1BR $${h.condoRents.br1.toLocaleString()}/mo` : ''}`);
           }
@@ -104,7 +110,7 @@
             lines.push(`OSM road-network driving to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.driveMins} min peak</strong> (${cm.driveFreeFlowMins}m free-flow · ${cm.driveKm} km road)`);
           }
         } else if (cm && cm.method === 'straight_line_heuristic') {
-          lines.push(`Approximate straight-line commute estimate to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; blended road/rail speed heuristic, not timetable routing)`);
+          lines.push(`<strong>Heuristic estimate (non-timetable)</strong> to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; blended road/rail speed approximation)`);
         } else if (cm && cm.method === 'station_estimate') {
           lines.push(`Estimated commute to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; station-based estimate)`);
         }
@@ -268,6 +274,14 @@
           ? `${n.municipality} Pop. ${n.census.population2025.toLocaleString()}`
           : `Pop. ${n.census.population2025.toLocaleString()}`;
         const commMins = n.commute ? n.commute.mins : n.transit.doorToUnionMins;
+        const commDisplay = n.commute && n.commute.status === 'no_transit_route'
+          ? 'No transit'
+          : (commMins != null ? `${commMins} min` : 'N/A');
+        const budgetPillHtml = n.affordability
+          ? (n.affordability.totalMonthly != null
+              ? ` · <span class="budget-pill ${escapeHtml(n.affordability.status)}" title="Est. monthly housing + commute (${escapeHtml(n.affordability.activeIsRent ? 'renting' : 'buying')})">$${n.affordability.totalMonthly.toLocaleString()}/mo</span>`
+              : ` · <span class="budget-pill insufficient_evidence" title="${escapeHtml(n.affordability.unavailableReason || 'Insufficient data')}">Data N/A</span>`)
+          : '';
         return `
           <div class="n-card${selectedClass}${vetoClass}" role="listitem" data-id="${escapeHtml(n.id)}">
             <div class="n-card-top">
@@ -275,11 +289,7 @@
                 <h3 class="n-card-title">${escapeHtml(n.name)}</h3>
                 <div class="n-card-meta">
                   <span class="n-card-fsa">${escapeHtml(badgeTxt)}</span>
-                  ${escapeHtml(popLabel)}${
-                    n.affordability
-                      ? ` · <span class="budget-pill ${escapeHtml(n.affordability.status)}" title="Est. monthly housing + commute (${escapeHtml(n.affordability.activeIsRent ? 'renting' : 'buying')})">$${n.affordability.totalMonthly.toLocaleString()}/mo</span>`
-                      : ''
-                  }
+                  ${escapeHtml(popLabel)}${budgetPillHtml}
                 </div>
               </div>
               <div class="score-pill" style="background:${pillColor}" title="Anchored Fit Score: ${n.fitScore}/100 (${escapeHtml(ctx.metroLabel || 'Metro')} P${n.gtaPercentile})">
@@ -288,7 +298,7 @@
             </div>
             <div class="n-card-stats">
               <div class="mini-stat"><span>2026 Tax</span><strong>${n.taxRate2026.toFixed(2)}%</strong></div>
-              <div class="mini-stat"><span>${escapeHtml(commColLabel)}</span><strong>${commMins} min</strong></div>
+              <div class="mini-stat"><span>${escapeHtml(commColLabel)}</span><strong>${commDisplay}</strong></div>
               <div class="mini-stat"><span>2025 CSI</span><strong>${n.crime.csi2025}</strong></div>
             </div>
             <div class="n-card-footer">
@@ -344,19 +354,24 @@
     const bed = ctx.rentBedrooms || '2br';
     const bedLblMap = { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
     const bedKeyMap = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' };
-    const activeRent = h && h.rents ? (h.rents[bedKeyMap[bed] || 'br2'] ?? h.rents.br2) : c.cmhcRent2Br2025;
+    const activeRent = h && h.rents ? (h.rents[bedKeyMap[bed] || 'br2'] != null ? h.rents[bedKeyMap[bed] || 'br2'] : null) : (bed === '2br' ? c.cmhcRent2Br2025 : null);
 
     const anc = ctx.activeCommuteAnchor || { id: 'union', short: 'Downtown' };
     const modeTag = n.commute && n.commute.method === 'osm_road_network'
       ? 'Drive'
       : (n.commute && n.commute.method === 'gtfs_timetable' ? 'GTFS' : '');
     const commuteKpiLabel = `${modeTag ? modeTag + ' to ' : 'To '}${escapeHtml(n.commute ? n.commute.anchorShort : anc.short)}`;
-    const commuteKpiSub = n.commute && n.commute.method === 'osm_road_network'
+    const commuteKpiVal = n.commute && n.commute.status === 'no_transit_route'
+      ? 'No transit'
+      : `${n.commute && n.commute.mins != null ? n.commute.mins : (tr.doorToUnionMins ?? '—')} min`;
+    const commuteKpiSub = n.commute && n.commute.status === 'no_transit_route'
+      ? `No AM-peak GTFS ≤150m${n.commute.driveMins != null ? ` · Drive ${n.commute.driveMins}m` : ''}`
+      : n.commute && n.commute.method === 'osm_road_network'
       ? `${n.commute.driveKm} km road${n.commute.transitMins != null ? ` · Transit ${n.commute.transitMins}m` : ' · No GTFS ≤150m'}`
       : n.commute && n.commute.method === 'gtfs_timetable'
       ? `${n.commute.agencies && n.commute.agencies.length ? escapeHtml(n.commute.agencies.join('+')) + ' · ' : ''}${n.commute.driveMins != null ? `Drive ${n.commute.driveMins}m (${n.commute.driveKm} km)` : `${escapeHtml(tr.nearestStation)}`}`
       : n.commute && n.commute.method === 'straight_line_heuristic'
-      ? `~${n.commute.distKm} km (straight-line est.)`
+      ? `~${n.commute.distKm} km (heuristic est., non-timetable)`
       : n.commute && n.commute.method === 'station_estimate'
       ? `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km · station est.)`
       : `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km)`;
@@ -434,7 +449,7 @@
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">${commuteKpiLabel}</div>
-          <div class="kpi-value">${n.commute ? n.commute.mins : tr.doorToUnionMins} min</div>
+          <div class="kpi-value">${commuteKpiVal}</div>
           <div class="kpi-sub">${commuteKpiSub}</div>
         </div>
         <div class="kpi-tile">
@@ -476,44 +491,57 @@
         n.affordability
           ? (() => {
               const af = n.affordability;
+              const isInsufficient = af.status === 'insufficient_evidence' || af.totalMonthly == null;
               const statusLbl = (global.CanliveI18n && ctx.lang === 'fr')
-                ? (af.status === 'comfortable' ? 'Confortable' : af.status === 'stretched' ? 'Serré' : 'Hors budget')
-                : (af.status === 'comfortable' ? 'Comfortable' : af.status === 'stretched' ? 'Stretched' : 'Over Budget');
-              const leftTxt = af.leftoverMonthly >= 0
-                ? `+$${af.leftoverMonthly.toLocaleString()}/mo left`
-                : `−$${Math.abs(af.leftoverMonthly).toLocaleString()}/mo shortfall`;
+                ? (isInsufficient ? 'Données insuff.' : af.status === 'comfortable' ? 'Confortable' : af.status === 'stretched' ? 'Serré' : 'Hors budget')
+                : (isInsufficient ? 'Insufficient data' : af.status === 'comfortable' ? 'Comfortable' : af.status === 'stretched' ? 'Stretched' : 'Over Budget');
+              const leftTxt = af.leftoverMonthly != null
+                ? (af.leftoverMonthly >= 0
+                    ? `+$${af.leftoverMonthly.toLocaleString()}/mo left`
+                    : `−$${Math.abs(af.leftoverMonthly).toLocaleString()}/mo shortfall`)
+                : 'Total unavailable';
               const modeTitle = af.activeIsRent
                 ? `Renting (${escapeHtml(bedLblMap[bed] || '2BR')} CMHC)`
                 : (af.own.isCondoOwn ? 'Buying Condo Benchmark' : 'Buying House / Benchmark');
+              const commLineVal = af.commuteMonthly != null ? `$${af.commuteMonthly.toLocaleString()}/mo` : 'Unavailable';
               const lines = af.activeIsRent
                 ? [
-                    [`CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} rent`, `$${af.rent.monthlyRent.toLocaleString()}/mo`],
+                    [`CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} rent`, af.rent.monthlyRent != null ? `$${af.rent.monthlyRent.toLocaleString()}/mo` : 'Suppressed / N/A'],
                     ['Utilities & tenant ins.', `$${af.rent.utilities.toLocaleString()}/mo`],
-                    [escapeHtml(af.commute.label), `$${af.commuteMonthly.toLocaleString()}/mo`]
+                    [escapeHtml(af.commute.label), commLineVal]
                   ]
-                : [
-                    ['Purchase benchmark', `$${af.own.price.toLocaleString()}`],
-                    [`Mortgage P&I (${af.own.cmhcPremium > 0 ? 'incl. CMHC' : '25yr'})`, `$${af.own.mortgageMonthly.toLocaleString()}/mo`],
-                    [`Property tax (${n.taxRate2026.toFixed(2)}%)`, `$${af.own.propertyTaxMonthly.toLocaleString()}/mo`],
-                    [af.own.isCondoOwn ? 'Est. condo fee' : 'Utilities & upkeep', `$${(af.own.isCondoOwn ? af.own.condoFeeMonthly : af.own.utilitiesMaintMonthly).toLocaleString()}/mo`],
-                    ...(af.own.isCondoOwn ? [['Hydro & condo ins.', `$${af.own.utilitiesMaintMonthly.toLocaleString()}/mo`]] : []),
-                    [escapeHtml(af.commute.label), `$${af.commuteMonthly.toLocaleString()}/mo`],
-                    [`OSFI GDS (${af.own.stressRate.toFixed(1)}% stress)`, `${af.own.gdsPct}%`]
-                  ];
-              const warnHtml = !af.activeIsRent && af.own.downShortfall > 0
-                ? `<div class="afford-warn">Down payment shortfall: requires at least <strong>$${af.own.minDown.toLocaleString()}</strong> minimum Canadian down payment ($${af.own.downShortfall.toLocaleString()} short).</div>`
-                : (!af.activeIsRent && af.own.gdsPct > 39.0
-                    ? `<div class="afford-warn">OSFI B-20 stress-test GDS (<strong>${af.own.gdsPct}%</strong>) exceeds the 39% insured-mortgage guideline at ${af.own.stressRate.toFixed(1)}%.</div>`
-                    : '');
+                : (af.ownAvailable
+                    ? [
+                        ['Purchase benchmark', `$${af.own.price.toLocaleString()}`],
+                        [`Mortgage P&I (${af.own.cmhcPremium > 0 ? 'incl. CMHC' : '25yr'})`, `$${af.own.mortgageMonthly.toLocaleString()}/mo`],
+                        [`Property tax (${n.taxRate2026.toFixed(2)}%)`, `$${af.own.propertyTaxMonthly.toLocaleString()}/mo`],
+                        [af.own.isCondoOwn ? 'Est. condo fee' : 'Utilities & upkeep', `$${(af.own.isCondoOwn ? af.own.condoFeeMonthly : af.own.utilitiesMaintMonthly).toLocaleString()}/mo`],
+                        ...(af.own.isCondoOwn ? [['Hydro & condo ins.', `$${af.own.utilitiesMaintMonthly.toLocaleString()}/mo`]] : []),
+                        [escapeHtml(af.commute.label), commLineVal],
+                        [`OSFI GDS (${af.own.stressRate.toFixed(1)}% stress)`, `${af.own.gdsPct}%`]
+                      ]
+                    : [
+                        ['Purchase benchmark', 'Unavailable'],
+                        [escapeHtml(af.commute.label), commLineVal]
+                      ]);
+              const warnHtml = isInsufficient
+                ? `<div class="afford-warn">${escapeHtml(af.unavailableReason || 'Insufficient verified data to estimate full monthly cost.')}</div>`
+                : (!af.activeIsRent && af.own.downShortfall > 0
+                    ? `<div class="afford-warn">Down payment shortfall: requires at least <strong>$${af.own.minDown.toLocaleString()}</strong> minimum Canadian down payment ($${af.own.downShortfall.toLocaleString()} short).</div>`
+                    : (!af.activeIsRent && af.own.gdsPct > 39.0
+                        ? `<div class="afford-warn">OSFI B-20 stress-test GDS (<strong>${af.own.gdsPct}%</strong>) exceeds the 39% insured-mortgage guideline at ${af.own.stressRate.toFixed(1)}%.</div>`
+                        : ''));
+              const rentTotStr = af.rentTotalMonthly != null ? `~$${af.rentTotalMonthly.toLocaleString()}/mo` : 'N/A';
+              const ownTotStr = af.ownTotalMonthly != null ? `~$${af.ownTotalMonthly.toLocaleString()}/mo` : 'N/A';
               return `
                 <section class="afford-card" aria-label="Household monthly cost and affordability">
                   <div class="afford-head">
                     <div>
                       <h2 class="afford-title">Household Monthly Cost · ${modeTitle}</h2>
-                      <div class="afford-sub">${af.netSharePct}% of est. net take-home ($${af.netMonthly.toLocaleString()}/mo ${escapeHtml(af.province)}) · <strong>${leftTxt}</strong></div>
+                      <div class="afford-sub">${af.netSharePct != null ? `${af.netSharePct}% of est. net take-home ($${af.netMonthly.toLocaleString()}/mo ${escapeHtml(af.province)}) · ` : `Est. net take-home $${af.netMonthly.toLocaleString()}/mo ${escapeHtml(af.province)} · `}<strong>${leftTxt}</strong></div>
                     </div>
                     <div style="text-align:right">
-                      <div class="afford-headline">$${af.totalMonthly.toLocaleString()}/mo</div>
+                      <div class="afford-headline">${af.totalMonthly != null ? `$${af.totalMonthly.toLocaleString()}/mo` : 'N/A'}</div>
                       <span class="afford-badge ${escapeHtml(af.status)}">${statusLbl}</span>
                     </div>
                   </div>
@@ -522,8 +550,8 @@
                   </div>
                   ${warnHtml}
                   <div class="afford-foot">
-                    <span>Rent here: <strong>~$${af.rentTotalMonthly.toLocaleString()}/mo</strong> · Own here: <strong>~$${af.ownTotalMonthly.toLocaleString()}/mo</strong></span>
-                    <span>Gross share: <strong>${af.grossSharePct}%</strong></span>
+                    <span>Rent here: <strong>${rentTotStr}</strong> · Own here: <strong>${ownTotStr}</strong></span>
+                    <span>Gross share: <strong>${af.grossSharePct != null ? af.grossSharePct + '%' : 'N/A'}</strong></span>
                   </div>
                   <div class="afford-disclaimer">Planning estimate using 2026 federal/provincial tax brackets, Canadian semi-annual compounding, CMHC Oct 2026 rents, and published transit/driving baselines. Not mortgage or tax advice.</div>
                 </section>
@@ -695,12 +723,17 @@
         fmt: (n) => {
           const af = n.affordability;
           if (!af) return 'N/A';
+          if (af.totalMonthly == null) {
+            return `<strong>Insufficient data</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml(af.unavailableReason || 'Missing rent/price/route')}</span>`;
+          }
+          const rentStr = af.rentTotalMonthly != null ? `$${af.rentTotalMonthly.toLocaleString()}` : 'N/A';
+          const ownStr = af.ownTotalMonthly != null ? `$${af.ownTotalMonthly.toLocaleString()}` : 'N/A';
           const netLine = isCrossMetro
             ? `<br><span style="color:var(--ink-muted);font-size:11.5px">Net $${af.netMonthly.toLocaleString()}/mo (${escapeHtml(af.province)}) · ${af.leftoverMonthly >= 0 ? '+' : '−'}$${Math.abs(af.leftoverMonthly).toLocaleString()} left</span>`
             : '';
-          return `<strong>$${af.totalMonthly.toLocaleString()}/mo</strong> (${af.netSharePct}% net)<br><span style="color:var(--ink-muted);font-size:11.5px">Rent $${af.rentTotalMonthly.toLocaleString()} · Own $${af.ownTotalMonthly.toLocaleString()}</span>${netLine}`;
+          return `<strong>$${af.totalMonthly.toLocaleString()}/mo</strong> (${af.netSharePct}% net)<br><span style="color:var(--ink-muted);font-size:11.5px">Rent ${rentStr} · Own ${ownStr}</span>${netLine}`;
         },
-        win: winnerIdx(items.map((n) => (n.affordability ? n.affordability.totalMonthly : null)), true, 150)
+        win: winnerIdx(items.map((n) => (n.affordability && n.affordability.totalMonthly != null ? n.affordability.totalMonthly : null)), true, 150)
       },
       {
         label: 'Geographic Scale & Pop.',
@@ -728,14 +761,14 @@
         fmt: (n) => {
           const h = n.housing || null;
           const bedKey = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' }[ctx.rentBedrooms || '2br'] || 'br2';
-          const rent = h && h.rents ? (h.rents[bedKey] ?? h.rents.br2) : n.census.cmhcRent2Br2025;
+          const rent = h && h.rents ? (h.rents[bedKey] != null ? h.rents[bedKey] : null) : (bedKey === 'br2' ? n.census.cmhcRent2Br2025 : null);
           const vac = h && h.vacancyPct != null ? ` · ${h.vacancyPct}% vac.` : '';
-          return `<strong>${rent ? '$' + rent.toLocaleString() + '/mo' : 'N/A'}</strong>${vac}<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml((h && h.rentZone) || 'Regional')}</span>`;
+          return `<strong>${rent != null ? '$' + rent.toLocaleString() + '/mo' : 'Suppressed / N/A'}</strong>${vac}<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml((h && h.rentZone) || 'Regional')}</span>`;
         },
         win: winnerIdx(items.map((n) => {
           const h = n.housing || null;
           const bedKey = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' }[ctx.rentBedrooms || '2br'] || 'br2';
-          return h && h.rents ? (h.rents[bedKey] ?? h.rents.br2) : n.census.cmhcRent2Br2025;
+          return h && h.rents ? (h.rents[bedKey] != null ? h.rents[bedKey] : null) : (bedKey === 'br2' ? n.census.cmhcRent2Br2025 : null);
         }), true, 50)
       },
       {
@@ -766,6 +799,9 @@
         label: commuteRowLabel,
         fmt: (n) => {
           const cm = n.commute;
+          if (cm && cm.status === 'no_transit_route') {
+            return `<strong>No transit route</strong><br><span style="color:var(--ink-muted);font-size:11.5px">No AM-peak GTFS ≤150m${cm.driveMins != null ? ` · Drive ${cm.driveMins}m` : ''}</span>`;
+          }
           const mins = cm ? cm.mins : n.transit.doorToUnionMins;
           const destNote = isCrossMetro && cm && cm.anchorShort ? ` to ${escapeHtml(cm.anchorShort)}` : '';
           const sub = cm && cm.method === 'osm_road_network'
@@ -773,11 +809,11 @@
             : cm && cm.method === 'gtfs_timetable'
             ? `${cm.agencies && cm.agencies.length ? escapeHtml(cm.agencies.join('+')) + ' · ' : ''}${cm.driveMins != null ? `Drive ${cm.driveMins}m` : escapeHtml(n.transit.nearestStation)}`
             : cm && cm.method === 'straight_line_heuristic'
-            ? `~${cm.distKm} km straight-line est.`
+            ? `~${cm.distKm} km heuristic est.`
             : `${escapeHtml(n.transit.nearestStation)} (${n.transit.stationDistKm} km)`;
-          return `<strong>${mins} min</strong>${destNote}<br><span style="color:var(--ink-muted);font-size:11.5px">${sub}</span>`;
+          return `<strong>${mins != null ? mins + ' min' : 'N/A'}</strong>${destNote}<br><span style="color:var(--ink-muted);font-size:11.5px">${sub}</span>`;
         },
-        win: winnerIdx(items.map((n) => (n.commute ? n.commute.mins : n.transit.doorToUnionMins)), true, 4)
+        win: winnerIdx(items.map((n) => (n.commute ? (n.commute.status === 'no_transit_route' ? null : n.commute.mins) : n.transit.doorToUnionMins)), true, 4)
       },
       {
         label: '2025 Crime Severity (CSI)',

@@ -108,9 +108,9 @@ test('hard monthly budget cap veto fires when enabled and skips when enforceCap 
   assert.ok(capped[0].vetoReasons.some((r) => r.includes('exceeds $1,500/mo budget')));
 });
 
-test('all 1463 areas x 4 housing modes yield finite affordability outputs and valid statuses', () => {
+test('all 1463 areas x 4 housing modes yield valid affordability statuses with zero silent fallbacks', () => {
   const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg'];
-  const validStatuses = new Set(['comfortable', 'stretched', 'over_budget']);
+  const validStatuses = new Set(['comfortable', 'stretched', 'over_budget', 'insufficient_evidence']);
   const weights = { housing: 3, transit: 3, safety: 3, schools: 3, green: 3, winterClimate: 3, civic: 3 };
   let total = 0;
 
@@ -135,12 +135,61 @@ test('all 1463 areas x 4 housing modes yield finite affordability outputs and va
         const af = n.affordability;
         assert.ok(af, `${metroId}:${n.id}:${housingMode} missing affordability`);
         assert.ok(validStatuses.has(af.status), `${metroId}:${n.id}:${housingMode} invalid status ${af.status}`);
-        for (const field of ['grossMonthly', 'netMonthly', 'housingMonthly', 'commuteMonthly', 'totalMonthly', 'leftoverMonthly', 'grossSharePct', 'netSharePct']) {
-          assert.ok(Number.isFinite(af[field]), `${metroId}:${n.id}:${housingMode} non-finite ${field}=${af[field]}`);
+        assert.ok(Number.isFinite(af.grossMonthly) && Number.isFinite(af.netMonthly));
+        if (af.status === 'insufficient_evidence') {
+          assert.equal(af.totalMonthly, null, `${metroId}:${n.id}:${housingMode} insufficient must have null totalMonthly`);
+          assert.ok(af.unavailableReason && af.unavailableReason.length > 0, `${metroId}:${n.id}:${housingMode} missing unavailableReason`);
+        } else {
+          for (const field of ['housingMonthly', 'commuteMonthly', 'totalMonthly', 'leftoverMonthly', 'grossSharePct', 'netSharePct']) {
+            assert.ok(Number.isFinite(af[field]), `${metroId}:${n.id}:${housingMode} non-finite ${field}=${af[field]}`);
+          }
+          assert.ok(af.totalMonthly > 500 && af.totalMonthly < 30000, `${metroId}:${n.id}:${housingMode} implausible totalMonthly=${af.totalMonthly}`);
         }
-        assert.ok(af.totalMonthly > 500 && af.totalMonthly < 30000, `${metroId}:${n.id}:${housingMode} implausible totalMonthly=${af.totalMonthly}`);
       }
     }
   }
   assert.equal(total, 1463);
+});
+
+test('v2.1 affordability returns insufficient_evidence for no-transit-route, suppressed rent, and missing price (never $750k)', () => {
+  // 1. No transit route (Dunrobin in transit mode)
+  const ottawa = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'ottawa-real.json'), 'utf8'));
+  const ottRouting = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'routing', 'ottawa-routing.json'), 'utf8'));
+  const dunrobin = ottawa.neighbourhoods.find((n) => /dunrobin/i.test(n.name));
+  const dunRes = S.computeDimensionScores(dunrobin, {
+    metroId: 'ottawa',
+    housingMode: 'rent',
+    commuteMode: 'transit',
+    commuteAnchor: ottRouting.anchors[0],
+    routingMatrix: ottRouting,
+    budget: A.DEFAULT_BUDGET
+  });
+  assert.equal(dunRes.affordability.commuteMonthly, null);
+  assert.equal(dunRes.affordability.totalMonthly, null);
+  assert.equal(dunRes.affordability.status, 'insufficient_evidence');
+
+  // 2. Suppressed 3BR+ rent (never substitutes 2BR)
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
+  const sup3 = gta.find((n) => n.housing && n.housing.rents && n.housing.rents.br3 === null);
+  const supRes = A.computeHouseholdCost(sup3, { effectiveMode: 'transit', status: 'routed', distKm: 10 }, {
+    metroId: 'gta',
+    housingMode: 'rent',
+    rentBedrooms: '3br',
+    budget: A.DEFAULT_BUDGET
+  });
+  assert.equal(supRes.rent.monthlyRent, null);
+  assert.equal(supRes.totalMonthly, null);
+  assert.equal(supRes.status, 'insufficient_evidence');
+
+  // 3. Missing purchase price (never fabricates $750,000)
+  const noPriceArea = { ...sup3, census: { ...sup3.census, medianDwellingValue: null, medianApartmentValue: null, medianGroundOrientedValue: null } };
+  const noPriceRes = A.computeHouseholdCost(noPriceArea, { effectiveMode: 'transit', status: 'routed', distKm: 10 }, {
+    metroId: 'gta',
+    housingMode: 'freehold',
+    budget: A.DEFAULT_BUDGET
+  });
+  assert.equal(noPriceRes.own.price, null);
+  assert.equal(noPriceRes.own.status, 'insufficient_evidence');
+  assert.equal(noPriceRes.totalMonthly, null);
+  assert.equal(noPriceRes.status, 'insufficient_evidence');
 });
