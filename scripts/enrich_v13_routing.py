@@ -387,16 +387,54 @@ def build_transfer_footpaths(stops_dict, max_walk_km=0.35, walk_speed_kmh=4.5):
     return incoming
 
 
-def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, target_arr_min, max_duration_min=150, max_transfers=3):
+def load_go_fare_table(go_zip_path):
+    """Load official Metrolinx GO stop->zone_id and (origin_zone, dest_zone)->cash_fare CAD maps from GTFS."""
+    stop_zones = {}
+    fare_prices = {}
+    fare_map = {}
+    if not go_zip_path or not os.path.isfile(go_zip_path):
+        return stop_zones, fare_map
+    with zipfile.ZipFile(go_zip_path) as z:
+        names = set(z.namelist())
+        if 'stops.txt' in names:
+            with z.open('stops.txt') as f:
+                for r in csv.DictReader(io.TextIOWrapper(f, encoding='utf-8-sig')):
+                    sid = (r.get('stop_id') or '').strip()
+                    zid = (r.get('zone_id') or '').strip()
+                    if sid and zid:
+                        stop_zones['GO:' + sid] = zid
+        if 'fare_attributes.txt' in names:
+            with z.open('fare_attributes.txt') as f:
+                for r in csv.DictReader(io.TextIOWrapper(f, encoding='utf-8-sig')):
+                    fid = (r.get('fare_id') or '').strip()
+                    try:
+                        price = float((r.get('price') or '').strip())
+                    except ValueError:
+                        continue
+                    if fid and price > 0:
+                        fare_prices[fid] = round(price, 2)
+        if 'fare_rules.txt' in names:
+            with z.open('fare_rules.txt') as f:
+                for r in csv.DictReader(io.TextIOWrapper(f, encoding='utf-8-sig')):
+                    fid = (r.get('fare_id') or '').strip()
+                    oz = (r.get('origin_id') or '').strip()
+                    dz = (r.get('destination_id') or '').strip()
+                    if fid in fare_prices and oz and dz:
+                        fare_map[(oz, dz)] = fare_prices[fid]
+    return stop_zones, fare_map
+
+
+def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, target_arr_min, max_duration_min=150, max_transfers=3, go_stop_zones=None):
     """Reverse Connection Scan Algorithm (RCSA) for latest-departure morning-peak transit.
 
     `connections_desc`: sorted descending by `dep_min`.
     `dest_stop_access`: list of (stop_key, egress_walk_min).
-    Returns dict: stop_key -> (latest_dep_min, transfers, agencies_frozenset).
+    Returns dict: stop_key -> (latest_dep_min, transfers, agencies_frozenset[, first_go_zone, last_go_zone]).
     """
-    # Map stop -> (latest_dep, transfers, agencies)
+    track_go = bool(go_stop_zones)
+    # Map stop -> (latest_dep, transfers, agencies[, first_go_zone, last_go_zone])
     best = {}
-    trip_best = {}  # trip_key -> (arr_min_at_board_state, transfers, agencies)
+    trip_best = {}  # trip_key -> (arr_min_at_board_state, transfers, agencies[, first_go_zone, last_go_zone])
 
     min_dep_cutoff = target_arr_min - max_duration_min
 
@@ -406,7 +444,7 @@ def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, ta
         ld = target_arr_min - egress_m
         prev = best.get(sk)
         if prev is None or ld > prev[0] or (ld == prev[0] and 0 < prev[1]):
-            best[sk] = (ld, 0, frozenset())
+            best[sk] = (ld, 0, frozenset(), None, None) if track_go else (ld, 0, frozenset())
             seed_queue.append((sk, ld))
     for sk, ld in seed_queue:
         for prev_sk, walk_m in incoming_footpaths.get(sk, ()):
@@ -415,7 +453,7 @@ def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, ta
                 continue
             cur = best.get(prev_sk)
             if cur is None or nld > cur[0]:
-                best[prev_sk] = (nld, 0, frozenset())
+                best[prev_sk] = (nld, 0, frozenset(), None, None) if track_go else (nld, 0, frozenset())
 
     for dep_m, arr_m, s_from, s_to, tkey, ag in connections_desc:
         if dep_m < min_dep_cutoff:
@@ -430,11 +468,19 @@ def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, ta
         if dst_state is not None and arr_m <= dst_state[0]:
             if not dst_state[2]:
                 # Direct egress to destination (first leg boarded from destination perspective)
-                al_state = (dst_state[0], 0, frozenset((ag,)))
+                if track_go:
+                    last_gz = go_stop_zones.get(s_to) if ag == 'GO' else None
+                    al_state = (dst_state[0], 0, frozenset((ag,)), None, last_gz)
+                else:
+                    al_state = (dst_state[0], 0, frozenset((ag,)))
             else:
                 tx_next = dst_state[1] + 1
                 if tx_next <= max_transfers:
-                    al_state = (dst_state[0], tx_next, dst_state[2] | frozenset((ag,)))
+                    if track_go:
+                        last_gz = dst_state[4] if dst_state[4] is not None else (go_stop_zones.get(s_to) if ag == 'GO' else None)
+                        al_state = (dst_state[0], tx_next, dst_state[2] | frozenset((ag,)), dst_state[3], last_gz)
+                    else:
+                        al_state = (dst_state[0], tx_next, dst_state[2] | frozenset((ag,)))
                 else:
                     al_state = None
             if al_state is not None:
@@ -452,7 +498,13 @@ def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, ta
         # Update boarding stop state if departing later (or equal time with fewer transfers)
         cur_from = best.get(s_from)
         if cur_from is None or dep_m > cur_from[0] or (dep_m == cur_from[0] and cand[1] < cur_from[1]):
-            best[s_from] = (dep_m, cand[1], cand[2])
+            if track_go:
+                first_gz = (go_stop_zones.get(s_from) or cand[3]) if ag == 'GO' else cand[3]
+                last_gz = cand[4] if cand[4] is not None else (go_stop_zones.get(s_to) if ag == 'GO' else None)
+                from_state = (dep_m, cand[1], cand[2], first_gz, last_gz)
+            else:
+                from_state = (dep_m, cand[1], cand[2])
+            best[s_from] = from_state
             # Relax backward footpath transfers into s_from
             for prev_sk, walk_m in incoming_footpaths.get(s_from, ()):
                 nld = dep_m - walk_m
@@ -460,12 +512,12 @@ def route_reverse_csa(connections_desc, incoming_footpaths, dest_stop_access, ta
                     continue
                 cur_p = best.get(prev_sk)
                 if cur_p is None or nld > cur_p[0] or (nld == cur_p[0] and cand[1] < cur_p[1]):
-                    best[prev_sk] = (nld, cand[1], cand[2])
+                    best[prev_sk] = (nld, from_state[1], from_state[2], from_state[3], from_state[4]) if track_go else (nld, cand[1], cand[2])
 
     return best
 
 
-def compute_best_morning_transit(origins, anchors, connections_desc, stops, rapid_stops, footpaths):
+def compute_best_morning_transit(origins, anchors, connections_desc, stops, rapid_stops, footpaths, go_stop_zones=None, go_fare_map=None):
     """Run RCSA across 4 morning-peak arrival slices per anchor for all origin areas."""
     # Precompute spatial index for stops so origin/destination lookups are instant
     cell_deg = 0.01
@@ -516,7 +568,7 @@ def compute_best_morning_transit(origins, anchors, connections_desc, stops, rapi
 
         best_by_origin = {}
         for target_arr in ARRIVAL_SLICES:
-            reached = route_reverse_csa(connections_desc, footpaths, dest_acc, target_arr)
+            reached = route_reverse_csa(connections_desc, footpaths, dest_acc, target_arr, go_stop_zones=go_stop_zones)
             for n in origins:
                 oid = n['id']
                 dist_direct = haversine_km(n['lat'], n['lng'], anc['lat'], anc['lng'])
@@ -525,7 +577,7 @@ def compute_best_morning_transit(origins, anchors, connections_desc, stops, rapi
                     wmin = max(5, int(round((dist_direct / 4.5) * 60)))
                     cur = best_by_origin.get(oid)
                     if cur is None or wmin < cur[0]:
-                        best_by_origin[oid] = (wmin, 0, [])
+                        best_by_origin[oid] = (wmin, 0, [], None)
                     continue
                 for sk, acc_m in origin_access[oid]:
                     st = reached.get(sk)
@@ -536,13 +588,19 @@ def compute_best_morning_transit(origins, anchors, connections_desc, stops, rapi
                         dur_i = max(5, int(round(dur)))
                         cur = best_by_origin.get(oid)
                         if cur is None or dur_i < cur[0] or (dur_i == cur[0] and st[1] < cur[1]):
-                            best_by_origin[oid] = (dur_i, st[1], sorted(st[2]))
+                            gf = None
+                            if go_fare_map and 'GO' in st[2] and len(st) >= 5 and st[3] and st[4]:
+                                gf = go_fare_map.get((st[3], st[4])) or go_fare_map.get((st[4], st[3]))
+                            best_by_origin[oid] = (dur_i, st[1], sorted(st[2]), gf)
 
         for n in origins:
             oid = n['id']
             b = best_by_origin.get(oid)
             if b is not None:
-                results[oid][anc['id']] = {'t': b[0], 'tx': b[1], 'ag': b[2]}
+                rec = {'t': b[0], 'tx': b[1], 'ag': b[2]}
+                if b[3] is not None:
+                    rec['gf'] = round(float(b[3]), 2)
+                results[oid][anc['id']] = rec
             else:
                 results[oid][anc['id']] = {'t': None, 'tx': None, 'ag': []}
 
@@ -646,7 +704,12 @@ def main():
 
         all_conns.sort(key=lambda x: x[0], reverse=True)
         footpaths = build_transfer_footpaths(all_stops)
-        transit_res = compute_best_morning_transit(origins, anchors, all_conns, all_stops, all_rapid, footpaths)
+        go_zp = next((os.path.normpath(os.path.join(V13_DIR, fn)) for ag, fn in feeds if ag == 'GO'), None)
+        go_stop_zones, go_fare_map = load_go_fare_table(go_zp) if go_zp else ({}, {})
+        transit_res = compute_best_morning_transit(
+            origins, anchors, all_conns, all_stops, all_rapid, footpaths,
+            go_stop_zones=go_stop_zones, go_fare_map=go_fare_map
+        )
 
         # 2. Fetch / load OSM road-network driving matrix
         osrm_cache = os.path.join(V13_DIR, f'osrm_{metro_id}.json')
@@ -662,7 +725,7 @@ def main():
                 aid = a['id']
                 tr = transit_res[oid][aid]
                 dr = drive_res[oid][aid]
-                routes[oid][aid] = {
+                rec = {
                     't': tr['t'],
                     'tx': tr['tx'],
                     'ag': tr['ag'],
@@ -670,6 +733,9 @@ def main():
                     'df': dr['df'],
                     'km': dr['km'],
                 }
+                if tr.get('gf') is not None:
+                    rec['gf'] = tr['gf']
+                routes[oid][aid] = rec
             ut = routes[oid]['union']['t']
             if ut is not None:
                 n['transit']['doorToUnionMins'] = ut

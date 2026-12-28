@@ -225,8 +225,63 @@ def _detect_cmhc_bedroom_cols(rows):
     return out
 
 
+def _detect_cmhc_vacant_cols(rows):
+    """Detect Table 1.1.9 bedroom columns: {bed_key: (vac_col, vac_q_col, occ_col, occ_q_col)}."""
+    bed_hdr = None
+    sub_hdr = None
+    for r in rows[:8]:
+        vals = {c: v.lower() for c, v in r.items()}
+        if bed_hdr is None and any('2 bedroom' in v for v in vals.values()):
+            bed_hdr = r
+        elif bed_hdr is not None and any('vacant' in v for v in vals.values()) and any('occupied' in v for v in vals.values()):
+            sub_hdr = r
+            break
+    if not bed_hdr or not sub_hdr:
+        return {}
+
+    groups = []
+    for c, v in sorted(bed_hdr.items()):
+        vl = v.lower()
+        if 'studio' in vl or 'bachelor' in vl:
+            groups.append(('studio', c))
+        elif '1 bedroom' in vl:
+            groups.append(('br1', c))
+        elif '2 bedroom' in vl:
+            groups.append(('br2', c))
+        elif '3 bedroom' in vl:
+            groups.append(('br3', c))
+        elif vl.strip() == 'total':
+            groups.append(('total', c))
+
+    out = {}
+    for idx, (key, start_c) in enumerate(groups):
+        end_c = groups[idx + 1][1] if idx + 1 < len(groups) else 999
+        vac_c = occ_c = None
+        for c, v in sorted(sub_hdr.items()):
+            if start_c <= c < end_c:
+                vl = v.lower()
+                if 'vacant' in vl and vac_c is None:
+                    vac_c = c
+                elif 'occupied' in vl and occ_c is None:
+                    occ_c = c
+        if vac_c is not None and occ_c is not None:
+            out[key] = (vac_c, vac_c + 1, occ_c, occ_c + 1)
+    return out
+
+
+def _extract_cmhc_single(row_dict, val_col, q_col):
+    """Extract a single numeric rent cell and quality code (a/b/c/d); never zero-fill suppressed cells."""
+    val = to_float(row_dict.get(val_col))
+    if val is None or val <= 0:
+        return None, None
+    q = (row_dict.get(q_col) or '').strip().lower()
+    if q not in ('a', 'b', 'c', 'd'):
+        q = None
+    return int(round(val)), q
+
+
 def parse_cmhc_rmr_workbook(xlsx_bytes):
-    """Parse CMHC RMR XLSX bytes into {zones, vacancy, condoRents, period}."""
+    """Parse CMHC RMR XLSX bytes into {zones, vacantZones, vacancy, condoRents, period}."""
     with zipfile.ZipFile(io.BytesIO(xlsx_bytes)) as z:
         zones = {}
         period = 'Oct 2026'
@@ -320,10 +375,47 @@ def parse_cmhc_rmr_workbook(xlsx_bytes):
                     if entry:
                         condo_rents[sub] = entry
 
+        vacant_zones = {}
+        t119_rows = _read_xlsx_sheet_sparse(z, 'Table 1.1.9')
+        v119_cols = _detect_cmhc_vacant_cols(t119_rows) if t119_rows else {}
+        if v119_cols:
+            for r in t119_rows:
+                zname = (r.get(0) or '').strip()
+                if not zname or zname == 'Zone' or zname.startswith(('1.1.9', 'Y/N:', '§')):
+                    continue
+                if zname.startswith(('Quality', 'a —', '**', 'Source:', '©')):
+                    continue
+                vac_rents = {}
+                vac_q = {}
+                occ_rents = {}
+                occ_q = {}
+                for key in ('studio', 'br1', 'br2', 'br3', 'total'):
+                    if key not in v119_cols:
+                        continue
+                    vc, vqc, oc, oqc = v119_cols[key]
+                    vv, vq = _extract_cmhc_single(r, vc, vqc)
+                    ov, oq = _extract_cmhc_single(r, oc, oqc)
+                    if vv is not None:
+                        vac_rents[key] = vv
+                        if vq:
+                            vac_q[key] = vq
+                    if ov is not None:
+                        occ_rents[key] = ov
+                        if oq:
+                            occ_q[key] = oq
+                if vac_rents or occ_rents:
+                    vacant_zones[zname] = {
+                        'vacant': vac_rents,
+                        'vacantQuality': vac_q,
+                        'occupied': occ_rents,
+                        'occupiedQuality': occ_q,
+                    }
+
         return {
             'period': period,
             'fallbackPeriod': fallback_period,
             'zones': zones,
+            'vacantZones': vacant_zones,
             'vacancy': vacancy,
             'condoRents': condo_rents,
         }

@@ -279,13 +279,126 @@ def crosswalk_area_to_zones(area_geom, area_bbox, fallback_lng, fallback_lat, ca
     return norm, weight_basis
 
 
+def _parse_zone_range_groups(vacant_zones):
+    """Parse CMHC Table 1.1.9 parent summary rows like 'North York (Zones 13-17)' or '(Zones 25-29, 39)'.
+
+    Returns list of (zone_code_set, row_label, row_dict) ordered smallest group first so any
+    suppressed zone bedroom falls back to its narrowest enclosing CMHC vacant summary row.
+    """
+    groups = []
+    for label, row in (vacant_zones or {}).items():
+        if label.startswith('Zone '):
+            continue
+        m = re.search(r'\(zones?\s+([0-9,\s\-–]+)\)', label, re.I)
+        if not m:
+            continue
+        zset = set()
+        for tok in re.split(r'[,\s]+', m.group(1).strip()):
+            if not tok:
+                continue
+            rm = re.match(r'^(\d+)[-–](\d+)$', tok)
+            if rm:
+                lo, hi = int(rm.group(1)), int(rm.group(2))
+                if lo <= hi:
+                    zset.update(range(lo, hi + 1))
+            elif tok.isdigit():
+                zset.add(int(tok))
+        if zset:
+            groups.append((zset, label, row))
+    groups.sort(key=lambda item: (len(item[0]), item[1]))
+    return groups
+
+
+def _aggregate_vacant_rents(zone_weights, wb_by_cma):
+    """Aggregate CMHC Table 1.1.9 vacant asking rents with strict, transparent fallback status.
+
+    Hierarchy per bedroom (NEVER copies occupied rent or 2BR into vacant cells):
+      1. 'observed'         — population-weighted zone-level vacant asking rent (obs_w >= 0.50)
+      2. 'subarea_fallback' — narrowest enclosing Table 1.1.9 (Zones ...) vacant summary row
+      3. 'cma_fallback'     — CMA-level Table 1.1.9 vacant summary row
+      4. 'unavailable'      — None when suppressed at all levels
+    """
+    primary = zone_weights[0]
+    p_wb = wb_by_cma[primary['cma']]
+    p_zcode = primary['zoneCode']
+    cma_key = p_wb['cmaFallbackKey']
+    vac_zones = p_wb['parsed'].get('vacantZones') or {}
+    vac_by_num = p_wb.get('vacantZoneByNum') or {}
+    parent_groups = p_wb.get('vacantParentGroups') or []
+    cma_row = vac_zones.get(cma_key) or {}
+    q_rank = {'a': 0, 'b': 1, 'c': 2, 'd': 3}
+
+    vac_rents = {}
+    vac_status = {}
+    vac_quality = {}
+    for bk in BED_KEYS:
+        obs_w = 0.0
+        obs_num = 0.0
+        worst_q = None
+        for zw in zone_weights:
+            z_wb = wb_by_cma[zw['cma']]
+            z_name = (z_wb.get('vacantZoneByNum') or {}).get(zw['zoneCode'])
+            if not z_name:
+                continue
+            row = (z_wb['parsed'].get('vacantZones') or {}).get(z_name) or {}
+            val = (row.get('vacant') or {}).get(bk)
+            if val is None or val <= 0:
+                continue
+            w = float(zw['weight'])
+            obs_w += w
+            obs_num += w * float(val)
+            q = (row.get('vacantQuality') or {}).get(bk)
+            if q and (worst_q is None or q_rank.get(q, 9) > q_rank.get(worst_q, 9)):
+                worst_q = q
+        if obs_w >= 0.50:
+            vac_rents[bk] = int(round(obs_num / obs_w))
+            vac_status[bk] = 'observed'
+            vac_quality[bk] = worst_q
+            continue
+
+        # Try narrowest enclosing Table 1.1.9 (Zones ...) vacant parent group
+        found_sub = False
+        for zset, _, grp_row in parent_groups:
+            if p_zcode in zset:
+                val = (grp_row.get('vacant') or {}).get(bk)
+                if val is not None and val > 0:
+                    vac_rents[bk] = int(round(val))
+                    vac_status[bk] = 'subarea_fallback'
+                    vac_quality[bk] = (grp_row.get('vacantQuality') or {}).get(bk)
+                    found_sub = True
+                    break
+        if found_sub:
+            continue
+
+        # Try CMA-level Table 1.1.9 vacant row
+        cma_val = (cma_row.get('vacant') or {}).get(bk)
+        if cma_val is not None and cma_val > 0:
+            vac_rents[bk] = int(round(cma_val))
+            vac_status[bk] = 'cma_fallback'
+            vac_quality[bk] = (cma_row.get('vacantQuality') or {}).get(bk)
+        else:
+            vac_rents[bk] = None
+            vac_status[bk] = 'unavailable'
+            vac_quality[bk] = None
+
+    br2_st = vac_status.get('br2')
+    vac_scope = (
+        'zone' if br2_st == 'observed'
+        else 'subarea' if br2_st == 'subarea_fallback'
+        else 'cma' if br2_st == 'cma_fallback'
+        else 'unavailable'
+    )
+    return vac_rents, vac_status, vac_quality, vac_scope
+
+
 def aggregate_zone_rents(zone_weights, wb_by_cma):
     """Aggregate per-bedroom CMHC rents strictly across observed zones for that bedroom.
 
     NEVER silently copies `br2` into suppressed `studio` or `br3` cells.
     Returns dict with:
-      rents, rentStatus, rentQuality, vacancyPct, rentScope, rentGeoMethod,
-      rentZone, usedFallbackPeriod, fallbackPeriod, condoSubArea
+      rents, rentStatus, rentQuality, vacantRents, vacantRentStatus, vacantRentQuality,
+      vacantRentScope, vacancyPct, rentScope, rentGeoMethod, rentZone,
+      usedFallbackPeriod, fallbackPeriod, condoSubArea
     """
     primary = zone_weights[0]
     p_cma = primary['cma']
@@ -293,6 +406,7 @@ def aggregate_zone_rents(zone_weights, wb_by_cma):
     cma_key = wb['cmaFallbackKey']
     cma_row = wb['parsed']['zones'].get(cma_key) or {}
     rem_row = wb['parsed']['zones'].get('Remaining CMA (Zones 18-31)') or cma_row
+    vac_rents, vac_status, vac_quality, vac_scope = _aggregate_vacant_rents(zone_weights, wb_by_cma)
 
     # Check whether the primary zone itself exists in the workbook (e.g. Caledon Z24, Ottawa Z15 are absent/suppressed)
     any_zone_in_wb = any(
@@ -317,6 +431,7 @@ def aggregate_zone_rents(zone_weights, wb_by_cma):
                 rent_status[bk] = 'unavailable'
                 rent_quality[bk] = None
         vac_row = wb['parsed']['vacancy'].get(cma_key) or {}
+        vac_pct = vac_row.get('vacancyPct') if vac_row.get('vacancyPct') is not None else vac_row.get('rate')
         return {
             'rentZone': primary['zoneLabel'],
             'rentGeoMethod': 'polygon_crosswalk_cma_fallback',
@@ -324,7 +439,11 @@ def aggregate_zone_rents(zone_weights, wb_by_cma):
             'rents': rents,
             'rentStatus': rent_status,
             'rentQuality': rent_quality,
-            'vacancyPct': vac_row.get('rate'),
+            'vacantRents': vac_rents,
+            'vacantRentStatus': vac_status,
+            'vacantRentQuality': vac_quality,
+            'vacantRentScope': vac_scope,
+            'vacancyPct': vac_pct,
             'usedFallbackPeriod': bool(rem_row.get('usedFallbackPeriod')),
             'fallbackPeriod': rem_row.get('fallbackPeriod'),
             'rentPeriod': wb['parsed'].get('period') or 'Oct 2026',
@@ -380,10 +499,11 @@ def aggregate_zone_rents(zone_weights, wb_by_cma):
         if not z_name:
             continue
         v_row = z_wb['parsed']['vacancy'].get(z_name) or {}
-        if v_row.get('rate') is not None:
+        v_val = v_row.get('vacancyPct') if v_row.get('vacancyPct') is not None else v_row.get('rate')
+        if v_val is not None:
             w = float(zw['weight'])
             vac_w += w
-            vac_num += w * float(v_row['rate'])
+            vac_num += w * float(v_val)
     vacancy_pct = round(vac_num / vac_w, 1) if vac_w >= 0.50 else None
 
     return {
@@ -393,6 +513,10 @@ def aggregate_zone_rents(zone_weights, wb_by_cma):
         'rents': rents,
         'rentStatus': rent_status,
         'rentQuality': rent_quality,
+        'vacantRents': vac_rents,
+        'vacantRentStatus': vac_status,
+        'vacantRentQuality': vac_quality,
+        'vacantRentScope': vac_scope,
         'vacancyPct': vacancy_pct,
         'usedFallbackPeriod': used_fb_period,
         'fallbackPeriod': fb_period,
@@ -439,10 +563,17 @@ def load_cmhc_zones_and_workbooks():
             m = re.match(r'^Zone\s+(\d+)\b', k, re.I)
             if m:
                 zone_by_num[int(m.group(1))] = k
+        vac_zone_by_num = {}
+        for k in (parsed.get('vacantZones') or {}).keys():
+            m = re.match(r'^Zone\s+(\d+)\b', k, re.I)
+            if m:
+                vac_zone_by_num[int(m.group(1))] = k
         wb_by_cma[cma_code] = {
             'name': name,
             'parsed': parsed,
             'zoneByNum': zone_by_num,
+            'vacantZoneByNum': vac_zone_by_num,
+            'vacantParentGroups': _parse_zone_range_groups(parsed.get('vacantZones')),
             'cmaFallbackKey': fallback_key,
         }
 
@@ -569,18 +700,34 @@ def run_cmhc_crosswalk():
             h['rents'] = agg['rents']
             h['rentStatus'] = agg['rentStatus']
             h['rentQuality'] = agg['rentQuality']
+            h['vacantRents'] = agg['vacantRents']
+            h['vacantRentStatus'] = agg['vacantRentStatus']
+            h['vacantRentQuality'] = agg['vacantRentQuality']
+            h['vacantRentScope'] = agg['vacantRentScope']
             h['vacancyPct'] = agg['vacancyPct']
             h['usedFallbackPeriod'] = agg['usedFallbackPeriod']
             h['fallbackPeriod'] = agg['fallbackPeriod']
 
-            # Update condoRents sub-area for Toronto CMHC zones
-            if agg['primaryCma'] == '2270':
+            # Update condoRents from CMHC Table 4.1.2 (sub-area for Toronto; CMA fallback for other CMAs)
+            p_cma = agg['primaryCma']
+            c_map = wb_by_cma[p_cma]['parsed'].get('condoRents') or {}
+            if p_cma == '2270':
                 sub_area = map_toronto_condo_subarea('2270', agg['primaryZoneCode'])
-                c_map = wb_by_cma['2270']['parsed']['condoRents']
                 if sub_area and sub_area in c_map:
                     h['condoRents'] = c_map[sub_area]
+                    h['condoRentScope'] = 'subarea'
                 elif 'Toronto CMA' in c_map:
                     h['condoRents'] = c_map['Toronto CMA']
+                    h['condoRentScope'] = 'cma'
+            elif c_map:
+                cma_key = wb_by_cma[p_cma]['cmaFallbackKey']
+                cma_condo = c_map.get(cma_key) or next(
+                    (v for k, v in c_map.items() if 'cma' in k.lower()),
+                    None
+                )
+                if cma_condo:
+                    h['condoRents'] = cma_condo
+                    h['condoRentScope'] = 'cma'
 
             # Keep legacy census.cmhcRent2Br2025 synchronized with corrected zone 2BR
             if agg['rents'].get('br2') is not None:
@@ -620,7 +767,7 @@ def run_cmhc_crosswalk():
         kept = [s for s in sources if s.get('category') != 'CMHC Survey Zone Crosswalk (v2.1)']
         kept.append({
             'category': 'CMHC Survey Zone Crosswalk (v2.1)',
-            'name': 'CMHC HMIP 2026 Survey_Zone Polygons weighted by StatCan PMD DBPOP (explicit observed/cma_fallback/unavailable rent states)',
+            'name': 'CMHC HMIP 2026 Survey_Zone Polygons weighted by StatCan PMD DBPOP (Table 1.1.9 vacant asking + Table 1.1.2 occupied + Table 4.1.2 condo rents)',
             'period': 'Oct 2026',
             'url': 'https://geospatial.cmhc-schl.gc.ca/server/rest/services/CMHC_APPS/HMIP_CURRENT_CAWD/MapServer/2',
         })
@@ -668,7 +815,12 @@ def refresh_v20_routing_single_date():
 
         all_conns.sort(key=lambda x: x[0], reverse=True)
         footpaths = v13.build_transfer_footpaths(all_stops)
-        transit_res = v13.compute_best_morning_transit(origins, anchors, all_conns, all_stops, all_rapid, footpaths)
+        go_zp = next((zp for ag, zp in feeds if ag == 'GO'), None)
+        go_stop_zones, go_fare_map = v13.load_go_fare_table(go_zp) if go_zp else ({}, {})
+        transit_res = v13.compute_best_morning_transit(
+            origins, anchors, all_conns, all_stops, all_rapid, footpaths,
+            go_stop_zones=go_stop_zones, go_fare_map=go_fare_map
+        )
 
         osrm_cache = os.path.join(V20_DIR, f'osrm_{metro_id}.json')
         drive_res = json.load(open(osrm_cache, encoding='utf-8'))
@@ -682,7 +834,7 @@ def refresh_v20_routing_single_date():
                 aid = a['id']
                 tr = transit_res[oid][aid]
                 dr = drive_res[oid][aid]
-                routes[oid][aid] = {
+                rec = {
                     't': tr['t'],
                     'tx': tr['tx'],
                     'ag': tr['ag'],
@@ -690,6 +842,9 @@ def refresh_v20_routing_single_date():
                     'df': dr['df'],
                     'km': dr['km'],
                 }
+                if tr.get('gf') is not None:
+                    rec['gf'] = tr['gf']
+                routes[oid][aid] = rec
             ut = routes[oid]['union']['t']
             if ut is not None:
                 n['transit']['doorToUnionMins'] = ut
