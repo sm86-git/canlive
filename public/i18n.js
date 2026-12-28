@@ -13,7 +13,7 @@
 
   const STRINGS = {
     en: {
-      searchPlaceholder: 'Search neighbourhood, city, school, station or park…',
+      searchPlaceholder: 'Search area, school, station, or park…',
       sourcesBtn: 'Sources & method',
       shareBtn: 'Copy share link',
       compareBtn: 'Compare',
@@ -239,7 +239,7 @@
       tipAqhi: 'Environment and Climate Change Canada live Air Quality Health Index'
     },
     fr: {
-      searchPlaceholder: 'Rechercher quartier, ville, école, station ou parc…',
+      searchPlaceholder: 'Rechercher secteur, école, station ou parc…',
       sourcesBtn: 'Sources et méthode',
       shareBtn: 'Copier le lien',
       compareBtn: 'Comparer',
