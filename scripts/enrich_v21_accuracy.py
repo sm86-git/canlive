@@ -586,13 +586,26 @@ def run_cmhc_crosswalk():
             if agg['rents'].get('br2') is not None:
                 n['census']['cmhcRent2Br2025'] = agg['rents']['br2']
 
-            # Recompute honest housing confidence: NEVER 'high' for CMA fallback or missing 2BR
+            # Recompute honest multi-axis housing confidence:
+            # 'high' requires neighbourhood/CT income + observed zone-level CMHC rent (a/b)
+            # AND neighbourhood-level purchase prices (NEVER flat municipal/CMA CSD values).
             inc_scope = h.get('incomeScope') or 'municipality'
+            val_scope = h.get('dwellingValueScope') or 'municipality'
             q2 = (agg['rentQuality'] or {}).get('br2')
             has_val = bool(n['census'].get('medianDwellingValue'))
-            if agg['rentScope'] == 'cma' or agg['rentGeoMethod'] == 'polygon_crosswalk_cma_fallback':
-                h['confidence'] = 'medium' if (inc_scope in ('neighbourhood', 'census_tract') and has_val) else 'low'
-            elif inc_scope in ('neighbourhood', 'census_tract') and agg['rentStatus'].get('br2') == 'observed' and q2 in ('a', 'b') and has_val:
+            h['evidence'] = {
+                'income': inc_scope,
+                'rent': 'zone_polygon' if agg['rentScope'] == 'zone' else 'cma_fallback',
+                'price': val_scope,
+            }
+            if (
+                agg['rentScope'] == 'zone'
+                and agg['rentStatus'].get('br2') == 'observed'
+                and q2 in ('a', 'b')
+                and inc_scope in ('neighbourhood', 'census_tract')
+                and val_scope == 'neighbourhood'
+                and has_val
+            ):
                 h['confidence'] = 'high'
             elif inc_scope in ('neighbourhood', 'census_tract') and has_val:
                 h['confidence'] = 'medium'

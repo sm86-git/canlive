@@ -753,285 +753,17 @@ def load_toronto_nbhd_tenure_condo():
 
 
 # ---------------------------------------------------------------------------
-# CMHC October 2026 Zone Mapping Tables (explicit, deterministic, 100% coverage)
+# CMHC Zone Assignment — Delegated to Official Polygon Crosswalk (enrich_v21_accuracy.py)
+# All heuristic keyword / lat-lng zone tables were removed in v2.1.
 # ---------------------------------------------------------------------------
 
-def map_toronto_cmhc_zone(n):
-    lat, lng = n['lat'], n['lng']
-    nm = n['name'].lower()
-    # Explicit Etobicoke
-    etob_s = ('mimico', 'new toronto', 'long branch', 'alderwood', 'stonegate', 'islington', 'kingsway south', 'queensway')
-    etob_n = ('rexdale', 'thistletown', 'elms', 'mount olive', 'west humber', 'clairville', 'humbermede', 'humber summit', 'humberwood')
-    etob_c = ('etobicoke', 'markland', 'eringate', 'centennial', 'princess', 'willowridge', 'richview', 'edenbridge', 'humber valley', 'kingsview', 'westmount')
-    if any(k in nm for k in etob_n) or (lng < -79.52 and lat >= 43.705):
-        return 'toronto', 'Zone 7 - Etobicoke (North)', 'Etobicoke'
-    if any(k in nm for k in etob_s) or (lng < -79.48 and lat < 43.635):
-        return 'toronto', 'Zone 5 - Etobicoke (South)', 'Etobicoke'
-    if any(k in nm for k in etob_c) or lng < -79.505:
-        return 'toronto', 'Zone 6 - Etobicoke (Central)', 'Etobicoke'
-
-    # Scarborough
-    scar_n = ('agincourt', 'milliken', 'steeles', "l'amoreaux", 'malvern', 'rouge', 'morningside')
-    scar_e = ('guildwood', 'west hill', 'highland creek', 'centennial scarborough', 'port union', 'scarborough village')
-    scar_c = ('wexford', 'dorset', 'bendale', 'woburn', 'birchcliffe', 'cliffside', 'cliffcrest', 'clairlea', 'oakridge', 'ionview', 'kennedy park', 'eglinton east', 'tam o')
-    if lng > -79.31:
-        if any(k in nm for k in scar_n) or lat >= 43.785:
-            return 'toronto', 'Zone 11 - Scarborough (North)', 'Scarborough'
-        if any(k in nm for k in scar_e) or lng > -79.205:
-            return 'toronto', 'Zone 12 - Scarborough (East)', 'Scarborough'
-        return 'toronto', 'Zone 10 - Scarborough (Central)', 'Scarborough'
-    if any(k in nm for k in scar_c):
-        return 'toronto', 'Zone 10 - Scarborough (Central)', 'Scarborough'
-
-    # East York
-    ey_keys = ('east york', 'thorncliffe', 'flemingdon', 'leaside', 'broadview north', 'danforth village', 'old east york', 'o\'connor', 'parkview', 'woodbine-lumsden', 'taylor-massey')
-    if any(k in nm for k in ey_keys):
-        return 'toronto', 'Zone 9 - East York', 'Former City of Toronto, York and East York'
-
-    # York
-    yk_keys = ('weston', 'mount dennis', 'rockcliffe', 'smythe', 'keelesdale', 'eglinton west', 'briar hill', 'oakwood', 'humewood', 'lambton', 'caledonia', 'silverthorn', 'beechborough', 'greenbrook', 'corso italia')
-    if any(k in nm for k in yk_keys):
-        return 'toronto', 'Zone 8 - York', 'Former City of Toronto, York and East York'
-
-    # North York (lat >= 43.715 and not Old Toronto midtown)
-    if lat >= 43.725 or any(k in nm for k in ('willowdale', 'newtonbrook', 'bayview village', 'don valley village', 'henry farm', 'hillcrest village', 'pleasant view', 'banbury', 'don mills', 'york mills', 'bridle path', 'st. andrew', 'windfields', 'lansing', 'bedford park', 'bathurst manor', 'clanton', 'westminster', 'branson', 'downsview', 'york university', 'black creek', 'jane', 'driftwood', 'glenfield', 'humberlea', 'pelmo', 'rustic', 'maple leaf', 'brookhaven', 'amesbury', 'englemount', 'lawrence manor', 'clarke')):
-        if lng >= -79.37:
-            return ('toronto', 'Zone 14 - North York (Northeast)', 'North York') if lat >= 43.76 else ('toronto', 'Zone 13 - North York (Southeast)', 'North York')
-        if lng >= -79.445:
-            return ('toronto', 'Zone 16 - North York (N.Central)', 'North York') if lat >= 43.76 else ('toronto', 'Zone 15 - North York (Southwest)', 'North York')
-        return ('toronto', 'Zone 17 - North York (Northwest)', 'North York') if lat >= 43.735 else ('toronto', 'Zone 15 - North York (Southwest)', 'North York')
-
-    # Former City of Toronto (Zones 1-4)
-    if lat >= 43.685:
-        return 'toronto', 'Zone 3 - Toronto (North)', 'Former City of Toronto, York and East York'
-    if lng >= -79.355:
-        return 'toronto', 'Zone 2 - Toronto (East)', 'Former City of Toronto, York and East York'
-    if lng <= -79.42:
-        return 'toronto', 'Zone 4 - Toronto (West)', 'Former City of Toronto, York and East York'
-    return 'toronto', 'Zone 1 - Toronto (Central)', 'Former City of Toronto, York and East York'
-
-
-def map_gta_cmhc_zone(n):
-    m = n['municipality']
-    nm = n['name'].lower()
-    if m == 'Toronto':
-        return map_toronto_cmhc_zone(n) + ('zone',)
-    if m == 'Mississauga':
-        if any(k in nm for k in ('port credit', 'lakeview', 'clarkson', 'mineola', 'sheridan', 'cooksville', 'erindale', 'lorne park')):
-            return 'toronto', 'Zone 18 - Mississauga (South)', 'Peel Region', 'zone'
-        if any(k in nm for k in ('malton', 'rathwood', 'applewood', 'hurontario', 'city centre', 'fairview', 'valleys')):
-            return 'toronto', 'Zone 20 - Mississauga (Northeast)', 'Peel Region', 'zone'
-        return 'toronto', 'Zone 19 - Mississauga (Northwest)', 'Peel Region', 'zone'
-    if m == 'Brampton':
-        return ('toronto', 'Zone 21 - Brampton (West)' if n['lng'] < -79.755 else 'Zone 22 - Brampton (East)', 'Peel Region', 'zone')
-    if m == 'Oakville':
-        return 'toronto', 'Zone 23 - Oakville', 'Halton Region', 'zone'
-    if m == 'Caledon':
-        # Zone 24 - Caledon is fully suppressed (**) in CMHC Oct 2026 Table 1.1.2
-        return 'toronto', 'Remaining CMA (Zones 18-31)', 'Peel Region', 'cma'
-    if m in ('Richmond Hill', 'Vaughan', 'King'):
-        return 'toronto', 'Zone 25 - Richmond Hill/Vaughan/King', 'York Region', 'zone'
-    if m in ('Aurora', 'Newmarket', 'Whitchurch-Stouffville'):
-        return 'toronto', 'Zone 26 - Aurora, Newmkt, Whit-St.', 'York Region', 'zone'
-    if m == 'Markham':
-        return 'toronto', 'Zone 27 - Markham', 'York Region', 'zone'
-    if m in ('Pickering', 'Ajax', 'Uxbridge'):
-        return 'toronto', 'Zone 28 - Pickering/Ajax/Uxbridge', 'Durham Region', 'zone'
-    if m in ('Milton', 'Halton Hills'):
-        return 'toronto', 'Zone 29 - Milton/Halton Hills', 'Halton Region', 'zone'
-    if m == 'Burlington':
-        return 'hamilton', 'Zone 8 - Burlington', None, 'zone'
-    if m == 'Oshawa':
-        return 'oshawa', 'Oshawa City (Zones 1-2)', None, 'zone'
-    if m == 'Whitby':
-        return 'oshawa', 'Zone 3 - Whitby', None, 'zone'
-    if m == 'Clarington':
-        return 'oshawa', 'Zone 4 - Clarington', None, 'zone'
-    if m in ('Georgina', 'East Gwillimbury'):
-        return 'toronto', 'Toronto CMA', 'York Region', 'cma'
-    return 'oshawa', 'Oshawa CMA', None, 'cma'
-
-
-VANCOUVER_ZONE_MAP = {
-    'West End': 'Zone 1 - West End/Stanley Park',
-    'Downtown': 'Zone 3 - Downtown',
-    'Strathcona': 'Zone 3 - Downtown',
-    'Fairview': 'Zone 4 - South Granville/Oak',
-    'Shaughnessy': 'Zone 4 - South Granville/Oak',
-    'South Cambie': 'Zone 4 - South Granville/Oak',
-    'Oakridge': 'Zone 4 - South Granville/Oak',
-    'Kitsilano': 'Zone 5 - Kitsilano/Point Grey',
-    'West Point Grey': 'Zone 5 - Kitsilano/Point Grey',
-    'Dunbar-Southlands': 'Zone 6 - Westside/Kerrisdale',
-    'Kerrisdale': 'Zone 6 - Westside/Kerrisdale',
-    'Arbutus Ridge': 'Zone 6 - Westside/Kerrisdale',
-    'Marpole': 'Zone 7 - Marpole',
-    'Mount Pleasant': 'Zone 8 - Mount Pleasant/Renfrew Heights',
-    'Riley Park': 'Zone 8 - Mount Pleasant/Renfrew Heights',
-    'Kensington-Cedar Cottage': 'Zone 8 - Mount Pleasant/Renfrew Heights',
-    'Renfrew-Collingwood': 'Zone 8 - Mount Pleasant/Renfrew Heights',
-    'Grandview-Woodland': 'Zone 9 - East Hastings',
-    'Hastings-Sunrise': 'Zone 9 - East Hastings',
-    'Killarney': 'Zone 10 - Southeast Vancouver',
-    'Victoria-Fraserview': 'Zone 10 - Southeast Vancouver',
-    'Sunset': 'Zone 10 - Southeast Vancouver',
-    'Burnaby': 'Zone 12 - Central Park/Metrotown',
-    'New Westminster': 'Zone 15 - New Westminster',
-    'North Vancouver (City)': 'Zone 16 - North Vancouver CY',
-    'North Vancouver (District)': 'Zone 17 - North Vancouver DM',
-    'West Vancouver': 'Zone 18 - West Vancouver',
-    'Richmond': 'Zone 19 - Richmond',
-    'Delta': 'Zone 20 - Delta',
-    'Surrey': 'Zone 21 - Surrey',
-    'White Rock': 'Zone 22 - White Rock',
-    'Langley (City)': 'Zone 23 - Langley City and Langley DM',
-    'Langley (Township)': 'Zone 23 - Langley City and Langley DM',
-    'Coquitlam': 'Zone 24 - Tri-Cities',
-    'Port Coquitlam': 'Zone 24 - Tri-Cities',
-    'Port Moody': 'Zone 24 - Tri-Cities',
-    'Anmore': 'Zone 24 - Tri-Cities',
-    'Belcarra': 'Zone 24 - Tri-Cities',
-    'Maple Ridge': 'Zone 25 - Maple Ridge/Pitt Meadows',
-    'Pitt Meadows': 'Zone 25 - Maple Ridge/Pitt Meadows',
-}
-
-
-def map_vancouver_cmhc_zone(n):
-    z = VANCOUVER_ZONE_MAP.get(n['name']) or VANCOUVER_ZONE_MAP.get(n['municipality'])
-    if z:
-        return 'vancouver', z, None, 'zone'
-    return 'vancouver', 'Vancouver CMA', None, 'cma'
-
-
-MONTREAL_ZONE_MAP = {
-    'Ville-Marie': 'Zone 1 - Downtown Montréal/Îles-des-Soeurs',
-    'Westmount': 'Zone 1 - Downtown Montréal/Îles-des-Soeurs',
-    'Le Sud-Ouest': 'Zone 2 - Sud-Ouest/Verdun',
-    'Verdun': 'Zone 2 - Sud-Ouest/Verdun',
-    'LaSalle': 'Zone 3 - LaSalle',
-    'Côte-des-Neiges–Notre-Dame-de-Grâce': 'Zone 4 - ND-de-Grâce/Ct-St-Luc etc.',
-    'Côte-Saint-Luc': 'Zone 4 - ND-de-Grâce/Ct-St-Luc etc.',
-    'Hampstead': 'Zone 4 - ND-de-Grâce/Ct-St-Luc etc.',
-    'Montréal-Ouest': 'Zone 4 - ND-de-Grâce/Ct-St-Luc etc.',
-    'Mont-Royal': 'Zone 5 - Ct-des-Neiges/Mt-Royal/Outremont',
-    'Outremont': 'Zone 5 - Ct-des-Neiges/Mt-Royal/Outremont',
-    'Le Plateau-Mont-Royal': 'Zone 6 - Plateau-Mont-Royal',
-    'Villeray–Saint-Michel–Parc-Extension': 'Zone 7 - Villeray/St-Michel/Pc-Extension',
-    'Mercier–Hochelaga-Maisonneuve': 'Zone 8 - Hochelaga-Maisonneuve',
-    'Rosemont–La Petite-Patrie': 'Zone 9 - Rosemont/La Petite-Patrie',
-    'Anjou': 'Zone 10 - Anjou/Saint-Léonard',
-    'Saint-Léonard': 'Zone 10 - Anjou/Saint-Léonard',
-    'Montréal-Nord': 'Zone 11 - Montréal-Nord',
-    'Ahuntsic-Cartierville': 'Zone 12 - Ahuntsic/Cartierville',
-    'Saint-Laurent': 'Zone 13 - Saint-Laurent',
-    'Dorval': 'Zone 14 - Dorval/Lachine/Saint-Pierre',
-    'Lachine': 'Zone 14 - Dorval/Lachine/Saint-Pierre',
-    "L'Île-Dorval": 'Zone 14 - Dorval/Lachine/Saint-Pierre',
-    "Baie-D'Urfé": 'Zone 15 - Baie-d\'Urfé/Beaconsfield etc.',
-    'Beaconsfield': 'Zone 15 - Baie-d\'Urfé/Beaconsfield etc.',
-    'Kirkland': 'Zone 15 - Baie-d\'Urfé/Beaconsfield etc.',
-    'Pointe-Claire': 'Zone 15 - Baie-d\'Urfé/Beaconsfield etc.',
-    'Dollard-des-Ormeaux': 'Zone 15 - Baie-d\'Urfé/Beaconsfield etc.',
-    'Pierrefonds-Roxboro': 'Zone 16 - Sainte-Geneviève/Senneville etc.',
-    "L'Île-Bizard–Sainte-Geneviève": 'Zone 16 - Sainte-Geneviève/Senneville etc.',
-    'Senneville': 'Zone 16 - Sainte-Geneviève/Senneville etc.',
-    'Sainte-Anne-de-Bellevue': 'Zone 16 - Sainte-Geneviève/Senneville etc.',
-    'Montréal-Est': 'Zone 18 - Pte-aux-Trembles/Montréal-E etc.',
-    'Rivière-des-Prairies–Pointe-aux-Trembles': 'Zone 18 - Pte-aux-Trembles/Montréal-E etc.',
-}
-
-
-def map_montreal_cmhc_zone(n):
-    z = MONTREAL_ZONE_MAP.get(n['name'])
-    if z:
-        return 'montreal', z, None, 'zone'
-    return 'montreal', 'Montréal Island (Zones 1-18)', None, 'cma'
-
-
-def map_calgary_cmhc_zone(n):
-    nm = n['name'].lower()
-    lat, lng = n['lat'], n['lng']
-    if any(k in nm for k in ('downtown', 'eau claire', 'chinatown', 'east village')):
-        return 'calgary', 'Zone 1 - Downtown', None, 'zone'
-    if any(k in nm for k in ('beltline', 'lower mount royal', 'mission', 'cliff bungalow', 'victoria park', 'sunalta', 'bankview')):
-        return 'calgary', 'Zone 2 - Beltline', None, 'zone'
-    if any(k in nm for k in ('kensington', 'hillhurst', 'sunnyside', 'bridgeland', 'crescent heights', 'tuxedo', 'mount pleasant', 'rosedale', 'capitol hill', 'highland park', 'winston heights', 'renfrew')):
-        return 'calgary', 'Zone 3 - North Hill', None, 'zone'
-    if any(k in nm for k in ('chinook', 'manchester', 'winds', 'kingsland', 'haysboro', 'fairview', 'acadia', 'meadowlark', 'bel-aire', 'mayfair', 'elboya', 'parkhill', 'britannia')):
-        return 'calgary', 'Zone 8 - Chinook', None, 'zone'
-    if lat < 50.975:
-        return 'calgary', 'Zone 9 - Fish Creek', None, 'zone'
-    if lat >= 51.055:
-        return ('calgary', 'Zone 6 - Northwest', None, 'zone') if lng < -114.07 else ('calgary', 'Zone 7 - Northeast', None, 'zone')
-    return ('calgary', 'Zone 4 - Southwest', None, 'zone') if lng < -114.065 else ('calgary', 'Zone 5 - Southeast', None, 'zone')
-
-
-def map_ottawa_cmhc_zone(n):
-    nm = n['name'].lower()
-    lat, lng = n['lat'], n['lng']
-    if any(k in nm for k in ('centretown', 'downtown', 'golden triangle', 'lebreton')):
-        return 'ottawa', 'Zone 1 - Downtown', None, 'zone'
-    if any(k in nm for k in ('sandy hill', 'lowertown', 'byward')):
-        return 'ottawa', 'Zone 2 - Sandy Hill/Lowertown', None, 'zone'
-    if any(k in nm for k in ('glebe', 'old ottawa south', 'old ottawa east', 'dow\'s lake')):
-        return 'ottawa', 'Zone 3 - Glebe/Old Ottawa South', None, 'zone'
-    if any(k in nm for k in ('alta vista', 'elmvale', 'riverview', 'playfair', 'urbandale', 'billings')):
-        return 'ottawa', 'Zone 4 - Alta Vista', None, 'zone'
-    if any(k in nm for k in ('carlington', 'iris', 'civic hospital', 'queensway terrace')):
-        return 'ottawa', 'Zone 5 - Carlington/Iris', None, 'zone'
-    if any(k in nm for k in ('chinatown', 'hintonburg', 'mechanicsville', 'westboro', 'kitchissippi', 'little italy')):
-        return 'ottawa', 'Zone 6 - Chinatown/Hintonburg/Westboro N', None, 'zone'
-    if any(k in nm for k in ('new edinburgh', 'manor park', 'overbrook', 'rockcliffe', 'lindenlea')):
-        return 'ottawa', 'Zone 7 - New Edinb./Manor Park/Overbrook', None, 'zone'
-    if any(k in nm for k in ('britannia', 'hampton', 'carlingwood', 'lincoln heights', 'mcKellar'.lower(), 'woodroffe')):
-        return 'ottawa', 'Zone 8 - Westboro S/Hampton Pk/Britannia', None, 'zone'
-    if any(k in nm for k in ('hunt club', 'south keys', 'greenboro', 'blossom park', 'heron')):
-        return 'ottawa', 'Zone 9 - Hunt Club/South Keys', None, 'zone'
-    if 'vanier' in nm:
-        return 'ottawa', 'Zone 10 - Vanier', None, 'zone'
-    if any(k in nm for k in ('orléans', 'orleans', 'gloucester', 'blackburn', 'beacon hill', 'chapel hill', 'convent glen', 'fallingbrook', 'queenswood')):
-        return 'ottawa', 'Zone 11 - Gloucester North/Orleans', None, 'zone'
-    if any(k in nm for k in ('nepean', 'barrhaven', 'bells corners', 'centrepointe', 'craig henry', 'merivale', 'trend')):
-        return 'ottawa', 'Zone 13 - Nepean', None, 'zone'
-    if any(k in nm for k in ('kanata', 'stittsville', 'carp', 'west carleton', 'dunrobin', 'constance bay', 'goulbourn', 'richmond', 'munster', 'osgoode')):
-        return 'ottawa', 'Zone 14 - Western Ottawa Surrounding Areas', None, 'zone'
-    if lng > -75.60:
-        return 'ottawa', 'Zone 12 - Eastern Ottawa Surrounding Areas', None, 'zone'
-    if lng < -75.77:
-        return 'ottawa', 'Zone 13 - Nepean', None, 'zone'
-    return 'ottawa', 'Zone 9 - Hunt Club/South Keys', None, 'zone'
-
-
-def map_halifax_cmhc_zone(n):
-    nm = n['name'].lower()
-    if 'south downtown' in nm:
-        return 'halifax', 'Zone 1 - Peninsula (South)', None, 'zone'
-    if 'peninsula north' in nm:
-        return 'halifax', 'Zone 2 - Peninsula (North)', None, 'zone'
-    if any(k in nm for k in ('spryfield', 'armdale', 'halifax west', 'timberlea', 'beechville')):
-        return 'halifax', 'Zone 3 - Mainland (South)', None, 'zone'
-    if 'bedford basin west' in nm:
-        return 'halifax', 'Zone 4 - Mainland (North)', None, 'zone'
-    if 'dartmouth centre' in nm:
-        return 'halifax', 'Zone 5 - Dartmouth (North)', None, 'zone'
-    if 'dartmouth south' in nm:
-        return 'halifax', 'Zone 6 - Dartmouth (South)', None, 'zone'
-    if 'dartmouth east' in nm or 'cole harbour' in nm:
-        return 'halifax', 'Zone 7 - Dartmouth (East)', None, 'zone'
-    if 'bedford' in nm:
-        return 'halifax', 'Zone 8 - Bedford', None, 'zone'
-    if 'sackville' in nm:
-        return 'halifax', 'Zone 9 - Sackville', None, 'zone'
-    return 'halifax', 'Zone 10 - Remainder of Halifax CMA', None, 'zone'
-
-
 METRO_SPECS = [
-    ('gta', '35', '535', map_gta_cmhc_zone, 'data/gta-real.json', 'data/gta-boundaries.geojson'),
-    ('vancouver', '59', '933', map_vancouver_cmhc_zone, 'data/metros/vancouver-real.json', 'data/metros/vancouver-boundaries.geojson'),
-    ('montreal', '24', '462', map_montreal_cmhc_zone, 'data/metros/montreal-real.json', 'data/metros/montreal-boundaries.geojson'),
-    ('calgary', '48', '825', map_calgary_cmhc_zone, 'data/metros/calgary-real.json', 'data/metros/calgary-boundaries.geojson'),
-    ('ottawa', '35', '505', map_ottawa_cmhc_zone, 'data/metros/ottawa-real.json', 'data/metros/ottawa-boundaries.geojson'),
-    ('halifax', '12', '205', map_halifax_cmhc_zone, 'data/metros/halifax-real.json', 'data/metros/halifax-boundaries.geojson'),
+    ('gta', '35', '535', None, 'data/gta-real.json', 'data/gta-boundaries.geojson'),
+    ('vancouver', '59', '933', None, 'data/metros/vancouver-real.json', 'data/metros/vancouver-boundaries.geojson'),
+    ('montreal', '24', '462', None, 'data/metros/montreal-real.json', 'data/metros/montreal-boundaries.geojson'),
+    ('calgary', '48', '825', None, 'data/metros/calgary-real.json', 'data/metros/calgary-boundaries.geojson'),
+    ('ottawa', '35', '505', None, 'data/metros/ottawa-real.json', 'data/metros/ottawa-boundaries.geojson'),
+    ('halifax', '12', '205', None, 'data/metros/halifax-real.json', 'data/metros/halifax-boundaries.geojson'),
 ]
 
 
@@ -1219,7 +951,17 @@ def main():
             if c.get('medianDwellingValue') and c.get('medianIncome'):
                 c['priceToIncome'] = round(c['medianDwellingValue'] / c['medianIncome'], 1)
 
-            # 4. CMHC Oct 2026 Zone-Level Rents, Vacancy & Condo Rents
+            # 4. CMHC Oct 2026 Zone-Level Rents — delegated to enrich_v21_accuracy.run_cmhc_crosswalk()
+            if zone_fn is None:
+                n.setdefault('housing', {}).update({
+                    'ctCount': len(matched_cts),
+                    'ctMatchMethod': ct_method,
+                    'incomeScope': income_scope,
+                    'tenureScope': tenure_scope,
+                    'condoScope': condo_scope,
+                    'dwellingValueScope': val_scope,
+                })
+                continue
             book_slug, zname, condo_sub, rent_scope = zone_fn(n)
             book = cmhc_books[book_slug]
             zdata = book['zones'].get(zname)
@@ -1298,7 +1040,9 @@ def main():
             f'zones={len(distinct_zones):>2} | conf={dict(sorted(conf_counts.items()))}'
         )
 
-    print('[5/5] v1.2 housing enrichment complete across all 6 metros.')
+    import enrich_v21_accuracy as v21
+    v21.run_cmhc_crosswalk()
+    print('[5/5] v1.2 housing + official CMHC 2026 polygon crosswalk complete.')
 
 
 if __name__ == '__main__':

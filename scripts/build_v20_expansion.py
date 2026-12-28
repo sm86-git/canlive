@@ -577,89 +577,7 @@ def assign_region(metro, name, props, lon, lat):
     return metro.title()
 
 
-def map_cmhc_zone(metro, name, region, lon, lat, cmhc_zones):
-    keys = list(cmhc_zones.keys())
-    def find(substrs):
-        for s in substrs:
-            for k in keys:
-                if s.lower() in k.lower():
-                    return k
-        return None
-
-    picked = None
-    scope = 'zone'
-    if metro == 'edmonton':
-        if any(w in name.lower() for w in ('downtown', 'oliver', 'wîhkwêntôwin')):
-            picked = find(['Zone 1 - Downtown'])
-        elif any(w in name.lower() for w in ('garneau', 'strathcona', 'university', 'mckernan', 'belgravia')):
-            picked = find(['Zone 3 - University'])
-        elif region == 'Central':
-            picked = find(['Zone 2 -', 'Zone 4 -', 'Edmonton Core'])
-        elif region == 'North':
-            picked = find(['Zone 8 -', 'Zone 7 -'])
-        elif region == 'West':
-            picked = find(['Zone 5 - Jasper', 'Zone 6 -'])
-        elif region == 'South':
-            picked = find(['Zone 9 -', 'Zone 10 -', 'Zone 11 -'])
-        else:
-            picked = find(['Zone 12 -', 'Zone 13 -', 'Edmonton City'])
-    elif metro == 'hamilton':
-        if region == 'Hamilton Mountain':
-            picked = find(['Zone 6 - Mountain'])
-        elif region == 'Stoney Creek':
-            picked = find(['Zone 7 - Grimsby'])
-        elif region == 'Ancaster / Dundas / West':
-            picked = find(['Zone 5 - West End'])
-        elif any(w in name.lower() for w in ('downtown', 'durand', 'corktown', 'central', 'beasley')):
-            picked = find(['Zone 1 - Downtown'])
-        elif lon > -79.82:
-            picked = find(['Zone 3 - East End'])
-        else:
-            picked = find(['Zone 2 - Central East', 'Zone 4 - Central'])
-    elif metro == 'quebec':
-        nl = name.lower()
-        if any(w in nl for w in ('saint-jean-baptiste', 'montcalm', 'vieux-québec', 'cap-blanc', 'saint-sacrement')):
-            picked = find(['Zone 1 - Haute-Ville'])
-        elif any(w in nl for w in ('limoilou', 'saint-roch', 'saint-sauveur', 'maizerets', 'lairet', 'vanier')):
-            picked = find(['Zone 2 - Basse-Ville'])
-        elif any(w in nl for w in ('sainte-foy', 'sillery', 'pointe-de-sainte-foy')):
-            picked = find(['Zone 3 - Sainte-Foy'])
-        elif region == 'Les Rivières':
-            picked = find(['Zone 4 - Les Rivières'])
-        elif region == 'Beauport':
-            picked = find(['Zone 5 - Beauport'])
-        elif region == 'Charlesbourg':
-            picked = find(['Zone 6 - Charlesbourg'])
-        elif 'cap-rouge' in nl:
-            picked = find(['Zone 9 -'])
-        elif 'val-bélair' in nl:
-            picked = find(['Zone 8 -'])
-        else:
-            picked = find(['Zone 7 - Haute-Saint-Charles'])
-    elif metro == 'winnipeg':
-        if region == 'Downtown & Core':
-            picked = find(['Zone 2 - Centennial', 'Zone 3 - Midland'])
-        elif region == 'South':
-            picked = find(['Zone 1 - Fort Rouge', 'Zone 9 -', 'Zone 10 -'])
-        elif region == 'East / St. Boniface':
-            picked = find(['Zone 7 - St. Boniface', 'Zone 8 -'])
-        else:
-            picked = find(['Zone 5 - St. James', 'Zone 4 - Lord Selkirk', 'Zone 6 -'])
-
-    if not picked or not (cmhc_zones[picked]['rents'].get('br2')):
-        # fallback to any CMA/City total row with br2
-        for k in keys:
-            if ('cma' in k.lower() or 'city' in k.lower() or 'agglomeration' in k.lower()) and cmhc_zones[k]['rents'].get('br2'):
-                picked = k
-                scope = 'cma'
-                break
-    if not picked:
-        for k in keys:
-            if cmhc_zones[k]['rents'].get('br2'):
-                picked = k
-                scope = 'cma'
-                break
-    return picked, scope, cmhc_zones[picked]
+# CMHC zone assignment is delegated to scripts/enrich_v21_accuracy.py (official 2026 polygons).
 
 
 # ---------------------------------------------------------------------------
@@ -1029,9 +947,8 @@ def build_new_metro(metro_id, ct_pop, ct_inc, ct_centroids_all, tenure_out, val_
         density = int(round(pop21 / max(0.05, it['area_km2'])))
 
         # CMHC zone
-        z_name, z_scope, z_obj = map_cmhc_zone(metro_id, it['name'], it['region'], lon, lat, cmhc_zones)
-        br2_q = (z_obj.get('rentQuality') or {}).get('br2')
-        conf = v12.classify_housing_confidence(inc_scope, z_scope, br2_q, True, True)
+        z_name, z_scope, z_obj = None, 'zone', {'rents': {}, 'rentQuality': {}, 'vacancyPct': None}
+        conf = 'medium'
 
         # Mildly adjust dwelling value by relative CT income vs metro median ($90k) to preserve sub-city differentiation cleanly?
         # No — stick strictly to published CSD/CMA owner-estimated values (zero fabricated multipliers!), P/I differentiates via real CT income!
@@ -1262,6 +1179,8 @@ def main():
     for mid in ('edmonton', 'hamilton', 'quebec', 'winnipeg'):
         summary[mid] = build_new_metro(mid, ct_pop, ct_inc, ct_centroids, tenure_out, val_csd, cma_condo, cma_val, pop_2025, csi_map, stress_map, pmd_rows)
 
+    import enrich_v21_accuracy as v21
+    v21.run_cmhc_crosswalk()
     print('\n=== v2.0 National Expansion Summary ===')
     for mid, (cnt, ep, hp, tl, ts) in summary.items():
         print(f'  {mid:<10}: areas={cnt:3d} | elemPins={ep:3d} | hsPins={hp:3d} | tLines={tl:2d} | tStns={ts:3d}')

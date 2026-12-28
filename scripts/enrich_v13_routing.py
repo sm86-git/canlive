@@ -230,10 +230,12 @@ def _select_peak_weekday_services_with_date(z, target_date=None):
             continue
         dt = datetime.datetime.strptime(d, '%Y%m%d').date()
         is_wed = 1 if dt.weekday() == 2 else 0
+        mmdd = d[4:]
+        not_xmas_week = 0 if (mmdd >= '1222' or mmdd <= '0103') else 1
         # Penalize dates where a major scheduled weekday service is removed (holidays/breaks)
         removed_major = any(sid in cal_weekday_sids and trip_counts.get(sid, 0) >= 20 for sid in cd_rem.get(d, ()))
         not_holiday = 0 if removed_major else 1
-        key = (not_holiday, is_wed, score, d)
+        key = (not_holiday, not_xmas_week, is_wed, score, d)
         if best_key is None or key > best_key:
             best_key = key
             best_svcs = active

@@ -179,6 +179,29 @@ class TestV21AccuracyHelpers(unittest.TestCase):
         self.assertIsNotNone(sdate)
         self.assertTrue('20270104' <= sdate <= '20270430')
 
+    def test_select_peak_weekday_services_avoids_holiday_week(self):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as zf:
+            zf.writestr('calendar.txt', (
+                'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n'
+                'XMAS_WK,1,1,1,1,1,0,0,20261222,20270103\n'
+                'REG_WK,1,1,1,1,1,0,0,20270104,20270129\n'
+            ))
+            zf.writestr('trips.txt', (
+                'route_id,service_id,trip_id\n'
+                'R1,XMAS_WK,t1\n'
+                'R1,XMAS_WK,t2\n'
+                'R1,XMAS_WK,t3\n'
+                'R1,REG_WK,t4\n'
+            ))
+        buf.seek(0)
+        with zipfile.ZipFile(buf, 'r') as zf:
+            svcs, sdate = v13_mod._select_peak_weekday_services_with_date(zf)
+        self.assertEqual(svcs, {'REG_WK'}, 'Should prefer non-holiday weekday schedule over Dec 22-Jan 3')
+        self.assertTrue('20270104' <= sdate <= '20270129')
+
     def test_cmhc_polygon_crosswalk_weights_and_no_silent_2br_fallback(self):
         z1_geom = {'type': 'Polygon', 'coordinates': [[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]]]}
         z2_geom = {'type': 'Polygon', 'coordinates': [[[1.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0], [1.0, 0.0]]]}
