@@ -4,14 +4,14 @@
       "id": "housing",
       "label": "Housing, Taxes & Stress",
       "shortLabel": "Housing & Tax",
-      "description": "2026 property tax rates, 2021 Census Tract income & shelter stress, CMHC Oct 2026 zone-level bedroom rents & vacancy, separated tenure/condo/structural shares, and owner-estimated dwelling values with confidence indicators.",
+      "description": "2026 property tax rates, 2021 Census Tract income & shelter stress, official CMHC Oct 2026 Survey Zone polygon crosswalks with per-bedroom observed/unavailable states, separated tenure/condo/structural shares, and owner-estimated dwelling values.",
       "resolution": "CT + CMHC 2026"
     },
     {
       "id": "transit",
       "label": "Rapid Transit & Commute",
       "shortLabel": "Transit",
-      "description": "Morning-peak multi-agency GTFS timetable routing (15 agencies via Reverse CSA) and OpenStreetMap/OSRM road-network driving times loaded on demand per metro, plus station proximity and Census transit share.",
+      "description": "Morning-peak multi-agency GTFS timetable routing (17 agencies via Reverse CSA on single concrete weekday service dates, including YRT & DRT) and OpenStreetMap/OSRM road-network driving times loaded on demand per metro. Strict transit mode never substitutes driving.",
       "resolution": "GTFS + OSM Road"
     },
     {

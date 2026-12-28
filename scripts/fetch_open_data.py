@@ -1103,6 +1103,37 @@ SOURCES = [
         'direct_url': 'https://maps.langleycity.ca/server/rest/services/Maps/Open_Data/MapServer/187/query?where=1%3D1&outFields=*&outSR=4326&f=geojson',
         'portal_url': 'https://data-langleycity.opendata.arcgis.com/',
     },
+    # --- v2.1 Data Accuracy & Analytical Integrity (CMHC 2026 Polygons + YRT/DRT GTFS) ---
+    {
+        'id': 'cmhc_survey_zones_2026',
+        'metro': 'national',
+        'group': 'v21_accuracy',
+        'target': 'v21/cmhc_survey_zones_2026.geojson',
+        'label': 'CMHC HMIP 2026 Rental Market Survey Zone Boundaries (11 CMAs)',
+        'license': 'Open Government Licence – Canada / CMHC',
+        'direct_url': 'https://geospatial.cmhc-schl.gc.ca/server/rest/services/CMHC_APPS/HMIP_CURRENT_CAWD/MapServer/2/query?where=metropolitan_major_area_cde+IN+(%270140%27,%270340%27,%270580%27,%270610%27,%271060%27,%271250%27,%271265%27,%271400%27,%272270%27,%272410%27,%272680%27)&outFields=metropolitan_major_area_cde,metropolitan_major_area_current_nm,survey_zone_cde,survey_zone_current_nm_en,survey_zone_current_nm_fr&outSR=4326&f=geojson',
+        'portal_url': 'https://geospatial.cmhc-schl.gc.ca/server/rest/services/CMHC_APPS/HMIP_CURRENT_CAWD/MapServer/2',
+    },
+    {
+        'id': 'gtfs_yrt',
+        'metro': 'gta',
+        'group': 'v21_accuracy',
+        'target': 'v21/gtfs_yrt.zip',
+        'label': 'York Region Transit (YRT/Viva) Static GTFS',
+        'license': 'York Region Transit Open Data Licence',
+        'direct_url': 'https://tirs.yrt.ca/google/google_transit.zip',
+        'portal_url': 'https://www.yrt.ca/en/schedules-and-maps/open-data.aspx',
+    },
+    {
+        'id': 'gtfs_drt',
+        'metro': 'gta',
+        'group': 'v21_accuracy',
+        'target': 'v21/gtfs_drt.zip',
+        'label': 'Durham Region Transit (DRT) Static GTFS',
+        'license': 'Open Government Licence – Region of Durham',
+        'direct_url': 'https://maps.durham.ca/OpenDataGTFS/GTFS_Durham_TXT.zip',
+        'portal_url': 'https://opendata.durham.ca/',
+    },
 ]
 
 

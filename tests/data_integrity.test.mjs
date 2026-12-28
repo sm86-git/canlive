@@ -124,9 +124,16 @@ test('all 10 metro JSON/GeoJSON pairs match counts, IDs, coordinates, finite val
       assert.ok(n.lat >= 42 && n.lat <= 56, `${spec.id}:${n.id} invalid lat ${n.lat}`);
       assert.ok(n.lng >= -125 && n.lng <= -62, `${spec.id}:${n.id} invalid lng ${n.lng}`);
 
-      // v1.2 housing precision invariants
+      // v1.2 / v2.1 housing precision invariants (CMHC suppressed cells stay strictly null/unavailable)
       assert.ok(n.housing && n.housing.rentZone, `${spec.id}:${n.id} missing housing.rentZone`);
-      assert.ok(n.housing.rents && n.housing.rents.br2 > 0, `${spec.id}:${n.id} missing housing.rents.br2`);
+      assert.ok(
+        n.housing.rents && (
+          n.housing.rents.br2 > 0 ||
+          (n.housing.rents.br2 === null && n.housing.rentStatus && n.housing.rentStatus.br2 === 'unavailable')
+        ),
+        `${spec.id}:${n.id} invalid housing.rents.br2`
+      );
+      assert.ok(n.housing.rents.br1 > 0 || n.housing.rents.br2 > 0, `${spec.id}:${n.id} missing both 1BR and 2BR rents`);
       assert.ok(['high', 'medium', 'low'].includes(n.housing.confidence), `${spec.id}:${n.id} invalid housing.confidence`);
       assert.ok(n.census.medianDwellingValue > 100000, `${spec.id}:${n.id} missing/invalid medianDwellingValue`);
       assert.ok(
@@ -220,12 +227,12 @@ test('ETL source registry covers every raw file target referenced across build s
   const fetchSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'fetch_open_data.py'), 'utf8');
   const registered = new Set([...fetchSrc.matchAll(/'target'\s*:\s*'([^']+)'/g)].map((m) => m[1]));
 
-  const etlScripts = ['build_gta_open_data.py', 'build_canada_metros.py', 'build_overlays.py', 'enrich_v12_housing.py', 'enrich_v13_routing.py', 'enrich_v14_geo_amenities.py', 'build_v20_expansion.py'];
+  const etlScripts = ['build_gta_open_data.py', 'build_canada_metros.py', 'build_overlays.py', 'enrich_v12_housing.py', 'enrich_v13_routing.py', 'enrich_v14_geo_amenities.py', 'build_v20_expansion.py', 'enrich_v21_accuracy.py'];
   const missing = [];
   for (const fn of etlScripts) {
     const txt = fs.readFileSync(path.join(ROOT, 'scripts', fn), 'utf8');
     for (const m of txt.matchAll(/RAW_DIR,\s*'([^']+)'/g)) {
-      if (['sub905', 'canada', 'v12', 'v13', 'v14', 'v20'].includes(m[1])) continue;
+      if (['sub905', 'canada', 'v12', 'v13', 'v14', 'v20', 'v21'].includes(m[1])) continue;
       if (!registered.has(m[1])) missing.push(`${fn}: ${m[1]}`);
     }
     for (const m of txt.matchAll(/V12_DIR,\s*'([^']+)'/g)) {
@@ -246,8 +253,12 @@ test('ETL source registry covers every raw file target referenced across build s
       const target = `v20/${m[1]}`;
       if (!registered.has(target)) missing.push(`${fn}: ${target}`);
     }
+    for (const m of txt.matchAll(/V21_DIR,\s*'([^']+)'/g)) {
+      const target = `v21/${m[1]}`;
+      if (!registered.has(target)) missing.push(`${fn}: ${target}`);
+    }
     for (const m of txt.matchAll(/'(gtfs_[a-z]+\.zip)'/g)) {
-      if (!registered.has(`v13/${m[1]}`) && !registered.has(`v20/${m[1]}`)) {
+      if (!registered.has(`v13/${m[1]}`) && !registered.has(`v20/${m[1]}`) && !registered.has(`v21/${m[1]}`)) {
         missing.push(`${fn}: gtfs/${m[1]}`);
       }
     }
@@ -368,4 +379,49 @@ test('site/data/manifest.json checksums match built static assets when site/ exi
     const actualHash = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
     assert.equal(actualHash, meta.sha256, `SHA-256 mismatch for ${rel}`);
   }
+});
+
+test('v2.1 CMHC 2026 polygon crosswalk, strict rentStatus, YRT/DRT GTA routing, and gtfsServiceDates invariants', () => {
+  for (const spec of EXPECTED_METROS) {
+    const dataPath = spec.id === 'gta'
+      ? path.join(ROOT, 'data', 'gta-real.json')
+      : path.join(ROOT, 'data', 'metros', `${spec.id}-real.json`);
+    const routingPath = path.join(ROOT, 'data', 'routing', `${spec.id}-routing.json`);
+    const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    const routing = JSON.parse(fs.readFileSync(routingPath, 'utf8'));
+
+    assert.ok(routing.gtfsServiceDates && typeof routing.gtfsServiceDates === 'object', `${spec.id} missing gtfsServiceDates`);
+    for (const ag of routing.agencies) {
+      assert.ok(/^\d{8}$/.test(routing.gtfsServiceDates[ag] || ''), `${spec.id}:${ag} invalid service date ${routing.gtfsServiceDates[ag]}`);
+    }
+    if (spec.id === 'gta') {
+      assert.ok(routing.agencies.includes('YRT'), 'GTA routing must include YRT');
+      assert.ok(routing.agencies.includes('DRT'), 'GTA routing must include DRT');
+    }
+
+    for (const n of data.neighbourhoods) {
+      const h = n.housing;
+      assert.ok(h && typeof h.rentGeoMethod === 'string' && h.rentGeoMethod.startsWith('polygon_crosswalk'), `${spec.id}:${n.id} missing polygon_crosswalk rentGeoMethod`);
+      assert.ok(Array.isArray(h.rentZones) && h.rentZones.length >= 1, `${spec.id}:${n.id} missing rentZones`);
+      const wSum = h.rentZones.reduce((acc, z) => acc + (z.weight || 0), 0);
+      assert.ok(Math.abs(wSum - 1.0) <= 0.02, `${spec.id}:${n.id} rentZones weight sum ${wSum} != 1.0`);
+      assert.ok(h.rentStatus && typeof h.rentStatus === 'object', `${spec.id}:${n.id} missing rentStatus`);
+      for (const bk of ['studio', 'br1', 'br2', 'br3']) {
+        const st = h.rentStatus[bk];
+        assert.ok(['observed', 'cma_fallback', 'unavailable'].includes(st), `${spec.id}:${n.id} invalid rentStatus.${bk}=${st}`);
+        if (st === 'unavailable') assert.equal(h.rents[bk], null, `${spec.id}:${n.id} unavailable ${bk} must be null`);
+        else assert.ok(Number.isFinite(h.rents[bk]) && h.rents[bk] > 0, `${spec.id}:${n.id} ${st} ${bk} must be positive`);
+      }
+      if (h.rentScope === 'cma') {
+        assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} CMA fallback must not be labelled high confidence`);
+      }
+    }
+  }
+
+  // Known Toronto P0 geography regressions must match official CMHC 2026 polygons
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
+  const byName = (sub) => gta.find((x) => x.name.includes(sub));
+  assert.equal(byName('Centennial Scarborough').housing.rentZone, 'Zone 12 - Scarborough (East)');
+  assert.equal(byName('Yorkdale-Glen Park').housing.rentZone, 'Zone 15 - North York (Southwest)');
+  assert.equal(byName('North Riverdale').housing.rentZone, 'Zone 2 - Toronto (East)');
 });

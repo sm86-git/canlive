@@ -145,5 +145,81 @@ class TestV14GeoAmenitiesHelpers(unittest.TestCase):
         self.assertTrue(0 < low < mid < 100)
 
 
+V21_MOD_PATH = os.path.join(ROOT, 'scripts', 'enrich_v21_accuracy.py')
+v21_spec = importlib.util.spec_from_file_location('enrich_v21_accuracy', V21_MOD_PATH)
+v21_mod = importlib.util.module_from_spec(v21_spec)
+v21_spec.loader.exec_module(v21_mod)
+
+
+class TestV21AccuracyHelpers(unittest.TestCase):
+    def test_select_peak_weekday_services_never_merges_mutually_exclusive_windows(self):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as zf:
+            # Two disjoint weekday schedules, NO calendar_dates.txt!
+            zf.writestr('calendar.txt', (
+                'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n'
+                'FALL_WK,1,1,1,1,1,0,0,20260901,20261218\n'
+                'WINTER_WK,1,1,1,1,1,0,0,20270104,20270430\n'
+            ))
+            zf.writestr('trips.txt', (
+                'route_id,service_id,trip_id\n'
+                'R1,FALL_WK,t1\n'
+                'R1,FALL_WK,t2\n'
+                'R1,WINTER_WK,t3\n'
+                'R1,WINTER_WK,t4\n'
+                'R1,WINTER_WK,t5\n'
+            ))
+        buf.seek(0)
+        with zipfile.ZipFile(buf, 'r') as zf:
+            svcs, sdate = v13_mod._select_peak_weekday_services_with_date(zf)
+        self.assertEqual(len(svcs), 1, f'Mutually exclusive weekday schedules must NEVER be merged: {svcs}')
+        self.assertEqual(svcs, {'WINTER_WK'})
+        self.assertIsNotNone(sdate)
+        self.assertTrue('20270104' <= sdate <= '20270430')
+
+    def test_cmhc_polygon_crosswalk_weights_and_no_silent_2br_fallback(self):
+        z1_geom = {'type': 'Polygon', 'coordinates': [[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]]]}
+        z2_geom = {'type': 'Polygon', 'coordinates': [[[1.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0], [1.0, 0.0]]]}
+        area_geom = {'type': 'Polygon', 'coordinates': [[[0.5, 0.2], [1.5, 0.2], [1.5, 0.8], [0.5, 0.8], [0.5, 0.2]]]}
+        cand_zones = [
+            {'cma': '9999', 'cmaName': 'test', 'zoneCode': 1, 'zoneLabel': 'Zone 1 - West', 'geom': z1_geom, 'bbox': v21_mod._geom_bbox(z1_geom)},
+            {'cma': '9999', 'cmaName': 'test', 'zoneCode': 2, 'zoneLabel': 'Zone 2 - East', 'geom': z2_geom, 'bbox': v21_mod._geom_bbox(z2_geom)},
+        ]
+        # 750 pop in Zone 1, 250 pop in Zone 2 => 0.75 / 0.25 weights
+        db_pts = [(0.7, 0.5, 750), (1.3, 0.5, 250)]
+        zw, basis = v21_mod.crosswalk_area_to_zones(area_geom, v21_mod._geom_bbox(area_geom), 1.0, 0.5, cand_zones, db_pts)
+        self.assertEqual(basis, 'db_pop')
+        self.assertEqual(len(zw), 2)
+        self.assertAlmostEqual(zw[0]['weight'], 0.75, places=3)
+        self.assertAlmostEqual(zw[1]['weight'], 0.25, places=3)
+
+        # Zone 1 suppresses br3 (None); Zone 2 only has 0.25 weight (<0.50) => aggregated br3 MUST be None / unavailable
+        wb_by_cma = {
+            '9999': {
+                'name': 'test',
+                'cmaFallbackKey': 'Test CMA',
+                'zoneByNum': {1: 'Zone 1 - West', 2: 'Zone 2 - East'},
+                'parsed': {
+                    'period': 'Oct 2026',
+                    'zones': {
+                        'Zone 1 - West': {'rents': {'studio': 1200, 'br1': 1600, 'br2': 2000, 'br3': None}, 'quality': {'studio': 'a', 'br1': 'a', 'br2': 'a', 'br3': None}},
+                        'Zone 2 - East': {'rents': {'studio': 1000, 'br1': 1400, 'br2': 1800, 'br3': 2400}, 'quality': {'studio': 'a', 'br1': 'a', 'br2': 'a', 'br3': 'b'}},
+                        'Test CMA': {'rents': {'studio': 1150, 'br1': 1550, 'br2': 1950, 'br3': 2450}, 'quality': {'studio': 'a', 'br1': 'a', 'br2': 'a', 'br3': 'a'}},
+                    },
+                    'vacancy': {'Zone 1 - West': {'rate': 2.0}, 'Zone 2 - East': {'rate': 4.0}, 'Test CMA': {'rate': 2.5}},
+                },
+            }
+        }
+        agg = v21_mod.aggregate_zone_rents(zw, wb_by_cma)
+        self.assertEqual(agg['rentGeoMethod'], 'polygon_crosswalk')
+        self.assertEqual(agg['rents']['br2'], 1950)
+        self.assertEqual(agg['rentStatus']['br2'], 'observed')
+        self.assertIsNone(agg['rents']['br3'], 'Suppressed br3 must stay None — never fall back to br2')
+        self.assertEqual(agg['rentStatus']['br3'], 'unavailable')
+        self.assertAlmostEqual(agg['vacancyPct'], 2.5, places=1)
+
+
 if __name__ == '__main__':
     unittest.main()

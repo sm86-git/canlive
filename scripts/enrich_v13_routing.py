@@ -59,6 +59,8 @@ METRO_FEEDS = {
         ('MiWay', 'gtfs_miway.zip'),
         ('Brampton', 'gtfs_brampton.zip'),
         ('Oakville', 'gtfs_oakville.zip'),
+        ('YRT', '../v21/gtfs_yrt.zip'),
+        ('DRT', '../v21/gtfs_drt.zip'),
     ],
     'vancouver': [('TransLink', 'gtfs_translink.zip')],
     'montreal': [
@@ -104,10 +106,34 @@ def parse_hms_min(s):
         return None
 
 
-def _select_peak_weekday_services(z):
-    """Select the single representative mid-week service set from calendar/calendar_dates."""
+WEEKDAY_COLS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+
+
+def _active_services_for_date(d_str, cal_rows, cd_add, cd_rem):
+    """Return the exact GTFS-spec set of service_ids active on a single YYYYMMDD date."""
+    try:
+        dt = datetime.datetime.strptime(d_str, '%Y%m%d').date()
+    except ValueError:
+        return set()
+    wcol = WEEKDAY_COLS[dt.weekday()]
+    active = set()
+    for sid, sd, ed, days in cal_rows:
+        if sd <= d_str <= ed and days.get(wcol) == '1':
+            active.add(sid)
+    active |= cd_add.get(d_str, set())
+    active -= cd_rem.get(d_str, set())
+    return active
+
+
+def _select_peak_weekday_services_with_date(z, target_date=None):
+    """Select the active service_ids for a SINGLE concrete mid-week service date.
+
+    Never unions mutually exclusive calendar.txt weekday schedules (e.g., Fall vs Winter).
+    Prefers Wednesday, then Tue/Thu, avoiding dates with exception_type=2 removals of
+    scheduled weekday services when an un-removed date exists.
+    Returns (active_service_id_set, selected_date_str_or_None).
+    """
     names = set(z.namelist())
-    # Count trips per service_id first
     trip_counts = defaultdict(int)
     if 'trips.txt' in names:
         with z.open('trips.txt') as f:
@@ -116,23 +142,21 @@ def _select_peak_weekday_services(z):
                 if sid:
                     trip_counts[sid] += 1
 
-    # Base weekday services from calendar.txt (Wed=wednesday preferred)
-    cal_weekday = set()
-    cal_windows = {}
+    cal_rows = []
+    cal_weekday_sids = set()
     if 'calendar.txt' in names:
         with z.open('calendar.txt') as f:
             for r in csv.DictReader(io.TextIOWrapper(f, encoding='utf-8-sig')):
                 sid = (r.get('service_id') or '').strip()
-                if not sid:
+                sd = (r.get('start_date') or '').strip()
+                ed = (r.get('end_date') or '').strip()
+                if not sid or len(sd) != 8 or len(ed) != 8 or sd > ed:
                     continue
-                if r.get('wednesday') == '1' or (r.get('tuesday') == '1' and r.get('thursday') == '1'):
-                    cal_weekday.add(sid)
-                    sd = (r.get('start_date') or '').strip()
-                    ed = (r.get('end_date') or '').strip()
-                    if len(sd) == 8 and len(ed) == 8:
-                        cal_windows[sid] = (sd, ed)
+                days = {c: (r.get(c) or '0').strip() for c in WEEKDAY_COLS}
+                cal_rows.append((sid, sd, ed, days))
+                if days['wednesday'] == '1' or (days['tuesday'] == '1' and days['thursday'] == '1'):
+                    cal_weekday_sids.add(sid)
 
-    # Check calendar_dates.txt exceptions grouped by date
     cd_add = defaultdict(set)
     cd_rem = defaultdict(set)
     if 'calendar_dates.txt' in names:
@@ -148,51 +172,99 @@ def _select_peak_weekday_services(z):
                 elif et == '2':
                     cd_rem[d].add(sid)
 
-    # Collect candidate Tue/Wed/Thu dates from calendar_dates or calendar windows
+    if target_date and len(target_date) == 8:
+        active = _active_services_for_date(target_date, cal_rows, cd_add, cd_rem)
+        if active and sum(trip_counts.get(sid, 0) for sid in active) > 0:
+            return active, target_date
+
+    # Enumerate concrete candidate Tue/Wed/Thu dates from BOTH calendar.txt windows AND calendar_dates.txt
     cand_dates = set()
+    for _, sd, ed, days in cal_rows:
+        if days['tuesday'] != '1' and days['wednesday'] != '1' and days['thursday'] != '1':
+            continue
+        try:
+            d0 = datetime.datetime.strptime(sd, '%Y%m%d').date()
+            d1 = datetime.datetime.strptime(ed, '%Y%m%d').date()
+        except ValueError:
+            continue
+        span = (d1 - d0).days
+        if span <= 14:
+            cur = d0
+            while cur <= d1:
+                if cur.weekday() in (1, 2, 3):
+                    cand_dates.add(cur.strftime('%Y%m%d'))
+                cur += datetime.timedelta(days=1)
+        else:
+            # Sample start-week, 25%, midpoint, 75%, end-week snapping to Wednesday (or Tue/Thu if needed)
+            for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+                probe = d0 + datetime.timedelta(days=int(round(span * frac)))
+                found = False
+                for delta in range(-3, 4):
+                    dd = probe + datetime.timedelta(days=delta)
+                    if d0 <= dd <= d1 and dd.weekday() == 2:
+                        cand_dates.add(dd.strftime('%Y%m%d'))
+                        found = True
+                        break
+                if not found:
+                    for delta in range(-3, 4):
+                        dd = probe + datetime.timedelta(days=delta)
+                        if d0 <= dd <= d1 and dd.weekday() in (1, 3):
+                            cand_dates.add(dd.strftime('%Y%m%d'))
+                            break
+
     for d in list(cd_add.keys()) + list(cd_rem.keys()):
         try:
             dt = datetime.datetime.strptime(d, '%Y%m%d').date()
-            if dt.weekday() in (1, 2, 3):  # Tue, Wed, Thu
+            if dt.weekday() in (1, 2, 3):
                 cand_dates.add(d)
         except ValueError:
             pass
 
-    if cand_dates:
-        best_svcs = set()
-        best_score = -1
-        for d in sorted(cand_dates):
-            active = set(cd_add.get(d, ()))
-            for sid in cal_weekday:
-                win = cal_windows.get(sid)
-                if win and win[0] <= d <= win[1]:
-                    active.add(sid)
-            active -= cd_rem.get(d, set())
-            score = sum(trip_counts.get(sid, 0) for sid in active)
-            if score > best_score:
-                best_score = score
-                best_svcs = active
-        if best_svcs and best_score > 0:
-            return best_svcs
+    best_key = None
+    best_svcs = set()
+    best_date = None
+    for d in sorted(cand_dates):
+        active = _active_services_for_date(d, cal_rows, cd_add, cd_rem)
+        score = sum(trip_counts.get(sid, 0) for sid in active)
+        if score <= 0:
+            continue
+        dt = datetime.datetime.strptime(d, '%Y%m%d').date()
+        is_wed = 1 if dt.weekday() == 2 else 0
+        # Penalize dates where a major scheduled weekday service is removed (holidays/breaks)
+        removed_major = any(sid in cal_weekday_sids and trip_counts.get(sid, 0) >= 20 for sid in cd_rem.get(d, ()))
+        not_holiday = 0 if removed_major else 1
+        key = (not_holiday, is_wed, score, d)
+        if best_key is None or key > best_key:
+            best_key = key
+            best_svcs = active
+            best_date = d
 
-    if cal_weekday:
-        return cal_weekday
+    if best_svcs:
+        return best_svcs, best_date
 
-    # Final fallback: any date with highest trip count in calendar_dates
+    # Final fallback: pick the SINGLE date with highest trip count in calendar_dates
     if cd_add:
         best_d = max(cd_add.keys(), key=lambda d: sum(trip_counts.get(sid, 0) for sid in cd_add[d]))
-        return cd_add[best_d]
+        return _active_services_for_date(best_d, cal_rows, cd_add, cd_rem), best_d
 
-    return set(trip_counts.keys())
+    # Last resort: pick the single service_id with the most trips (never union all services!)
+    if trip_counts:
+        top_sid = max(trip_counts.keys(), key=lambda sid: trip_counts[sid])
+        return {top_sid}, None
+    return set(), None
 
 
-def parse_gtfs_weekday_connections(zip_path, agency_tag, window_start_min=360, window_end_min=570):
-    """Parse peak morning weekday GTFS connections from a ZIP archive.
+def _select_peak_weekday_services(z, target_date=None):
+    """Select the single representative mid-week service set from calendar/calendar_dates."""
+    svcs, _ = _select_peak_weekday_services_with_date(z, target_date=target_date)
+    return svcs
 
-    Returns (connections, stops, rapid_stops) where:
-      - connections: list of (dep_min, arr_min, dep_stop, arr_stop, trip_key, agency_tag)
-      - stops: dict of stop_key -> (lat, lng, agency_tag)
-      - rapid_stops: set of stop_key served by subway, rail, light rail/streetcar, or ferry
+
+def parse_gtfs_weekday_connections(zip_path, agency_tag, window_start_min=360, window_end_min=570, return_service_date=False):
+    """Parse peak morning weekday GTFS connections from a ZIP archive on a SINGLE service date.
+
+    Returns (connections, stops, rapid_stops) — or (connections, stops, rapid_stops, service_date)
+    when return_service_date=True.
     """
     prefix = f'{agency_tag}:'
     stops = {}
@@ -200,7 +272,7 @@ def parse_gtfs_weekday_connections(zip_path, agency_tag, window_start_min=360, w
     connections = []
 
     with zipfile.ZipFile(zip_path) as z:
-        active_svcs = _select_peak_weekday_services(z)
+        active_svcs, service_date = _select_peak_weekday_services_with_date(z)
 
         routes = {}
         with z.open('routes.txt') as f:
@@ -276,6 +348,8 @@ def parse_gtfs_weekday_connections(zip_path, agency_tag, window_start_min=360, w
                     rapid_stops.add(s_from)
                     rapid_stops.add(s_to)
 
+    if return_service_date:
+        return connections, stops, rapid_stops, service_date
     return connections, stops, rapid_stops
 
 
@@ -552,19 +626,21 @@ def main():
             data.setdefault('meta', {})['commuteAnchors'] = GTA_ANCHORS
 
         origins = data['neighbourhoods']
-        # 1. Load & combine GTFS feeds for this metro
+        # 1. Load & combine GTFS feeds for this metro (single concrete weekday service date per feed)
         all_conns = []
         all_stops = {}
         all_rapid = set()
+        service_dates = {}
         for ag_tag, fname in feeds:
-            zp = os.path.join(V13_DIR, fname)
+            zp = os.path.normpath(os.path.join(V13_DIR, fname))
             if not os.path.isfile(zp):
-                raise FileNotFoundError(f'Missing GTFS feed {zp}. Run: python3 scripts/fetch_open_data.py --download --only routing_v13')
-            conns, stops, rapid = parse_gtfs_weekday_connections(zp, ag_tag)
+                raise FileNotFoundError(f'Missing GTFS feed {zp}. Run: python3 scripts/fetch_open_data.py --download --only routing_v13 / v21_accuracy')
+            conns, stops, rapid, sdate = parse_gtfs_weekday_connections(zp, ag_tag, return_service_date=True)
+            service_dates[ag_tag] = sdate
             all_conns.extend(conns)
             all_stops.update(stops)
             all_rapid.update(rapid)
-            print(f'  [{metro_id}] loaded {ag_tag}: {len(stops):,} stops, {len(conns):,} morning conns')
+            print(f'  [{metro_id}] loaded {ag_tag} (date={sdate}): {len(stops):,} stops, {len(conns):,} morning conns')
 
         all_conns.sort(key=lambda x: x[0], reverse=True)
         footpaths = build_transfer_footpaths(all_stops)
@@ -600,9 +676,10 @@ def main():
         bundle = {
             'metroId': metro_id,
             'generatedAtUtc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'transitMethod': 'Reverse CSA morning-peak multi-agency GTFS (08:15-09:00 arrivals, <=3 transfers)',
+            'transitMethod': 'Reverse CSA morning-peak multi-agency GTFS (single weekday service date, 08:15-09:00 arrivals, <=3 transfers)',
             'drivingMethod': f'OSRM OpenStreetMap road network (peak = free-flow x {PEAK_DRIVE_FACTOR})',
             'agencies': [ag for ag, _ in feeds],
+            'gtfsServiceDates': service_dates,
             'anchors': anchors,
             'routes': routes,
         }
