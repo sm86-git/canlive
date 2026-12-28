@@ -286,7 +286,7 @@ def main():
             list_fr = page.locator('#neighbourhood-list').inner_text().upper()
             assert 'TAXE 2026' in list_fr and 'IGC 2025' in list_fr and '+ COMPARER' in list_fr, 'List cards not FR'
             dossier_fr = page.locator('#dossier-content').inner_text().upper()
-            for expected_df in ('Coût mensuel du ménage', 'Ventilation sur 7 dimensions', 'Lieu de travail', 'Contexte non pondéré'):
+            for expected_df in ('Coût mensuel du ménage', 'Facteurs du score et sensibilité', 'Ventilation sur 7 dimensions', 'Lieu de travail', 'Contexte non pondéré'):
                 assert expected_df.upper() in dossier_fr, f'Dossier missing FR label: {expected_df}'
             page.locator('#tab-persona').click()
             persona_fr = page.locator('#panel-persona').inner_text().upper()
@@ -315,14 +315,22 @@ def main():
 
             page.locator('#tab-budget').click()
             page.locator('#budget-earners [data-earners="2"]').click()
+            page.locator('#budget-commuters [data-commuters="2"]').click()
+            page.wait_for_timeout(150)
+            assert page.locator('#commute-anchor2-row').is_visible(), '2nd Workplace selector must show when Commuters=2'
+            page.locator('#budget-office-days [data-odays="3"]').click()
+            page.wait_for_timeout(150)
+            assert 'active' in (page.locator('#budget-office-days [data-odays="3"]').get_attribute('class') or '')
             page.locator('#budget-commuters [data-commuters="0"]').click()
             page.wait_for_timeout(200)
+            assert not page.locator('#commute-anchor2-row').is_visible(), '2nd Workplace selector must hide when Commuters=0'
+            assert page.locator('.explain-card').first.is_visible(), 'Explainability & sensitivity card missing in dossier'
             page.locator('#btn-quick-afford').wait_for(state='visible', timeout=5000)
             page.locator('#btn-quick-afford').click()
             page.wait_for_timeout(300)
             assert page.locator('#tab-list').get_attribute('aria-selected') == 'true', 'Quick afford must switch to Ranked tab'
             assert page.locator('#budget-cap-enable').is_checked(), 'Quick afford must enable hard monthly cost cap'
-            print('  [ok] Quick affordability onboarding button verified')
+            print('  [ok] Hybrid office days, 2nd workplace, explain card, and quick affordability verified')
 
             # 6c. v2.2 selectable MapLibre choropleth layers check
             for lval, expected_title in [
@@ -385,6 +393,12 @@ def main():
             page.locator('#compare-modal', has_text='Cross-Metro Comparison').wait_for(timeout=15000)
             cmp_text = page.locator('#compare-modal').inner_text()
             assert 'GTA · ON' in cmp_text.upper() and 'CALGARY · AB' in cmp_text.upper(), 'Cross-metro pills missing'
+            page.locator('#compare-modal [data-compare-basis="remote"]').click()
+            page.wait_for_timeout(250)
+            assert 'active' in (page.locator('#compare-modal [data-compare-basis="remote"]').get_attribute('class') or ''), 'Remote compare basis button must activate'
+            assert 'REMOTE' in page.locator('#compare-modal').inner_text().upper()
+            page.locator('#compare-modal [data-compare-basis="downtown"]').click()
+            page.wait_for_timeout(200)
             page.locator('#compare-modal .icon-close').click()
             page.locator('#compare-modal').wait_for(state='hidden', timeout=5000)
             print('  [ok] Cross-metro compare deep-link (?m=gta&c=to-087,calgary:yyc-beltline) verified')

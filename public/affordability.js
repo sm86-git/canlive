@@ -21,6 +21,7 @@
     interestRate: 4.5,
     earners: 1,
     commuters: 1,
+    officeDays: 5,
     enforceCap: false,
     maxMonthlyCost: null
   });
@@ -257,7 +258,62 @@
     return Math.round(loan * rate);
   }
 
-  function computeCommuteMonthlyCost(commute, metroId = 'gta', commuters = 1) {
+  function singleTransitPassPrice(cm, passCfg, metroId) {
+    const agencies = Array.isArray(cm.agencies) ? cm.agencies : [];
+    const distKm = Number.isFinite(cm.distKm) ? cm.distKm : 10;
+    if (metroId === 'gta' || metroId === 'hamilton') {
+      if (agencies.includes('GO')) {
+        return Math.min(passCfg.regionalCap, Math.round(passCfg.regionalBase + Math.max(0, distKm - 10) * passCfg.regionalPerKm));
+      }
+      return passCfg.local;
+    }
+    if (metroId === 'vancouver') {
+      return distKm >= 18 ? passCfg.zone3 : distKm >= 8 ? passCfg.zone2 : passCfg.local;
+    }
+    if (metroId === 'montreal') {
+      return agencies.includes('exo') ? passCfg.regional : passCfg.local;
+    }
+    return passCfg.local;
+  }
+
+  function singleCommuterMonthlyCost(cm, passCfg, metroId, officeDays, workdays, includeFixedVehicle) {
+    if (!cm || cm.status === 'no_transit_route') {
+      return { available: false, mode: 'transit', monthly: null };
+    }
+    if (cm.effectiveMode === 'drive') {
+      const oneWayKm = cm.driveKm != null && Number.isFinite(cm.driveKm)
+        ? cm.driveKm
+        : (Number.isFinite(cm.distKm) ? cm.distKm : 10) * 1.24;
+      const monthlyKm = Math.round(oneWayKm * 2 * workdays);
+      const fuelMaint = Math.round(monthlyKm * DRIVE_ASSUMPTIONS.marginalPerKm);
+      const parking = cm.isGtfsUnion
+        ? Math.round(DRIVE_ASSUMPTIONS.downtownParkingMonthly * (officeDays / 5))
+        : 0;
+      const vehicleFixed = includeFixedVehicle ? DRIVE_ASSUMPTIONS.fixedVehicleMonthly : 0;
+      return {
+        available: true,
+        mode: 'drive',
+        monthly: fuelMaint + parking + vehicleFixed,
+        oneWayKm: Math.round(oneWayKm * 10) / 10,
+        monthlyKm,
+        fuelMaint,
+        parking,
+        vehicleFixed
+      };
+    }
+    const fullPass = singleTransitPassPrice(cm, passCfg, metroId);
+    const payPerRide = Math.round((fullPass / 36) * 2 * workdays);
+    const singleFare = officeDays >= 5 ? fullPass : Math.min(fullPass, payPerRide);
+    return {
+      available: true,
+      mode: 'transit',
+      monthly: singleFare,
+      fullPass,
+      payPerRide: singleFare < fullPass
+    };
+  }
+
+  function computeCommuteMonthlyCost(commute, metroId = 'gta', commuters = 1, officeDays = 5, commute2 = null) {
     const rawComm = Number(commuters);
     if (rawComm === 0) {
       return {
@@ -265,63 +321,106 @@
         available: true,
         mode: 'remote',
         label: 'Remote (0 commuters)',
-        breakdown: { commuters: 0 }
+        breakdown: { commuters: 0, officeDays: 0 }
+      };
+    }
+    const rawDays = officeDays == null ? 5 : Number(officeDays);
+    const days = Number.isFinite(rawDays) ? Math.max(0, Math.min(5, Math.round(rawDays))) : 5;
+    if (days === 0) {
+      return {
+        monthly: 0,
+        available: true,
+        mode: 'remote',
+        label: 'Remote (0 office days)',
+        breakdown: { commuters: 0, officeDays: 0 }
       };
     }
     const nComm = rawComm === 2 ? 2 : 1;
     const cm = commute || {};
     const passCfg = TRANSIT_PASS_BY_METRO[metroId] || TRANSIT_PASS_BY_METRO.gta;
+    const workdays = Math.round((days / 5) * DRIVE_ASSUMPTIONS.workdaysPerMonth);
+    const usesTwo = Boolean(nComm === 2 && commute2);
 
-    if (cm.status === 'no_transit_route') {
+    const c1 = singleCommuterMonthlyCost(cm, passCfg, metroId, days, workdays, true);
+    if (!c1.available) {
       return {
         monthly: null,
         available: false,
         mode: 'transit',
         label: 'No AM-peak transit route',
-        breakdown: { commuters: nComm, reason: 'no_transit_route' }
+        breakdown: { commuters: nComm, officeDays: days, reason: 'no_transit_route' }
       };
     }
 
-    if (cm.effectiveMode === 'drive') {
-      const oneWayKm = cm.driveKm != null && Number.isFinite(cm.driveKm)
-        ? cm.driveKm
-        : (Number.isFinite(cm.distKm) ? cm.distKm : 10) * 1.24;
-      const monthlyKm = Math.round(oneWayKm * 2 * DRIVE_ASSUMPTIONS.workdaysPerMonth);
-      const fuelMaint = Math.round(monthlyKm * DRIVE_ASSUMPTIONS.marginalPerKm) * nComm;
-      const parking = (cm.isGtfsUnion ? DRIVE_ASSUMPTIONS.downtownParkingMonthly : 0) * nComm;
-      const vehicleFixed = DRIVE_ASSUMPTIONS.fixedVehicleMonthly;
+    if (usesTwo) {
+      const includeFixed2 = c1.mode !== 'drive';
+      const c2 = singleCommuterMonthlyCost(commute2, passCfg, metroId, days, workdays, includeFixed2);
+      if (!c2.available) {
+        return {
+          monthly: null,
+          available: false,
+          mode: 'transit',
+          label: 'No AM-peak transit route',
+          breakdown: { commuters: 2, officeDays: days, reason: 'no_transit_route' }
+        };
+      }
+      const total = c1.monthly + c2.monthly;
+      const modeLabel = c1.mode === 'drive' && c2.mode === 'drive' ? 'drive' : 'mixed';
+      return {
+        monthly: total,
+        available: true,
+        mode: modeLabel,
+        label: `2 workplaces (${days}d/wk)`,
+        breakdown: {
+          commuters: 2,
+          officeDays: days,
+          usesTwoWorkplaces: true,
+          commuter1: c1.monthly,
+          commuter2: c2.monthly,
+          payPerRide: Boolean(c1.payPerRide || c2.payPerRide)
+        }
+      };
+    }
+
+    if (c1.mode === 'drive') {
+      const fuelMaint = c1.fuelMaint * nComm;
+      const parking = c1.parking * nComm;
+      const vehicleFixed = c1.vehicleFixed;
       const monthly = fuelMaint + parking + vehicleFixed;
+      const daySuffix = days < 5 ? ` · ${days}d/wk` : '';
       return {
         monthly,
         available: true,
         mode: 'drive',
-        label: nComm === 2 ? 'Driving (2 commuters)' : 'Driving (1 car)',
-        breakdown: { oneWayKm: Math.round(oneWayKm * 10) / 10, monthlyKm, fuelMaint, parking, vehicleFixed }
+        label: (nComm === 2 ? 'Driving (2 commuters)' : 'Driving (1 car)') + daySuffix,
+        breakdown: {
+          oneWayKm: c1.oneWayKm,
+          monthlyKm: c1.monthlyKm,
+          fuelMaint,
+          parking,
+          vehicleFixed,
+          commuters: nComm,
+          officeDays: days,
+          usesTwoWorkplaces: false
+        }
       };
     }
 
-    const agencies = Array.isArray(cm.agencies) ? cm.agencies : [];
-    const distKm = Number.isFinite(cm.distKm) ? cm.distKm : 10;
-    let singlePass = passCfg.local;
-
-    if (metroId === 'gta' || metroId === 'hamilton') {
-      if (agencies.includes('GO')) {
-        singlePass = Math.min(passCfg.regionalCap, Math.round(passCfg.regionalBase + Math.max(0, distKm - 10) * passCfg.regionalPerKm));
-      } else {
-        singlePass = passCfg.local;
-      }
-    } else if (metroId === 'vancouver') {
-      singlePass = distKm >= 18 ? passCfg.zone3 : distKm >= 8 ? passCfg.zone2 : passCfg.local;
-    } else if (metroId === 'montreal') {
-      singlePass = agencies.includes('exo') ? passCfg.regional : passCfg.local;
-    }
-
+    const singlePass = c1.monthly;
+    const daySuffix = days < 5 ? (c1.payPerRide ? ` · ${days}d/wk pay/ride` : ` · ${days}d/wk`) : '';
     return {
       monthly: singlePass * nComm,
       available: true,
       mode: 'transit',
-      label: nComm === 2 ? `Transit pass ($${singlePass} × 2)` : `Transit pass ($${singlePass})`,
-      breakdown: { singlePass, commuters: nComm }
+      label: (nComm === 2 ? `Transit pass ($${singlePass} × 2)` : `Transit pass ($${singlePass})`) + daySuffix,
+      breakdown: {
+        singlePass,
+        fullPass: c1.fullPass,
+        commuters: nComm,
+        officeDays: days,
+        payPerRide: c1.payPerRide,
+        usesTwoWorkplaces: false
+      }
     };
   }
 
@@ -339,11 +438,50 @@
     const earners = Number(r.earners) === 2 ? 2 : 1;
     const rawComm = r.commuters == null ? DEFAULT_BUDGET.commuters : Number(r.commuters);
     const commuters = [0, 1, 2].includes(rawComm) ? rawComm : DEFAULT_BUDGET.commuters;
+    const rawDays = r.officeDays == null ? DEFAULT_BUDGET.officeDays : Number(r.officeDays);
+    const officeDays = Number.isFinite(rawDays) ? Math.max(0, Math.min(5, Math.round(rawDays))) : DEFAULT_BUDGET.officeDays;
     const enforceCap = Boolean(r.enforceCap);
     const maxMonthlyCost = Number.isFinite(Number(r.maxMonthlyCost)) && Number(r.maxMonthlyCost) > 0
       ? Math.round(Number(r.maxMonthlyCost))
       : null;
-    return { grossIncome, downPayment, interestRate, earners, commuters, enforceCap, maxMonthlyCost };
+    return { grossIncome, downPayment, interestRate, earners, commuters, officeDays, enforceCap, maxMonthlyCost };
+  }
+
+  function computeSensitivity(af, n, budget) {
+    const b = normalizeBudget(budget);
+    const grossMonthly = af && af.grossMonthly ? af.grossMonthly : Math.round(b.grossIncome / 12);
+    let ratePlus1 = null;
+    if (af && af.ownAvailable && af.own && af.own.principal != null && af.own.mortgageMonthly != null) {
+      const newRate = Math.round((b.interestRate + 1.0) * 10) / 10;
+      const newMortgage = Math.round(canadianMonthlyMortgage(af.own.principal, newRate, 25));
+      const newStressRate = Math.round(Math.max(5.25, newRate + 2.0) * 10) / 10;
+      const newStressPmt = Math.round(canadianMonthlyMortgage(af.own.principal, newStressRate, 25));
+      const heatingForGds = af.own.isCondoOwn ? 85 : 175;
+      const newStressGdsPct = grossMonthly > 0
+        ? Math.round(((newStressPmt + af.own.propertyTaxMonthly + heatingForGds + 0.5 * af.own.condoFeeMonthly) / grossMonthly) * 1000) / 10
+        : 0;
+      ratePlus1 = {
+        newRate,
+        newMortgage,
+        deltaMonthly: newMortgage - af.own.mortgageMonthly,
+        newStressRate,
+        newStressGdsPct
+      };
+    }
+
+    let rentVsBuy = null;
+    if (af && af.rentTotalMonthly != null && af.ownTotalMonthly != null && af.rent && af.own) {
+      const ownMinusRent = af.ownTotalMonthly - af.rentTotalMonthly;
+      const priceToAnnualRent = af.rent.monthlyRent > 0 && af.own.price > 0
+        ? Math.round((af.own.price / (af.rent.monthlyRent * 12)) * 10) / 10
+        : null;
+      rentVsBuy = {
+        ownMinusRent,
+        priceToAnnualRent
+      };
+    }
+
+    return { ratePlus1, rentVsBuy };
   }
 
   function computeHouseholdCost(n, commute, options = {}) {
@@ -361,7 +499,7 @@
     const h = (n && n.housing) || null;
     const grossMonthly = Math.round(budget.grossIncome / 12);
     const netMonthly = estimateMonthlyNetIncome(budget.grossIncome, province, budget.earners);
-    const commuteCost = computeCommuteMonthlyCost(commute, metroId, budget.commuters);
+    const commuteCost = computeCommuteMonthlyCost(commute, metroId, budget.commuters, budget.officeDays, options.commute2 || null);
 
     // 1. Rent scenario (strict per-bedroom lookup — NEVER silently substitute 2BR for suppressed Studio/3BR+)
     const bKey = RENT_KEY_BY_BEDROOM[rentBedrooms] || 'br2';
@@ -468,7 +606,7 @@
       }
     }
 
-    return {
+    const result = {
       activeMode: housingMode,
       activeIsRent,
       province,
@@ -512,6 +650,8 @@
       },
       commute: commuteCost
     };
+    result.sensitivity = computeSensitivity(result, n, budget);
+    return result;
   }
 
   /**
@@ -559,6 +699,7 @@
     cmhcInsurancePremium,
     estimateMonthlyNetIncome,
     computeCommuteMonthlyCost,
+    computeSensitivity,
     computeHouseholdCost,
     estimateMaxAffordablePrice
   };

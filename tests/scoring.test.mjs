@@ -476,3 +476,39 @@ test('v2.2 mapLayerColor returns valid colors across all 7 selectable choropleth
   assert.equal(S.mapLayerColor(good, 'guardrails'), '#0F5C6E');
   assert.equal(S.mapLayerColor(missing, 'guardrails'), '#C84B31');
 });
+
+test('v2.3 driveRange bounds, 2nd commuter anchor blending, and explainRankDrivers', () => {
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8'));
+  const gtaRouting = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'routing', 'gta-routing.json'), 'utf8'));
+  const sample = gta.neighbourhoods[0];
+  const a1 = gtaRouting.anchors[0];
+  const a2 = gtaRouting.anchors[1];
+
+  const one = S.computeDimensionScores(sample, {
+    commuteAnchor: a1,
+    commuteMode: 'drive',
+    routingMatrix: gtaRouting,
+    budget: { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, officeDays: 5 }
+  });
+  assert.ok(Array.isArray(one.commute.driveRange) && one.commute.driveRange.length === 2);
+  assert.ok(one.commute.driveRange[0] >= one.commute.driveFreeFlowMins);
+  assert.ok(one.commute.driveRange[1] > one.commute.driveRange[0]);
+  assert.equal(one.commute2, null);
+
+  const two = S.computeDimensionScores(sample, {
+    commuteAnchor: a1,
+    commuteAnchor2: a2,
+    commuteMode: 'drive',
+    routingMatrix: gtaRouting,
+    budget: { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 2, commuters: 2, officeDays: 5 }
+  });
+  assert.ok(two.commute2 && two.commute2.anchorShort === a2.short);
+  assert.notEqual(two.dimScores.transit, one.dimScores.transit);
+
+  const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
+  const drv = S.explainRankDrivers({ dimScores: { housing: 82, transit: 90, safety: 41, schools: 35, green: 60, winterClimate: 55, civic: 70 } }, config.dimensions, config.personas[0].weights);
+  assert.equal(drv.strengths.length, 2);
+  assert.equal(drv.strengths[0].id, 'transit');
+  assert.equal(drv.tradeoffs.length, 2);
+  assert.equal(drv.tradeoffs[0].id, 'schools');
+});

@@ -11,6 +11,7 @@
   const VALID_METROS = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg']);
   const VALID_LANGS = new Set(['en', 'fr']);
   const VALID_MAP_LAYERS = new Set(['fit', 'monthly_cost', 'leftover', 'price', 'commute', 'evidence', 'guardrails']);
+  const VALID_COMPARE_BASES = new Set(['downtown', 'remote', 'custom']);
   const SAFE_AREA_ID_RE = /^[a-z0-9][a-z0-9_-]{1,80}$/i;
 
   function vetoesEqual(a, b) {
@@ -76,6 +77,8 @@
       rentBedrooms: '2br',
       commuteMode: 'transit',
       commuteAnchorId: defaultAnchorId,
+      commuteAnchor2Id: null,
+      compareBasis: 'downtown',
       customAnchor: null,
       selectedId: null,
       compareIds: [],
@@ -87,6 +90,7 @@
         interestRate: 4.5,
         earners: 1,
         commuters: 1,
+        officeDays: 5,
         enforceCap: false,
         maxMonthlyCost: null
       }
@@ -249,6 +253,21 @@
       result.budget.commuters = Number(ncRaw);
     }
 
+    const odRaw = params.get('od');
+    if (odRaw != null && /^[0-5]$/.test(odRaw)) {
+      result.budget.officeDays = Number(odRaw);
+    }
+
+    const a2Raw = params.get('a2');
+    if (a2Raw && commuteAnchors.some((x) => x.id === a2Raw) && a2Raw !== result.commuteAnchorId) {
+      result.commuteAnchor2Id = a2Raw;
+    }
+
+    const cbRaw = params.get('cb');
+    if (cbRaw && VALID_COMPARE_BASES.has(cbRaw.toLowerCase())) {
+      result.compareBasis = cbRaw.toLowerCase();
+    }
+
     const layerParam = params.get('l');
     if (layerParam && VALID_MAP_LAYERS.has(layerParam)) {
       result.mapLayer = layerParam;
@@ -299,6 +318,12 @@
     } else if (state.commuteAnchorId && state.commuteAnchorId !== 'union') {
       params.set('a', state.commuteAnchorId);
     }
+    if (state.commuteAnchor2Id && state.commuteAnchor2Id !== state.commuteAnchorId) {
+      params.set('a2', state.commuteAnchor2Id);
+    }
+    if (state.compareBasis && state.compareBasis !== 'downtown' && VALID_COMPARE_BASES.has(state.compareBasis)) {
+      params.set('cb', state.compareBasis);
+    }
     if (state.selectedId) params.set('n', state.selectedId);
     if (Array.isArray(state.compareIds) && state.compareIds.length > 0) {
       const activeMetro = state.metroId || 'gta';
@@ -325,6 +350,9 @@
       }
       if (b.commuters === 0 || b.commuters === 2) {
         params.set('nc', String(b.commuters));
+      }
+      if (Number.isInteger(b.officeDays) && b.officeDays >= 0 && b.officeDays <= 4) {
+        params.set('od', String(b.officeDays));
       }
       if (b.enforceCap && Number.isInteger(b.maxMonthlyCost) && b.maxMonthlyCost >= 1000 && b.maxMonthlyCost <= 15000) {
         params.set('mb', String(b.maxMonthlyCost));

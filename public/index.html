@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261227w" />
+  <link rel="stylesheet" href="./styles.css?v=20261228a" />
 </head>
 <body>
   <header class="topbar" role="banner">
@@ -235,6 +235,22 @@
                 <button type="button" class="seg-btn" data-commuters="2">2</button>
               </div>
             </div>
+
+            <div class="mode-row" style="margin-top:6px">
+              <span class="mode-label" style="width:auto;margin-right:8px" data-i18n="officeDays">Office days/wk</span>
+              <div class="segmented-ctrl" id="budget-office-days" role="group" aria-label="Office days per week">
+                <button type="button" class="seg-btn" data-odays="1">1</button>
+                <button type="button" class="seg-btn" data-odays="2">2</button>
+                <button type="button" class="seg-btn" data-odays="3">3</button>
+                <button type="button" class="seg-btn" data-odays="4">4</button>
+                <button type="button" class="seg-btn active" data-odays="5">5</button>
+              </div>
+            </div>
+
+            <div class="mode-row" id="commute-anchor2-row" style="margin-top:6px" hidden>
+              <label for="commute-anchor2-select" class="mode-label" style="width:auto;margin-right:8px" data-i18n="secondWorkplace">2nd Workplace</label>
+              <select id="commute-anchor2-select" class="anchor-select" aria-label="Second commuter workplace"></select>
+            </div>
           </div>
 
           <div class="veto-card" id="budget-cap-card" style="margin-top:12px">
@@ -367,10 +383,11 @@
         <h3 data-i18n="methodSec3">3. Methodological Safeguards</h3>
         <div data-lang-only="en">
           <ul>
-            <li><strong>Housing Precision (Official CMHC 2026 Polygons &amp; 2026 Municipal Assessments):</strong> Rental zones across all 1,463 areas are assigned via official CMHC HMIP 2026 <code>Survey_Zone</code> polygons (191 polygons) population-weighted by 124,542 Statistics Canada PMD Dissemination Blocks — preserving multi-zone weights. Suppressed bedroom cells remain strictly <code>null</code> (never replaced with 2BR rent). Local 2026 municipal property assessment rolls provide parcel-level medians (minimum 5 parcels per bucket) in <strong>Calgary</strong> (215/223 communities), <strong>Edmonton</strong> (275/304 neighbourhoods, with official names restored), <strong>Winnipeg</strong> (186/207 neighbourhoods), and <strong>City of Vancouver</strong> (21/22 Local Areas, including CD-1 strata condos with P25–P75 interquartile ranges). Missing purchase prices never fall back to hardcoded defaults. Multi-axis confidence badges reserve <code>high</code> strictly for areas with neighbourhood/CT income, observed zone-level CMHC rent (a/b), and neighbourhood-level purchase prices.</li>
+            <li><strong>Housing Precision (Official CMHC 2026 Polygons, 2026 Municipal Assessments &amp; Structure Calibration):</strong> Rental zones across all 1,463 areas are assigned via official CMHC HMIP 2026 <code>Survey_Zone</code> polygons (191 polygons) population-weighted by 124,542 Statistics Canada PMD Dissemination Blocks — preserving multi-zone weights. Suppressed bedroom cells remain strictly <code>null</code> (never replaced with 2BR rent). Local 2026 municipal property assessment rolls provide parcel-level medians (minimum 5 parcels per bucket) in <strong>Calgary</strong> (215/223 communities), <strong>Edmonton</strong> (275/304 neighbourhoods, official names restored), <strong>Winnipeg</strong> (186/207 neighbourhoods), <strong>City of Vancouver</strong> (21/22 Local Areas, incl. CD-1 strata condos with P25–P75 IQRs), <strong>Halifax</strong> (16/16 HRM districts, P25–P75 IQRs), and <strong>City of Montréal</strong> (19/19 boroughs, 2026 residential B00 roll with P25–P75 IQRs). Toronto's 158 neighbourhoods calibrate local ground/apartment benchmarks from observed 2021 Census medians and StatCan 98-10-0257's official ratio (<code>neighbourhood_census_2021</code>). Missing purchase prices never fall back to hardcoded defaults.</li>
+            <li><strong>Hybrid Commuting, 2nd Workplace, Cross-Metro Basis &amp; Sensitivity (<code>v2.3</code>):</strong> Budget controls include hybrid <code>Office days/wk</code> (0–5, switching transit between full monthly pass and pay-per-ride while scaling driving costs), an independent <code>2nd Workplace</code> anchor when <code>Commuters = 2</code> (<code>od=</code>, <code>a2=</code>), an explicit cross-metro comparison basis (<code>cb=</code>: <code>Downtown equiv.</code> | <code>Remote ($0)</code> | <code>Active custom</code>), peak driving uncertainty ranges, and a dossier explainability/sensitivity card (top 2 strengths, top 2 trade-offs, <code>+1.0%</code> mortgage rate stress, and Rent vs. Buy spread).</li>
             <li><strong>Selectable MapLibre Choropleth Layers (<code>l=</code>):</strong> Switch between 7 map layers (<code>Fit Score</code>, <code>Monthly Cost</code>, <code>Monthly Leftover</code>, <code>Purchase Price</code>, <code>Commute Time</code>, <code>Housing Evidence</code>, and <code>Passes Guardrails</code>) with dynamic legends and layer-aware hover tooltips.</li>
-            <li><strong>Multi-Agency GTFS &amp; OSM Routing:</strong> Preset workplace anchors across all 10 metros use Reverse Connection Scan Algorithm (RCSA) morning-peak transit routing across 17 official GTFS agencies (including YRT and DRT in the GTA), each evaluated on a single concrete mid-week service date (avoiding holiday-week schedules where regular dates exist), alongside OpenStreetMap/OSRM road-network driving durations (+22% peak calibration). Strict <code>Transit</code> mode never substitutes driving when no AM-peak GTFS route exists; substitution occurs only under <code>Fastest</code>.</li>
-            <li><strong>Rapid Transit Overlays, Parks GIS &amp; Local Amenities:</strong> GTFS rapid transit line and station overlays cover all 10 metros (36 GeoJSON overlays total). Municipal and regional park polygons cover GTA (278/278), Calgary (223/223), Ottawa (115/115), Halifax (16/16), Edmonton (304/304), Hamilton (209/209), Winnipeg (207/207), Vancouver (40/42), and Montréal (27/34); the 44 unmatched areas remain <code>null</code> (neutral 50/100). Spatially joins 105,421 matched Statistics Canada Proximity Measures Database (PMD, Cat. 17-26-0002) Dissemination Blocks for walkable daily amenity access.</li>
+            <li><strong>Multi-Agency GTFS &amp; OSM Routing:</strong> Preset workplace anchors across all 10 metros use Reverse Connection Scan Algorithm (RCSA) morning-peak transit routing across 17 official GTFS agencies (including YRT and DRT in the GTA), each evaluated on a single concrete mid-week service date (avoiding holiday-week schedules where regular dates exist), alongside OpenStreetMap/OSRM road-network driving durations (+22% peak calibration with uncertainty bands). Strict <code>Transit</code> mode never substitutes driving when no AM-peak GTFS route exists; substitution occurs only under <code>Fastest</code>.</li>
+            <li><strong>Rapid Transit Overlays, Parks GIS &amp; Local Amenities:</strong> GTFS rapid transit line and station overlays cover all 10 metros (36 GeoJSON overlays total). Municipal and regional park polygons cover GTA (278/278), Calgary (223/223), Ottawa (115/115), Halifax (16/16), Edmonton (304/304), Hamilton (209/209), Winnipeg (207/207), Vancouver (40/42), Montréal (27/34), and Québec City (35/35, Ville de Québec <code>Parc et espace vert</code>); only 9 unmatched areas nationally remain <code>null</code> (neutral 50/100). Spatially joins 105,421 matched Statistics Canada Proximity Measures Database (PMD, Cat. 17-26-0002) Dissemination Blocks for walkable daily amenity access.</li>
             <li><strong>Household Affordability Calculator:</strong> Pure client-side monthly cost calculator (<code>public/affordability.js</code>) with independent <code>Earners</code> (1|2) and <code>Commuters</code> (0 Remote | 1 | 2) controls, Canadian semi-annual mortgage compounding, $1.5M CMHC insured-mortgage rules, OSFI B-20 stress testing (<code>max(5.25%, rate + 2%)</code>, GDS ≤ 39%), and 2026 federal/provincial net take-home estimates (ON, BC, QC, AB, NS, MB). Planning estimates only — not mortgage pre-approval or tax advice.</li>
             <li><strong>Official Open-Government Provincial Exam Data:</strong> Uses official Open-Government-Licensed datasets directly (no proprietary third-party rankings). Ontario (GTA, Ottawa &amp; Hamilton) fits separate Elementary (Gr. 3/6: <span id="method-ols-eq"></span>) and Secondary (Gr. 9 Math &amp; Gr. 10 OSSLT: <span id="method-hs-ols-eq"></span>) OLS value-add models. Metro Vancouver uses BC FSA (Gr. 4/7) &amp; Graduation Assessments (Gr. 10/12); Calgary uses Alberta PAT (Gr. 6/9) &amp; Diploma Exams. Montréal, Halifax, Edmonton, Québec City, and Winnipeg display official public secondary directories with neutral scoring (50/100).</li>
             <li><strong>Unified 2025 Crime Severity Scale:</strong> Toronto's 158 neighbourhoods use official 2025 TPS rates calibrated to Toronto's official StatCan 2025 CSI (60.0); York Region's 9 municipalities use 48,009 official 2024 York Regional Police occurrences per capita calibrated to York's official StatCan 2025 CSI (50.3); Peel (59.4), Halton (30.6), Caledon OPP (38.9), and Durham (43.2) use official 2025 StatCan Police Service CSI. All other metros use official 2025 StatCan CMA CSI (Table 35-10-0026-01).</li>
@@ -380,10 +397,11 @@
         </div>
         <div data-lang-only="fr" hidden>
           <ul>
-            <li><strong>Précision logement (polygones SCHL 2026 et évaluations municipales 2026) :</strong> Les zones locatives des 1 463 secteurs sont attribuées à partir des 191 polygones officiels <code>Survey_Zone</code> de la SCHL, pondérés par 124 542 îlots de diffusion PMD de Statistique Canada. Les loyers supprimés restent strictement <code>null</code>. Les rôles d’évaluation municipaux 2026 fournissent des médianes locales (min. 5 parcelles) à <strong>Calgary</strong> (215/223 communautés), <strong>Edmonton</strong> (275/304 quartiers avec noms officiels rétablis), <strong>Winnipeg</strong> (186/207 quartiers) et <strong>Vancouver</strong> (21/22 secteurs locaux avec écarts interquartiles P25–P75, incluant les condos CD-1).</li>
+            <li><strong>Précision logement (polygones SCHL 2026 et évaluations municipales 2026) :</strong> Les zones locatives des 1 463 secteurs sont attribuées à partir des 191 polygones officiels <code>Survey_Zone</code> de la SCHL, pondérés par 124 542 îlots de diffusion PMD de Statistique Canada. Les loyers supprimés restent strictement <code>null</code>. Les rôles d’évaluation municipaux 2026 fournissent des médianes locales (min. 5 parcelles) à <strong>Calgary</strong> (215/223), <strong>Edmonton</strong> (275/304, noms officiels rétablis), <strong>Winnipeg</strong> (186/207), <strong>Vancouver</strong> (21/22 secteurs, P25–P75 incl. condos CD-1), <strong>Halifax</strong> (16/16 districts, P25–P75) et <strong>Montréal</strong> (19/19 arrondissements, rôle B00 2026, P25–P75). À Toronto (158 quartiers), les valeurs locales maison/condo sont calibrées sur le recensement 2021 et le ratio officiel StatCan 98-10-0257.</li>
+            <li><strong>Télétravail hybride, 2e lieu de travail et sensibilité (<code>v2.3</code>) :</strong> Contrôle <code>Jours bureau/sem.</code> (0–5, passe mensuelle vs à la carte), 2e lieu de travail indépendant (<code>a2=</code>), base de comparaison inter-métros (<code>cb=</code>), fourchette de temps en voiture et carte de facteurs du score (+1,0 % taux et écart achat vs location).</li>
             <li><strong>7 couches choroplèthes MapLibre (<code>l=</code>) :</strong> Basculez entre <code>Indice</code>, <code>Coût mensuel</code>, <code>Reste à vivre</code>, <code>Prix d’achat</code>, <code>Trajet</code>, <code>Fiabilité logement</code> et <code>Critères respectés</code> avec légende et infobulles dynamiques.</li>
-            <li><strong>Itinéraires GTFS multi-agences et OSM :</strong> Les déplacements matinaux vers les pôles d’emploi reposent sur 17 flux GTFS officiels (incluant YRT et DRT) évalués à une seule date ouvrable régulière par agence, ainsi que les durées routières OSM/OSRM (+22 % en pointe). Le mode strict <code>Transport</code> ne substitue jamais la voiture au transport collectif.</li>
-            <li><strong>Parcs, transport rapide et commodités locales :</strong> 36 couches GeoJSON couvrent les 10 métropoles. Les polygones de parcs couvrent 9 métropoles (les 44 secteurs sans SIG restent <code>null</code> / neutres 50/100), joints à 105 421 îlots de diffusion StatCan PMD (Cat. 17-26-0002).</li>
+            <li><strong>Itinéraires GTFS multi-agences et OSM :</strong> 17 flux GTFS officiels (incluant YRT et DRT) évalués à une seule date ouvrable régulière par agence, ainsi que les durées routières OSM/OSRM (+22 % en pointe avec fourchette). Le mode strict <code>Transport</code> ne substitue jamais la voiture au transport collectif.</li>
+            <li><strong>Parcs, transport rapide et commodités locales :</strong> 36 couches GeoJSON couvrent les 10 métropoles. Les polygones de parcs couvrent désormais les 10 métropoles, incluant Québec (35/35 quartiers, <code>Parc et espace vert</code>) — seuls 9 secteurs sans SIG restent <code>null</code> (neutres 50/100).</li>
             <li><strong>Calculateur d’abordabilité :</strong> Calcul côté client (<code>public/affordability.js</code>) avec contrôles indépendants <code>Salariés</code> (1|2) et <code>Navetteurs</code> (0 télétravail | 1 | 2), capitalisation semi-annuelle canadienne, règles SCHL (1,5 M$), test de résistance BSIF B-20 et tranches fiscales fédérales/provinciales 2026 (ON, CB, QC, AB, N.-É., MB). Estimations de planification uniquement.</li>
             <li><strong>Examens provinciaux ouverts :</strong> Seules les données sous licence gouvernementale ouverte sont utilisées (OQRE + valeur ajoutée OLS en Ontario, FSA/Grad en CB, PAT/Diploma à Calgary; répertoires neutres 50/100 à Montréal, Halifax, Edmonton, Québec et Winnipeg).</li>
             <li><strong>Indice de gravité criminelle 2025 (IGC) :</strong> Échelle unifiée 2025 (TPS Toronto, YRP York, services régionaux Peel/Halton/Durham et StatCan Tableau 35-10-0026-01 pour les autres métropoles).</li>
@@ -405,11 +423,11 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./i18n.js?v=20261227w"></script>
-  <script src="./affordability.js?v=20261227w"></script>
-  <script src="./scoring.js?v=20261227w"></script>
-  <script src="./url-state.js?v=20261227w"></script>
-  <script src="./renderers.js?v=20261227w"></script>
-  <script src="./app.js?v=20261227w"></script>
+  <script src="./i18n.js?v=20261228a"></script>
+  <script src="./affordability.js?v=20261228a"></script>
+  <script src="./scoring.js?v=20261228a"></script>
+  <script src="./url-state.js?v=20261228a"></script>
+  <script src="./renderers.js?v=20261228a"></script>
+  <script src="./app.js?v=20261228a"></script>
 </body>
 </html>

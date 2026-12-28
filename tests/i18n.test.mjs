@@ -90,6 +90,7 @@ test('renderers output native French labels with zero undefined/NaN', () => {
 
   const dossierHtml = R.renderDossierHtml(scored[0], ctx);
   assert.match(dossierHtml, /Coût mensuel du ménage/);
+  assert.match(dossierHtml, /Facteurs du score et sensibilité/);
   assert.match(dossierHtml, /Ventilation sur 7 dimensions/);
   assert.match(dossierHtml, /Lieu de travail/);
   assert.match(dossierHtml, /Contexte non pondéré/);

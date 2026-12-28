@@ -184,7 +184,27 @@
       driveWord: 'Drive',
       groceryWord: 'Grocery',
       pharmacyWord: 'Pharmacy',
-      hospitalWord: 'Hospital'
+      hospitalWord: 'Hospital',
+      officeDays: 'Office days/wk',
+      secondWorkplace: '2nd Workplace',
+      sameWorkplace: 'Same workplace',
+      compareBasisLabel: 'Comparison basis:',
+      basisDowntown: 'Downtown equiv.',
+      basisRemote: 'Remote ($0)',
+      basisCustom: 'Active custom',
+      explainTitle: 'Why this score & sensitivity',
+      topStrengths: 'Top strengths',
+      topTradeoffs: 'Main trade-offs',
+      rateStressLabel: '+1.0% rate stress',
+      rentVsBuyLabel: 'Rent vs. Buy spread',
+      priceToRentLabel: 'Price / annual rent',
+      buyingCostsMore: 'Buying costs more',
+      buyingSaves: 'Buying saves',
+      driveRangeWord: 'range',
+      commuter2Label: 'Commuter 2',
+      payPerRide: 'pay/ride',
+      twoWorkplaces: '2 workplaces',
+      remoteOfficeDays: 'Remote (0 office days)'
     },
     fr: {
       searchPlaceholder: 'Rechercher quartier, ville, école, station ou parc…',
@@ -358,7 +378,27 @@
       driveWord: 'Auto',
       groceryWord: 'Épicerie',
       pharmacyWord: 'Pharmacie',
-      hospitalWord: 'Hôpital'
+      hospitalWord: 'Hôpital',
+      officeDays: 'Jours bureau/sem.',
+      secondWorkplace: '2e lieu de travail',
+      sameWorkplace: 'Même lieu de travail',
+      compareBasisLabel: 'Base de comparaison :',
+      basisDowntown: 'Centre-ville équiv.',
+      basisRemote: 'Télétravail (0 $)',
+      basisCustom: 'Personnalisée',
+      explainTitle: 'Facteurs du score et sensibilité',
+      topStrengths: 'Points forts',
+      topTradeoffs: 'Compromis principaux',
+      rateStressLabel: 'Test taux +1,0 %',
+      rentVsBuyLabel: 'Écart achat vs location',
+      priceToRentLabel: 'Prix / loyer annuel',
+      buyingCostsMore: 'L’achat coûte plus',
+      buyingSaves: 'L’achat économise',
+      driveRangeWord: 'fourchette',
+      commuter2Label: 'Navetteur 2',
+      payPerRide: 'à la carte',
+      twoWorkplaces: '2 lieux de travail',
+      remoteOfficeDays: 'Télétravail (0 jour bureau)'
     }
   };
 
@@ -523,19 +563,29 @@
     if (!commuteCost) return '';
     if (normLang(lang) !== 'fr') return commuteCost.label || '';
     const bd = commuteCost.breakdown || {};
-    if (commuteCost.mode === 'remote') return 'Télétravail (0 navetteur)';
+    if (commuteCost.mode === 'remote') {
+      return bd.officeDays === 0 && /office days/i.test(commuteCost.label || '')
+        ? 'Télétravail (0 jour bureau)'
+        : 'Télétravail (0 navetteur)';
+    }
+    if (bd.usesTwoWorkplaces) {
+      return `2 lieux de travail (${bd.officeDays || 5} j/sem.)`;
+    }
     if (commuteCost.mode === 'transit' && commuteCost.available === false) return 'Aucun trajet TC (heure de pointe)';
+    const daySuffix = bd.officeDays && bd.officeDays < 5
+      ? (bd.payPerRide ? ` · ${bd.officeDays} j/sem. à la carte` : ` · ${bd.officeDays} j/sem.`)
+      : '';
     if (commuteCost.mode === 'drive') {
-      return bd.commuters === 2 || /2 commuters/i.test(commuteCost.label || '')
+      return (bd.commuters === 2 || /2 commuters/i.test(commuteCost.label || '')
         ? 'Auto (2 navetteurs)'
-        : 'Auto (1 voiture)';
+        : 'Auto (1 voiture)') + daySuffix;
     }
     if (commuteCost.mode === 'transit') {
       const p = bd.singlePass != null ? bd.singlePass : null;
       if (p != null) {
-        return bd.commuters === 2 ? `Abonnement TC (${p} $ × 2)` : `Abonnement TC (${p} $)`;
+        return (bd.commuters === 2 ? `Abonnement TC (${p} $ × 2)` : `Abonnement TC (${p} $)`) + daySuffix;
       }
-      return 'Abonnement TC';
+      return 'Abonnement TC' + daySuffix;
     }
     return commuteCost.label || '';
   }

@@ -92,6 +92,23 @@
       groceryWord: 'Grocery',
       pharmacyWord: 'Pharmacy',
       hospitalWord: 'Hospital',
+      officeDays: 'Office days/wk',
+      secondWorkplace: '2nd Workplace',
+      sameWorkplace: 'Same workplace',
+      compareBasisLabel: 'Comparison basis:',
+      basisDowntown: 'Downtown equiv.',
+      basisRemote: 'Remote ($0)',
+      basisCustom: 'Active custom',
+      explainTitle: 'Why this score & sensitivity',
+      topStrengths: 'Top strengths',
+      topTradeoffs: 'Main trade-offs',
+      rateStressLabel: '+1.0% rate stress',
+      rentVsBuyLabel: 'Rent vs. Buy spread',
+      priceToRentLabel: 'Price / annual rent',
+      buyingCostsMore: 'Buying costs more',
+      buyingSaves: 'Buying saves',
+      driveRangeWord: 'range',
+      commuter2Label: 'Commuter 2',
       statusComfortable: 'Comfortable',
       statusStretched: 'Stretched',
       statusOverBudget: 'Over Budget',
@@ -265,9 +282,21 @@
               : `Morning-peak GTFS transit to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>No scheduled route ≤ 150 min</strong>`);
           }
           if (cm.driveMins != null) {
+            const rngTxt = Array.isArray(cm.driveRange) && cm.driveRange.length === 2
+              ? (isFr ? ` · fourchette ${cm.driveRange[0]}–${cm.driveRange[1]}m` : ` · range ${cm.driveRange[0]}–${cm.driveRange[1]}m`)
+              : '';
             lines.push(isFr
-              ? `Conduite réseau OSM vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>${cm.driveMins} min pointe</strong> (${cm.driveFreeFlowMins}m fluide · ${cm.driveKm} km route)`
-              : `OSM road-network driving to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.driveMins} min peak</strong> (${cm.driveFreeFlowMins}m free-flow · ${cm.driveKm} km road)`);
+              ? `Conduite réseau OSM vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>${cm.driveMins} min pointe</strong> (${cm.driveFreeFlowMins}m fluide · ${cm.driveKm} km route${rngTxt})`
+              : `OSM road-network driving to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.driveMins} min peak</strong> (${cm.driveFreeFlowMins}m free-flow · ${cm.driveKm} km road${rngTxt})`);
+          }
+          if (n.commute2) {
+            const c2 = n.commute2;
+            const c2Txt = c2.status === 'no_transit_route'
+              ? (isFr ? 'Aucun trajet TC ≤ 150 min' : 'No transit ≤ 150 min')
+              : `${c2.mins != null ? c2.mins + ' min' : (isFr ? 'N/D' : 'N/A')}`;
+            lines.push(isFr
+              ? `Navetteur 2 vers <strong>${escapeHtml(c2.anchorLabel || c2.anchorShort)}</strong> : <strong>${c2Txt}</strong>`
+              : `Commuter 2 to <strong>${escapeHtml(c2.anchorLabel || c2.anchorShort)}</strong>: <strong>${c2Txt}</strong>`);
           }
         } else if (cm && cm.method === 'straight_line_heuristic') {
           lines.push(isFr
@@ -598,16 +627,19 @@
     const commuteKpiVal = n.commute && n.commute.status === 'no_transit_route'
       ? L('noTransit')
       : `${n.commute && n.commute.mins != null ? n.commute.mins : (tr.doorToUnionMins ?? '—')} min`;
+    const driveRangeInline = (n.commute && Array.isArray(n.commute.driveRange) && n.commute.driveRange.length === 2)
+      ? ` (${n.commute.driveRange[0]}–${n.commute.driveRange[1]}m)`
+      : '';
     const commuteKpiSub = n.commute && n.commute.status === 'no_transit_route'
       ? (isFr
-          ? `Aucun GTFS pointe ≤150m${n.commute.driveMins != null ? ` · Auto ${n.commute.driveMins}m` : ''}`
-          : `No AM-peak GTFS ≤150m${n.commute.driveMins != null ? ` · Drive ${n.commute.driveMins}m` : ''}`)
+          ? `Aucun GTFS pointe ≤150m${n.commute.driveMins != null ? ` · Auto ${n.commute.driveMins}m${driveRangeInline}` : ''}`
+          : `No AM-peak GTFS ≤150m${n.commute.driveMins != null ? ` · Drive ${n.commute.driveMins}m${driveRangeInline}` : ''}`)
       : n.commute && n.commute.method === 'osm_road_network'
       ? (isFr
-          ? `${n.commute.driveKm} km route${n.commute.transitMins != null ? ` · TC ${n.commute.transitMins}m` : ' · Aucun GTFS ≤150m'}`
-          : `${n.commute.driveKm} km road${n.commute.transitMins != null ? ` · Transit ${n.commute.transitMins}m` : ' · No GTFS ≤150m'}`)
+          ? `${n.commute.driveKm} km route${driveRangeInline}${n.commute.transitMins != null ? ` · TC ${n.commute.transitMins}m` : ' · Aucun GTFS ≤150m'}`
+          : `${n.commute.driveKm} km road${driveRangeInline}${n.commute.transitMins != null ? ` · Transit ${n.commute.transitMins}m` : ' · No GTFS ≤150m'}`)
       : n.commute && n.commute.method === 'gtfs_timetable'
-      ? `${n.commute.agencies && n.commute.agencies.length ? escapeHtml(n.commute.agencies.join('+')) + ' · ' : ''}${n.commute.driveMins != null ? `${isFr ? 'Auto' : 'Drive'} ${n.commute.driveMins}m (${n.commute.driveKm} km)` : `${escapeHtml(tr.nearestStation)}`}`
+      ? `${n.commute.agencies && n.commute.agencies.length ? escapeHtml(n.commute.agencies.join('+')) + ' · ' : ''}${n.commute.driveMins != null ? `${isFr ? 'Auto' : 'Drive'} ${n.commute.driveMins}m${driveRangeInline} (${n.commute.driveKm} km)` : `${escapeHtml(tr.nearestStation)}`}`
       : n.commute && n.commute.method === 'straight_line_heuristic'
       ? (isFr ? `~${n.commute.distKm} km (est. heuristique)` : `~${n.commute.distKm} km (heuristic est., non-timetable)`)
       : n.commute && n.commute.method === 'station_estimate'
@@ -824,6 +856,63 @@
               `;
             })()
           : ''
+      }
+
+      ${
+        (() => {
+          const drv = S && typeof S.explainRankDrivers === 'function'
+            ? S.explainRankDrivers(n, ctx.dimensions, ctx.weights)
+            : { strengths: [], tradeoffs: [] };
+          const sens = n.affordability && n.affordability.sensitivity;
+          const hasSens = Boolean(sens && (sens.ratePlus1 || sens.rentVsBuy));
+          if (!drv.strengths.length && !drv.tradeoffs.length && !hasSens) return '';
+          const fmtDim = (item) => {
+            const dimObj = (ctx.dimensions || []).find((d) => d.id === item.id) || item;
+            const lbl = I ? I.localizeDimensionLabel(dimObj, lang) : item.label;
+            return lbl;
+          };
+          const sensLines = [];
+          if (sens && sens.ratePlus1) {
+            const rp = sens.ratePlus1;
+            const deltaStr = isFr
+              ? `+${rp.deltaMonthly.toLocaleString()} $/mois`
+              : `+$${rp.deltaMonthly.toLocaleString()}/mo`;
+            sensLines.push(
+              `<div class="sens-row"><span>${escapeHtml(L('rateStressLabel'))} (${rp.newRate.toFixed(1)}%)</span><strong>${deltaStr} · GDS ${rp.newStressGdsPct}%</strong></div>`
+            );
+          }
+          if (sens && sens.rentVsBuy) {
+            const rvb = sens.rentVsBuy;
+            const absDiff = Math.abs(rvb.ownMinusRent).toLocaleString();
+            const rvbTxt = rvb.ownMinusRent >= 0
+              ? (isFr ? `${L('buyingCostsMore')} +${absDiff} $/mois` : `${L('buyingCostsMore')} +$${absDiff}/mo`)
+              : (isFr ? `${L('buyingSaves')} ${absDiff} $/mois` : `${L('buyingSaves')} $${absDiff}/mo`);
+            sensLines.push(`<div class="sens-row"><span>${escapeHtml(L('rentVsBuyLabel'))}</span><strong>${escapeHtml(rvbTxt)}</strong></div>`);
+            if (rvb.priceToAnnualRent != null) {
+              sensLines.push(`<div class="sens-row"><span>${escapeHtml(L('priceToRentLabel'))}</span><strong>${rvb.priceToAnnualRent}×</strong></div>`);
+            }
+          }
+          return `
+            <section class="explain-card" aria-label="${escapeHtml(L('explainTitle'))}">
+              <h2 class="explain-title">${escapeHtml(L('explainTitle'))}</h2>
+              <div class="explain-grid">
+                <div class="explain-col">
+                  <div class="explain-col-head">${escapeHtml(L('topStrengths'))}</div>
+                  <div class="explain-chip-row">
+                    ${drv.strengths.map((s) => `<div class="explain-chip strength"><span>${escapeHtml(fmtDim(s))}</span><strong>${s.score}/100</strong></div>`).join('')}
+                  </div>
+                </div>
+                <div class="explain-col">
+                  <div class="explain-col-head">${escapeHtml(L('topTradeoffs'))}</div>
+                  <div class="explain-chip-row">
+                    ${drv.tradeoffs.map((t) => `<div class="explain-chip tradeoff"><span>${escapeHtml(fmtDim(t))}</span><strong>${t.score}/100</strong></div>`).join('')}
+                  </div>
+                </div>
+                ${hasSens ? `<div class="explain-col"><div class="explain-col-head">${isFr ? 'Sensibilité' : 'Sensitivity'}</div>${sensLines.join('')}</div>` : ''}
+              </div>
+            </section>
+          `;
+        })()
       }
 
       <div class="mix-bar-wrap">
@@ -1190,6 +1279,18 @@
       }
     ];
 
+    const compareBasis = ctx.compareBasis || 'downtown';
+    const basisControlsHtml = isCrossMetro
+      ? `<div class="compare-basis-bar">
+           <span class="compare-basis-label">${escapeHtml(L('compareBasisLabel'))}</span>
+           <div class="segmented-ctrl" role="group" aria-label="Cross-metro comparison basis">
+             <button type="button" class="seg-btn${compareBasis === 'downtown' ? ' active' : ''}" data-compare-basis="downtown">${escapeHtml(L('basisDowntown'))}</button>
+             <button type="button" class="seg-btn${compareBasis === 'remote' ? ' active' : ''}" data-compare-basis="remote">${escapeHtml(L('basisRemote'))}</button>
+             <button type="button" class="seg-btn${compareBasis === 'custom' ? ' active' : ''}" data-compare-basis="custom">${escapeHtml(L('basisCustom'))}</button>
+           </div>
+         </div>`
+      : '';
+
     const crossNotice = isCrossMetro
       ? `<div class="visitor-banner" style="margin-bottom:12px">
            ${isFr
@@ -1203,6 +1304,7 @@
                    ? ' Because provincial school exams (ON EQAO, BC FSA/Grad, AB PAT/Diploma) measure different standards, winner highlights are disabled on exam rows.'
                    : ''
                }`}
+           ${basisControlsHtml}
          </div>`
       : '';
 

@@ -1948,3 +1948,99 @@ html, body {
   color: var(--pine-dark);
   border: 1px solid #C8DFE4;
 }
+
+/* v2.3 Compare Basis Switcher & Explainability/Sensitivity Card */
+.compare-basis-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.compare-basis-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.compare-basis-bar .seg-btn {
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+.explain-card {
+  margin: 14px 0 18px;
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.explain-title {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.explain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.explain-col {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 12px;
+}
+.explain-col-head {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+.explain-chip-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.explain-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.explain-chip strong {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.explain-chip.strength strong {
+  background: #E6F4F1;
+  color: #0F5C6E;
+}
+.explain-chip.tradeoff strong {
+  background: #FDF0EC;
+  color: #A83E28;
+}
+.sens-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+}
+.sens-row strong {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+.seg-ctrl-dim {
+  opacity: 0.45;
+}
+.mode-row[hidden] {
+  display: none;
+}

@@ -6,7 +6,7 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
-  const DATA_V = '20261227w';
+  const DATA_V = '20261228a';
 
   const state = {
     metroId: 'gta',
@@ -36,10 +36,12 @@
     commuteMode: 'transit',
     routingMatrix: null,
     commuteAnchorId: 'union',
+    commuteAnchor2Id: null,
+    compareBasis: 'downtown',
     customAnchor: null,
     mapLayer: 'fit',
     lang: 'en',
-    budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, enforceCap: false, maxMonthlyCost: null },
+    budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, officeDays: 5, enforceCap: false, maxMonthlyCost: null },
     overlays: { transit: false, risk: false, schools: false, highSchools: false },
     overlayData: {}
   };
@@ -99,6 +101,12 @@
       hsCol4: 'VA pts',
       hasValueAdd: true
     };
+  }
+
+  function getActiveCommuteAnchor2() {
+    if (!state.commuteAnchor2Id || !state.budget || state.budget.commuters !== 2) return null;
+    if (state.commuteAnchor2Id === state.commuteAnchorId) return null;
+    return getMetroAnchors().find((a) => a.id === state.commuteAnchor2Id) || null;
   }
 
   function getActiveCommuteAnchor() {
@@ -163,6 +171,8 @@
     state.rentBedrooms = parsed.rentBedrooms || '2br';
     state.commuteMode = parsed.commuteMode || 'transit';
     state.commuteAnchorId = parsed.commuteAnchorId;
+    state.commuteAnchor2Id = parsed.commuteAnchor2Id || null;
+    state.compareBasis = parsed.compareBasis || 'downtown';
     state.customAnchor = parsed.customAnchor;
     state.selectedId = parsed.selectedId;
     state.compareIds = Array.isArray(parsed.compareIds)
@@ -1163,6 +1173,18 @@
       ancSelect.value = state.commuteAnchorId;
     }
 
+    const anc2Select = $('commute-anchor2-select');
+    if (anc2Select) {
+      const opts2 = [
+        `<option value="">${escapeHtml(tr('sameWorkplace'))}</option>`,
+        ...getMetroAnchors().map(
+          (a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.label)}</option>`
+        )
+      ];
+      anc2Select.innerHTML = opts2.join('');
+      anc2Select.value = state.commuteAnchor2Id || '';
+    }
+
     renderBudgetControls();
   }
 
@@ -1191,6 +1213,15 @@
     document.querySelectorAll('#budget-commuters .seg-btn').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.commuters) === b.commuters);
     });
+    const odBar = $('budget-office-days');
+    if (odBar) {
+      odBar.classList.toggle('seg-ctrl-dim', b.commuters === 0);
+      odBar.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', b.commuters > 0 && Number(btn.dataset.odays) === b.officeDays);
+      });
+    }
+    const anc2Row = $('commute-anchor2-row');
+    if (anc2Row) anc2Row.hidden = b.commuters !== 2;
     const capEn = $('budget-cap-enable');
     const capRng = $('budget-cap-range');
     const capOut = $('budget-cap-readout');
@@ -1288,6 +1319,11 @@
       await Promise.all(neededMetros.map((mId) => ensureMetroDataCached(mId)));
     }
     const metroMetaMap = new Map(state.metros.map((m) => [m.id, m]));
+    const isCrossMetro = new Set(keys.map((k) => parseCompareKey(k).metroId)).size > 1;
+    const basis = isCrossMetro ? (state.compareBasis || 'downtown') : 'custom';
+    const basisBudget = basis === 'remote'
+      ? { ...state.budget, commuters: 0, officeDays: 0 }
+      : state.budget;
     const scoredByMetro = new Map();
     const items = [];
 
@@ -1295,7 +1331,24 @@
       const { metroId, areaId } = parseCompareKey(key);
       const mInfo = metroMetaMap.get(metroId) || { id: metroId, label: metroId.toUpperCase(), province: 'ON' };
       if (metroId === state.metroId) {
-        const found = state.scored.find((x) => x.id === areaId);
+        let found = null;
+        if (basis === 'custom') {
+          found = state.scored.find((x) => x.id === areaId);
+        } else {
+          const mAnchors = getMetroAnchors();
+          const useAnchor = basis === 'downtown' ? mAnchors[0] : getActiveCommuteAnchor();
+          const res = S.scoreAll(state.rawNeighbourhoods, state.weights, state.vetoes, {
+            metroId,
+            housingMode: state.housingMode,
+            rentBedrooms: state.rentBedrooms,
+            commuteMode: state.commuteMode,
+            routingMatrix: state.routingMatrix,
+            commuteAnchor: useAnchor,
+            commuteAnchor2: basis === 'downtown' ? null : getActiveCommuteAnchor2(),
+            budget: basisBudget
+          });
+          found = res.find((x) => x.id === areaId);
+        }
         if (found) {
           items.push({
             ...found,
@@ -1322,7 +1375,7 @@
               commuteMode: state.commuteMode,
               routingMatrix: cached.routing || null,
               commuteAnchor: mAnchors[0],
-              budget: state.budget
+              budget: basisBudget
             })
           );
         }
@@ -1344,6 +1397,7 @@
     bodyEl.innerHTML = R.renderCompareTableHtml(items, {
       metroId: state.metroId,
       lang: state.lang,
+      compareBasis: state.compareBasis || 'downtown',
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
       rentBedrooms: state.rentBedrooms
@@ -1452,6 +1506,7 @@
       commuteMode: state.commuteMode,
       routingMatrix: state.routingMatrix,
       commuteAnchor: getActiveCommuteAnchor(),
+      commuteAnchor2: getActiveCommuteAnchor2(),
       budget: state.budget
     });
     const visible = getFilteredScored();
@@ -1688,7 +1743,29 @@
         if (!btn) return;
         const val = Number(btn.dataset.commuters);
         state.budget.commuters = [0, 1, 2].includes(val) ? val : 1;
+        if (state.budget.commuters !== 2) state.commuteAnchor2Id = null;
         renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    const bODays = $('budget-office-days');
+    if (bODays) {
+      bODays.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-odays]');
+        if (!btn) return;
+        const days = Number(btn.dataset.odays);
+        if (Number.isInteger(days) && days >= 1 && days <= 5) {
+          state.budget.officeDays = days;
+          if (state.budget.commuters === 0) state.budget.commuters = 1;
+          renderBudgetControls();
+          recomputeAndRender();
+        }
+      });
+    }
+    const anc2Sel = $('commute-anchor2-select');
+    if (anc2Sel) {
+      anc2Sel.addEventListener('change', (e) => {
+        state.commuteAnchor2Id = e.target.value || null;
         recomputeAndRender();
       });
     }
@@ -1716,8 +1793,9 @@
       bReset.addEventListener('click', () => {
         state.budget = A
           ? { ...A.DEFAULT_BUDGET }
-          : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, enforceCap: false, maxMonthlyCost: null };
-        renderBudgetControls();
+          : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, officeDays: 5, enforceCap: false, maxMonthlyCost: null };
+        state.commuteAnchor2Id = null;
+        renderControls();
         recomputeAndRender();
         showToast(state.lang === 'fr' ? 'Budget réinitialisé' : 'Reset household budget to defaults');
       });
@@ -1807,6 +1885,15 @@
     });
 
     $('compare-modal-body').addEventListener('click', (e) => {
+      const basisBtn = e.target.closest('[data-compare-basis]');
+      if (basisBtn) {
+        const nextBasis = basisBtn.dataset.compareBasis;
+        if (['downtown', 'remote', 'custom'].includes(nextBasis)) {
+          state.compareBasis = nextBasis;
+          renderCompareModal().catch((err) => console.error('Compare basis refresh error:', err));
+        }
+        return;
+      }
       const rm = e.target.closest('[data-remove-compare]');
       if (!rm) return;
       toggleCompare(rm.dataset.removeCompare);
@@ -1959,6 +2046,7 @@
       $('search-input').value = '';
       state.selectedId = null;
       state.commuteAnchorId = 'union';
+      state.commuteAnchor2Id = null;
       state.customAnchor = null;
       // Hide GTA-only risk overlay when leaving GTA; refresh rapid transit across all 10 metros
       if (metroId !== 'gta') {

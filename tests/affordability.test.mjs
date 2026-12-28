@@ -209,3 +209,46 @@ test('v2.1 affordability returns insufficient_evidence for no-transit-route, sup
   assert.equal(e1c0.commute.mode, 'remote');
   assert.ok(e1c0.totalMonthly != null && e1c0.status !== 'insufficient_evidence', 'Remote worker should not be blocked by no_transit_route');
 });
+
+test('v2.3 hybrid officeDays, 2-workplace dual commuter, and sensitivity analysis behave accurately', () => {
+  const cm1 = { effectiveMode: 'transit', status: 'routed', distKm: 10, agencies: ['TTC'] };
+  const cm2 = { effectiveMode: 'drive', status: 'routed', driveKm: 15, distKm: 12, isGtfsUnion: false };
+
+  // Hybrid transit: 5d = full $156 pass; 2d = pay-per-ride < $156; 0d = $0 remote
+  const t5 = A.computeCommuteMonthlyCost(cm1, 'gta', 1, 5);
+  const t2 = A.computeCommuteMonthlyCost(cm1, 'gta', 1, 2);
+  const t0 = A.computeCommuteMonthlyCost(cm1, 'gta', 1, 0);
+  assert.equal(t5.monthly, 156);
+  assert.ok(t2.monthly > 0 && t2.monthly < 156 && t2.breakdown.payPerRide === true);
+  assert.equal(t0.monthly, 0);
+  assert.equal(t0.mode, 'remote');
+
+  // Hybrid driving scales fuel/parking with office days while preserving fixed vehicle baseline
+  const d5 = A.computeCommuteMonthlyCost(cm2, 'gta', 1, 5);
+  const d2 = A.computeCommuteMonthlyCost(cm2, 'gta', 1, 2);
+  assert.ok(d2.monthly > A.DRIVE_ASSUMPTIONS.fixedVehicleMonthly && d2.monthly < d5.monthly);
+
+  // Dual commuter with 2 distinct workplaces sums both commutes cleanly
+  const two = A.computeCommuteMonthlyCost(cm1, 'gta', 2, 5, cm2);
+  assert.equal(two.available, true);
+  assert.equal(two.breakdown.usesTwoWorkplaces, true);
+  assert.equal(two.monthly, t5.monthly + d5.monthly);
+
+  // Sensitivity analysis: +1.0% rate stress + rent-vs-buy spread
+  const sampleArea = {
+    taxRate2026: 0.72,
+    census: { medianDwellingValue: 750000, apartmentPct: 40, freeholdPct: 60 },
+    housing: { rents: { br2: 2400 }, rentStatus: { br2: 'observed' } }
+  };
+  const af = A.computeHouseholdCost(sampleArea, cm1, {
+    metroId: 'gta',
+    housingMode: 'all',
+    rentBedrooms: '2br',
+    budget: { ...A.DEFAULT_BUDGET, interestRate: 4.5 }
+  });
+  assert.ok(af.sensitivity && af.sensitivity.ratePlus1 && af.sensitivity.rentVsBuy);
+  assert.equal(af.sensitivity.ratePlus1.newRate, 5.5);
+  assert.ok(af.sensitivity.ratePlus1.deltaMonthly > 0);
+  assert.equal(af.sensitivity.rentVsBuy.ownMinusRent, af.ownTotalMonthly - af.rentTotalMonthly);
+  assert.ok(af.sensitivity.rentVsBuy.priceToAnnualRent > 20);
+});

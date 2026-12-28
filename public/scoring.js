@@ -113,6 +113,13 @@
         }
       }
 
+      const driveRange = (driveFreeFlowMins != null && driveMins != null)
+        ? [
+            Math.max(driveFreeFlowMins, Math.round(driveFreeFlowMins * 1.08)),
+            Math.max(driveMins + 2, Math.round(driveFreeFlowMins * ((driveKm || 0) >= 15 ? 1.38 : 1.32)))
+          ]
+        : null;
+
       return {
         mins,
         distKm: driveKm != null ? driveKm : Math.round(haversineKm(n.lat, n.lng, ref.lat, ref.lng) * 10) / 10,
@@ -125,6 +132,7 @@
         transitMins,
         driveMins,
         driveFreeFlowMins,
+        driveRange,
         driveKm,
         transfers: entry.tx != null ? entry.tx : null,
         agencies: Array.isArray(entry.ag) ? entry.ag : [],
@@ -235,6 +243,16 @@
       ? options.rentBedrooms
       : '2br';
     const commute = computeCommuteEstimate(n, options.commuteAnchor, options);
+    const hasDistinctAnchor2 = Boolean(
+      options.budget &&
+      options.budget.commuters === 2 &&
+      options.commuteAnchor2 &&
+      options.commuteAnchor2.id &&
+      options.commuteAnchor2.id !== (options.commuteAnchor && options.commuteAnchor.id)
+    );
+    const commute2 = hasDistinctAnchor2
+      ? computeCommuteEstimate(n, options.commuteAnchor2, options)
+      : null;
 
     // 1. Housing, Taxes & Shelter Stress: separated Tenure, Condo status,
     // Structural type, owner-estimated values, and official CMHC zone bedroom rents.
@@ -308,11 +326,21 @@
     const distScore = anchor(tr.stationDistKm, 0.3, 12.0, true);
     const insideBonus = tr.stationsInsideCount > 0 ? Math.min(100, 62 + tr.stationsInsideCount * 12) : 25;
     const modeScore = anchor(c.transitModePct, 12, 52, false);
-    const commScore = commute.status === 'no_transit_route'
+    const commScore1 = commute.status === 'no_transit_route'
       ? 0
       : (commute.effectiveMode === 'drive'
           ? anchor(commute.mins, 8, 65, true)
           : anchor(commute.mins, 10, commute.isGtfsUnion ? 88 : 80, true));
+    const commScore2 = commute2
+      ? (commute2.status === 'no_transit_route'
+          ? 0
+          : (commute2.effectiveMode === 'drive'
+              ? anchor(commute2.mins, 8, 65, true)
+              : anchor(commute2.mins, 10, commute2.isGtfsUnion ? 88 : 80, true)))
+      : null;
+    const commScore = (commScore1 != null && commScore2 != null)
+      ? Math.round((commScore1 + commScore2) / 2)
+      : commScore1;
     const transit = commute.effectiveMode === 'drive'
       ? weightedAvg([
           [commScore, 0.70],
@@ -413,12 +441,13 @@
       global.CanliveAffordability &&
       typeof global.CanliveAffordability.computeHouseholdCost === 'function'
     )
-      ? global.CanliveAffordability.computeHouseholdCost(n, commute, options)
+      ? global.CanliveAffordability.computeHouseholdCost(n, commute, { ...options, commute2 })
       : null;
 
     return {
       dimScores: { housing, transit, safety, schools, green, winterClimate, civic },
       commute,
+      commute2,
       dataPrecision,
       affordability
     };
@@ -500,7 +529,7 @@
   function scoreAll(neighbourhoods, weights, vetoes, options = {}) {
     const dimIds = Object.keys(weights);
     const items = neighbourhoods.map((n) => {
-      const { dimScores, commute, dataPrecision, affordability } = computeDimensionScores(n, options);
+      const { dimScores, commute, commute2, dataPrecision, affordability } = computeDimensionScores(n, options);
       let weightedSum = 0;
       let totalWeight = 0;
       for (const id of dimIds) {
@@ -516,6 +545,7 @@
         ...n,
         dimScores,
         commute,
+        commute2,
         dataPrecision,
         affordability,
         fitScore,
@@ -677,6 +707,26 @@
     return n.isVetoed ? '#B8422B' : scoreColor(n.fitScore);
   }
 
+  function explainRankDrivers(n, dimensions, weights) {
+    if (!n || !n.dimScores) return { strengths: [], tradeoffs: [] };
+    const dims = Array.isArray(dimensions) ? dimensions : [];
+    const active = dims
+      .map((d) => ({
+        id: d.id,
+        label: d.label,
+        score: n.dimScores[d.id],
+        weight: weights ? (Number(weights[d.id]) || 0) : 3
+      }))
+      .filter((x) => x.weight > 0 && typeof x.score === 'number' && !Number.isNaN(x.score));
+    if (active.length === 0) return { strengths: [], tradeoffs: [] };
+    const desc = active.slice().sort((a, b) => (b.score - a.score) || (b.weight - a.weight));
+    const asc = active.slice().sort((a, b) => (a.score - b.score) || (b.weight - a.weight));
+    const strengths = desc.slice(0, 2);
+    const used = new Set(strengths.map((x) => x.id));
+    const tradeoffs = asc.filter((x) => !used.has(x.id)).slice(0, 2);
+    return { strengths, tradeoffs };
+  }
+
   global.CanliveScoring = {
     COMMUTE_ANCHORS,
     RENT_BEDROOM_ANCHORS,
@@ -688,6 +738,7 @@
     computeDimensionScores,
     evaluateVetoes,
     scoreAll,
+    explainRankDrivers,
     scoreColor,
     mapLayerColor,
     scoreBandLabel

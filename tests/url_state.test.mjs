@@ -158,7 +158,7 @@ test('v1.5 budget URL parameters round-trip cleanly, omit defaults, and reject i
   }
 
   // Non-defaults round-trip cleanly (including decoupled earners=2, commuters=0 remote)
-  const customBudget = { grossIncome: 185000, downPayment: 220000, interestRate: 5.2, earners: 2, commuters: 0, enforceCap: true, maxMonthlyCost: 5400 };
+  const customBudget = { grossIncome: 185000, downPayment: 220000, interestRate: 5.2, earners: 2, commuters: 0, officeDays: 5, enforceCap: true, maxMonthlyCost: 5400 };
   const customUrl = U.serializeUrlState(
     { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, budget: customBudget },
     { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
@@ -175,6 +175,7 @@ test('v1.5 budget URL parameters round-trip cleanly, omit defaults, and reject i
     interestRate: 4.5,
     earners: 1,
     commuters: 1,
+    officeDays: 5,
     enforceCap: false,
     maxMonthlyCost: null
   });
@@ -244,4 +245,31 @@ test('v2.2 mapLayer l= parameter round-trips cleanly, omits default fit, and rej
   assert.equal(U.parseUrlState(new URL(pUrl).search, ctx).mapLayer, 'price');
   assert.equal(U.parseUrlState('?l=evidence', ctx).mapLayer, 'evidence');
   assert.equal(U.parseUrlState('?l=bogus', ctx).mapLayer, 'fit');
+});
+
+test('v2.3 od=, a2=, and cb= parameters round-trip cleanly, omit defaults, and reject invalid values', () => {
+  const ctx = gtaContext();
+  const baseWeights = config.personas[0].weights;
+
+  const defUrl = U.serializeUrlState(
+    { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, commuteAnchorId: 'union', commuteAnchor2Id: null, compareBasis: 'downtown', budget: { officeDays: 5 } },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(!defUrl.includes('od=') && !defUrl.includes('a2=') && !defUrl.includes('cb='), `defaults should be omitted: ${defUrl}`);
+
+  const ser = U.serializeUrlState(
+    { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, commuteAnchorId: 'union', commuteAnchor2Id: 'pearson', compareBasis: 'remote', budget: { officeDays: 3, commuters: 2 } },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(ser.includes('od=3') && ser.includes('a2=pearson') && ser.includes('cb=remote'), `expected od/a2/cb in ${ser}`);
+
+  const parsed = U.parseUrlState(new URL(ser).search, ctx);
+  assert.equal(parsed.budget.officeDays, 3);
+  assert.equal(parsed.commuteAnchor2Id, 'pearson');
+  assert.equal(parsed.compareBasis, 'remote');
+
+  const bad = U.parseUrlState('?od=9&a2=nonexistent&cb=mars', ctx);
+  assert.equal(bad.budget.officeDays, 5);
+  assert.equal(bad.commuteAnchor2Id, null);
+  assert.equal(bad.compareBasis, 'downtown');
 });
