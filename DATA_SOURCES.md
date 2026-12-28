@@ -76,6 +76,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | Ville de Montréal | 19 Boroughs + 15 Linked Island Cities | 2025/2026 | CC BY 4.0 (Données Montréal) | [donnees.montreal.ca](https://donnees.montreal.ca/) | `canada/montreal_boroughs.geojson` |
 | Statistics Canada | Open Database of Educational Facilities (ODEF v2.1 — 118 Island public secondary schools; directory only, neutral `50/100`) | 2022–2025 | Open Government Licence – Canada | [statcan.gc.ca/en/lode/databases/odef](https://www.statcan.gc.ca/en/lode/databases/odef) | `canada/ODEF_v2.1.zip`, `canada/montreal_sec_schools.geojson` |
 | Statistics Canada | 2021 Census CSDs, July 2025 Pop, CMHC 2BR (`\$1,346`), 2025 CMA CSI (`61.3`) | 2021–2025 | Statistics Canada Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | Shared StatCan ZIPs |
+| Ville de Montréal | Taxes municipales (`2026` residential `B00` roll via CKAN datastore; `19/19` boroughs with P25–P75 IQRs) | 2026 | CC BY 4.0 (Données Montréal) | [taxes-municipales](https://donnees.montreal.ca/dataset/taxes-municipales) | `v23/assessments_montreal.json` |
 
 ---
 
@@ -109,6 +110,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | Halifax Regional Municipality | 16 Official District Boundaries | 2025/2026 | Open Government Licence – Halifax | [catalogue-hrm.opendata.arcgis.com](https://catalogue-hrm.opendata.arcgis.com/) | `canada/halifax_districts.geojson` |
 | HRCE | English High School Catchments (17 high schools; directory only, neutral `50/100`) | 2025/2026 | Open Government Licence – Halifax | [catalogue-hrm.opendata.arcgis.com](https://catalogue-hrm.opendata.arcgis.com/) | `canada/halifax_hrce_high.geojson` |
 | Statistics Canada | 2021 Census, July 2025 Pop, CMHC 2BR (`\$1,828`), 2025 CMA CSI (`68.6`) | 2021–2025 | Statistics Canada Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | Shared StatCan ZIPs |
+| Halifax Regional Municipality | Parcel Polygon Assessments (`HRM_Parcel_Polygon_with_Accounts`, ArcGIS P25/P50/P75; `16/16` districts) | 2026 | Open Government Licence – Halifax | [catalogue-hrm.opendata.arcgis.com](https://catalogue-hrm.opendata.arcgis.com/) | `v23/assessments_halifax.json` |
 
 ---
 
@@ -142,7 +144,8 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Ville de Québec | 35 Official Quartiers Boundaries (`vque_9`) | 2025/2026 | CC BY 4.0 (Ville de Québec) | [donneesquebec.ca](https://www.donneesquebec.ca/recherche/dataset/vque_9) | `v20/quebec_quartiers.geojson` |
 | RTC Québec | Static GTFS (Métrobus & Bus — `35/35` downtown reachability) | 2026 | CC BY 4.0 (RTC Québec) | [rtcquebec.ca/donnees-ouvertes](https://www.rtcquebec.ca/donnees-ouvertes) | `v20/gtfs_quebec.zip` |
-| CMHC & Statistics Canada | Oct 2026 RMR (`9` zones, `br2 \$1,104–\$1,674`), ODEF v3.0 (`30` HS, neutral `50/100`), 2025 CMA CSI (`55.0`); park GIS pending (`null`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-quebec-cma-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
+| CMHC & Statistics Canada | Oct 2026 RMR (`9` zones, `br2 \$1,104–\$1,674`), ODEF v3.0 (`30` HS, neutral `50/100`), 2025 CMA CSI (`55.0`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-quebec-cma-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
+| Ville de Québec | Schéma de grande affectation (`128` `Parc et espace vert` polygons → `35/35` quartiers, `23` non-zero) | 2025/2026 | CC BY 4.0 (Ville de Québec) | [grandes-affectations-du-territoire](https://www.donneesquebec.ca/recherche/dataset/grandes-affectations-du-territoire) | `v23/quebec_landuse.geojson` |
 
 ---
 
