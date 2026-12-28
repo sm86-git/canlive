@@ -261,7 +261,7 @@
       .map((n) => {
         const selectedClass = n.id === ctx.selectedId ? ' selected' : '';
         const vetoClass = n.isVetoed ? ' vetoed' : '';
-        const compared = compareIds.includes(n.id);
+        const compared = compareIds.includes(n.id) || (ctx.metroId && compareIds.includes(`${ctx.metroId}:${n.id}`));
         const pillColor = n.isVetoed ? '#8A7E78' : S.scoreColor(n.fitScore);
         const badgeTxt = n.region === 'Toronto' ? `Toronto #${n.hoodId}` : `${n.region} · ${n.geoLevel}`;
         const popLabel = n.census.popIsCityWide
@@ -671,12 +671,21 @@
 
     const anc = ctx.activeCommuteAnchor || { id: 'union', short: 'Downtown' };
     const sm = ctx.schoolMetrics || { province: 'ON', elemLabel: 'Elementary EQAO (Gr. 3/6)', hsLabel: 'High School EQAO (Gr. 9 Math & OSSLT)' };
-    const commuteRowLabel = anc.id === 'union' ? `Commute to ${anc.short}` : `Commute to ${anc.short} (est.)`;
+    const metroSet = new Set(items.map((n) => n._metroId || ctx.metroId || 'gta'));
+    const isCrossMetro = metroSet.size > 1;
+    const provSet = new Set(items.map((n) => (n._schoolMetrics && n._schoolMetrics.province) || n._province || sm.province || 'ON'));
+    const isCrossProvince = provSet.size > 1;
+    const commuteRowLabel = isCrossMetro
+      ? 'Morning Commute (to Metro Anchor)'
+      : (anc.id === 'union' ? `Commute to ${anc.short}` : `Commute to ${anc.short} (est.)`);
 
     const rows = [
       {
         label: 'Anchored Fit Score',
-        fmt: (n) => `<strong>${n.fitScore}/100</strong> (P${n.gtaPercentile})${n.isVetoed ? '<br><span style="color:var(--maple)">Vetoed</span>' : ''}`,
+        fmt: (n) => {
+          const pctLabel = isCrossMetro && n._metroLabel ? `${escapeHtml(n._metroLabel)} P${n.gtaPercentile}` : `P${n.gtaPercentile}`;
+          return `<strong>${n.fitScore}/100</strong> (${pctLabel})${n.isVetoed ? '<br><span style="color:var(--maple)">Vetoed</span>' : ''}`;
+        },
         win: winnerIdx(items.map((n) => n.fitScore), false, 3)
       },
       {
@@ -684,7 +693,10 @@
         fmt: (n) => {
           const af = n.affordability;
           if (!af) return 'N/A';
-          return `<strong>$${af.totalMonthly.toLocaleString()}/mo</strong> (${af.netSharePct}% net)<br><span style="color:var(--ink-muted);font-size:11.5px">Rent $${af.rentTotalMonthly.toLocaleString()} · Own $${af.ownTotalMonthly.toLocaleString()}</span>`;
+          const netLine = isCrossMetro
+            ? `<br><span style="color:var(--ink-muted);font-size:11.5px">Net $${af.netMonthly.toLocaleString()}/mo (${escapeHtml(af.province)}) · ${af.leftoverMonthly >= 0 ? '+' : '−'}$${Math.abs(af.leftoverMonthly).toLocaleString()} left</span>`
+            : '';
+          return `<strong>$${af.totalMonthly.toLocaleString()}/mo</strong> (${af.netSharePct}% net)<br><span style="color:var(--ink-muted);font-size:11.5px">Rent $${af.rentTotalMonthly.toLocaleString()} · Own $${af.ownTotalMonthly.toLocaleString()}</span>${netLine}`;
         },
         win: winnerIdx(items.map((n) => (n.affordability ? n.affordability.totalMonthly : null)), true, 150)
       },
@@ -753,6 +765,7 @@
         fmt: (n) => {
           const cm = n.commute;
           const mins = cm ? cm.mins : n.transit.doorToUnionMins;
+          const destNote = isCrossMetro && cm && cm.anchorShort ? ` to ${escapeHtml(cm.anchorShort)}` : '';
           const sub = cm && cm.method === 'osm_road_network'
             ? `OSM ${cm.driveKm} km${cm.transitMins != null ? ` · Transit ${cm.transitMins}m` : ''}`
             : cm && cm.method === 'gtfs_timetable'
@@ -760,7 +773,7 @@
             : cm && cm.method === 'straight_line_heuristic'
             ? `~${cm.distKm} km straight-line est.`
             : `${escapeHtml(n.transit.nearestStation)} (${n.transit.stationDistKm} km)`;
-          return `<strong>${mins} min</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${sub}</span>`;
+          return `<strong>${mins} min</strong>${destNote}<br><span style="color:var(--ink-muted);font-size:11.5px">${sub}</span>`;
         },
         win: winnerIdx(items.map((n) => (n.commute ? n.commute.mins : n.transit.doorToUnionMins)), true, 4)
       },
@@ -770,47 +783,52 @@
         win: winnerIdx(items.map((n) => n.crime.csi2025), true, 4)
       },
       {
-        label: sm.elemLabel,
+        label: isCrossProvince ? 'Elementary School Exam' : sm.elemLabel,
         fmt: (n) => {
           const sc = n.schools;
-          if (sc.eqaoAvgPct == null) return 'N/A';
+          const itemSm = n._schoolMetrics || sm;
+          const sysTag = isCrossProvince
+            ? `<br><span style="color:var(--ink-muted);font-size:11px">${escapeHtml(itemSm.province === 'BC' ? 'BC FSA' : itemSm.province === 'AB' ? 'AB PAT' : itemSm.province === 'ON' ? 'ON EQAO' : 'No open CSV')}</span>`
+            : '';
+          if (sc.eqaoAvgPct == null) return `N/A${sysTag}`;
           if (sc.valueAddPts != null) {
-            return `<strong>${sc.eqaoAvgPct}%</strong> (${sc.valueAddPts > 0 ? '+' : ''}${sc.valueAddPts} VA)`;
+            return `<strong>${sc.eqaoAvgPct}%</strong> (${sc.valueAddPts > 0 ? '+' : ''}${sc.valueAddPts} VA)${sysTag}`;
           }
           if (sc.fsaAvgScore != null) {
-            return `<strong>${sc.eqaoAvgPct}%</strong> (scale ${sc.fsaAvgScore})`;
+            return `<strong>${sc.eqaoAvgPct}%</strong> (scale ${sc.fsaAvgScore})${sysTag}`;
           }
           if (sc.patExcPct != null) {
-            return `<strong>${sc.eqaoAvgPct}%</strong> (${sc.patExcPct}% exc.)`;
+            return `<strong>${sc.eqaoAvgPct}%</strong> (${sc.patExcPct}% exc.)${sysTag}`;
           }
-          return `<strong>${sc.eqaoAvgPct}%</strong>`;
+          return `<strong>${sc.eqaoAvgPct}%</strong>${sysTag}`;
         },
-        win: winnerIdx(items.map((n) => n.schools.eqaoAvgPct), false, 3)
+        win: isCrossProvince ? -1 : winnerIdx(items.map((n) => n.schools.eqaoAvgPct), false, 3)
       },
       {
-        label: sm.hsLabel,
+        label: isCrossProvince ? 'High School Exam' : sm.hsLabel,
         fmt: (n) => {
           const hs = n.highSchools;
+          const itemSm = n._schoolMetrics || sm;
           if (!hs) return '—';
           if ((hs.hasEqao || hs.hasScores) && hs.eqaoAvgPct != null) {
-            if (sm.province === 'BC') {
+            if (itemSm.province === 'BC') {
               const n10 = hs.grade9MathPct != null ? hs.grade9MathPct + '%' : '—';
               const lit = hs.ossltPct != null ? hs.ossltPct + '%' : '—';
-              return `<strong>${hs.eqaoAvgPct}%</strong> Prof.+<br><span style="color:var(--ink-muted);font-size:11.5px">Num 10 ${n10} · Lit ${lit}</span>`;
+              return `<strong>${hs.eqaoAvgPct}%</strong> Prof.+<br><span style="color:var(--ink-muted);font-size:11.5px">${isCrossProvince ? 'BC Grad · ' : ''}Num 10 ${n10} · Lit ${lit}</span>`;
             }
-            if (sm.province === 'AB') {
+            if (itemSm.province === 'AB') {
               const avg = hs.grade9MathPct != null ? hs.grade9MathPct + '%' : '—';
               const exc = hs.ossltPct != null ? hs.ossltPct + '%' : '—';
-              return `<strong>${hs.eqaoAvgPct}%</strong> Pass<br><span style="color:var(--ink-muted);font-size:11.5px">Avg ${avg} · Exc ${exc}</span>`;
+              return `<strong>${hs.eqaoAvgPct}%</strong> Pass<br><span style="color:var(--ink-muted);font-size:11.5px">${isCrossProvince ? 'AB Diploma · ' : ''}Avg ${avg} · Exc ${exc}</span>`;
             }
             const va = hs.valueAddPts != null ? (hs.valueAddPts > 0 ? '+' : '') + hs.valueAddPts + ' VA' : '—';
             const g9 = hs.grade9MathPct != null ? hs.grade9MathPct + '%' : '—';
             const os = hs.ossltPct != null ? hs.ossltPct + '%' : '—';
-            return `<strong>${hs.eqaoAvgPct}%</strong> (${va})<br><span style="color:var(--ink-muted);font-size:11.5px">G9 Math ${g9} · OSSLT ${os}</span>`;
+            return `<strong>${hs.eqaoAvgPct}%</strong> (${va})<br><span style="color:var(--ink-muted);font-size:11.5px">${isCrossProvince ? 'ON EQAO · ' : ''}G9 Math ${g9} · OSSLT ${os}</span>`;
           }
           return `${hs.insideCount} inside · closest ${hs.nearestDistKm} km<br><span style="color:var(--ink-muted);font-size:11.5px">Directory only</span>`;
         },
-        win: winnerIdx(items.map((n) => (n.highSchools && (n.highSchools.hasEqao || n.highSchools.hasScores) ? n.highSchools.eqaoAvgPct : null)), false, 3)
+        win: isCrossProvince ? -1 : winnerIdx(items.map((n) => (n.highSchools && (n.highSchools.hasEqao || n.highSchools.hasScores) ? n.highSchools.eqaoAvgPct : null)), false, 3)
       },
       {
         label: 'Public Parks & Reserves',
@@ -837,7 +855,18 @@
       }
     ];
 
+    const crossNotice = isCrossMetro
+      ? `<div class="visitor-banner" style="margin-bottom:12px">
+           <strong>Cross-Metro Comparison:</strong> Anchored Fit Scores (0–100) and monthly costs use each area's own provincial 2026 tax brackets, CMHC Oct 2026 zone rents, and metro routing bundle.${
+             isCrossProvince
+               ? ' Because provincial school exams (ON EQAO, BC FSA/Grad, AB PAT/Diploma) measure different standards, winner highlights are disabled on exam rows.'
+               : ''
+           }
+         </div>`
+      : '';
+
     return `
+      ${crossNotice}
       <div style="overflow-x:auto">
         <table class="compare-table">
           <thead>
@@ -847,9 +876,10 @@
                 .map(
                   (n) => `
                   <th>
+                    ${isCrossMetro && n._metroLabel ? `<span class="compare-metro-pill">${escapeHtml(n._metroLabel)} · ${escapeHtml(n._province || '')}</span><br />` : ''}
                     <strong>${escapeHtml(n.name)}</strong><br />
                     <span style="font-size:12px;color:var(--ink-muted)">${escapeHtml(n.region)} · ${escapeHtml(n.geoLevel)}</span><br />
-                    <button type="button" class="compare-remove" data-remove-compare="${escapeHtml(n.id)}">Remove</button>
+                    <button type="button" class="compare-remove" data-remove-compare="${escapeHtml(n._compareKey || n.id)}">Remove</button>
                   </th>
                 `
                 )

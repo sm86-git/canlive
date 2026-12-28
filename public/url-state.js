@@ -8,6 +8,9 @@
  * persona deal-breakers being silently restored on reload.
  */
 (function (global) {
+  const VALID_METROS = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax']);
+  const SAFE_AREA_ID_RE = /^[a-z0-9][a-z0-9_-]{1,80}$/i;
+
   function vetoesEqual(a, b) {
     const objA = a && typeof a === 'object' ? a : {};
     const objB = b && typeof b === 'object' ? b : {};
@@ -180,14 +183,29 @@
 
     const cmp = params.get('c');
     if (cmp) {
+      const activeMetro = VALID_METROS.has(ctx.metroId) ? ctx.metroId : 'gta';
       const seen = new Set();
       const ids = [];
-      for (const id of cmp.split(',')) {
-        if (validIds.has(id) && !seen.has(id)) {
-          seen.add(id);
-          ids.push(id);
-          if (ids.length >= 3) break;
+      for (const rawTok of cmp.split(',')) {
+        const tok = rawTok.trim();
+        if (!tok) continue;
+        let mId = activeMetro;
+        let aId = tok;
+        if (tok.includes(':')) {
+          const parts = tok.split(':');
+          if (parts.length !== 2) continue;
+          mId = parts[0].toLowerCase();
+          aId = parts[1];
+          if (!VALID_METROS.has(mId) || !SAFE_AREA_ID_RE.test(aId)) continue;
+          if (mId === activeMetro && !validIds.has(aId)) continue;
+        } else {
+          if (!validIds.has(aId)) continue;
         }
+        const dedupKey = `${mId}:${aId}`;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+        ids.push(mId === activeMetro ? aId : `${mId}:${aId}`);
+        if (ids.length >= 3) break;
       }
       result.compareIds = ids;
     }
@@ -261,7 +279,12 @@
     }
     if (state.selectedId) params.set('n', state.selectedId);
     if (Array.isArray(state.compareIds) && state.compareIds.length > 0) {
-      params.set('c', state.compareIds.join(','));
+      const activeMetro = state.metroId || 'gta';
+      const compactIds = state.compareIds.map((tok) => {
+        const prefix = `${activeMetro}:`;
+        return typeof tok === 'string' && tok.startsWith(prefix) ? tok.slice(prefix.length) : tok;
+      });
+      params.set('c', compactIds.join(','));
     }
 
     const b = state.budget && typeof state.budget === 'object' ? state.budget : null;

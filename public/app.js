@@ -5,7 +5,7 @@
   const U = window.CanliveUrlState;
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
-  const DATA_V = '20261227q';
+  const DATA_V = '20261227r';
 
   const state = {
     metroId: 'gta',
@@ -162,8 +162,22 @@
     state.commuteAnchorId = parsed.commuteAnchorId;
     state.customAnchor = parsed.customAnchor;
     state.selectedId = parsed.selectedId;
-    state.compareIds = parsed.compareIds;
+    state.compareIds = Array.isArray(parsed.compareIds)
+      ? parsed.compareIds.map((tok) => (tok.includes(':') ? tok : `${state.metroId}:${tok}`))
+      : [];
     if (parsed.budget) state.budget = { ...parsed.budget };
+  }
+
+  function parseCompareKey(key, fallbackMetro = state.metroId) {
+    if (typeof key === 'string' && key.includes(':')) {
+      const [mId, aId] = key.split(':');
+      return { metroId: mId, areaId: aId };
+    }
+    return { metroId: fallbackMetro, areaId: key };
+  }
+
+  function makeCompareKey(metroId, areaId) {
+    return `${metroId}:${areaId}`;
   }
 
   function buildShareUrl() {
@@ -830,6 +844,7 @@
 
     const metroObj = state.metros.find((m) => m.id === state.metroId);
     listEl.innerHTML = R.renderListHtml(visibleItems, {
+      metroId: state.metroId,
       metroLabel: metroObj ? metroObj.label : 'Metro',
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
@@ -867,7 +882,7 @@
       dimensions: state.dimensions,
       weights: state.weights,
       nearestAqhi,
-      isCompared: state.compareIds.includes(n.id)
+      isCompared: state.compareIds.includes(makeCompareKey(state.metroId, n.id))
     });
 
     $('dossier-compare-btn').addEventListener('click', () => toggleCompare(n.id));
@@ -1082,11 +1097,105 @@
     $('btn-compare').disabled = state.compareIds.length < 2;
   }
 
-  function renderCompareModal() {
-    const items = state.compareIds
-      .map((id) => state.scored.find((x) => x.id === id))
-      .filter(Boolean);
-    $('compare-modal-body').innerHTML = R.renderCompareTableHtml(items, {
+  async function ensureMetroDataCached(metroId) {
+    if (state.metroCache[metroId] && state.metroCache[metroId].data) {
+      return state.metroCache[metroId];
+    }
+    const config = await loadConfig();
+    const dataUrl = metroId === 'gta'
+      ? `./data/gta-real.json?v=${DATA_V}`
+      : `./data/metros/${encodeURIComponent(metroId)}-real.json?v=${DATA_V}`;
+    const routingUrl = `./data/routing/${encodeURIComponent(metroId)}-routing.json?v=${DATA_V}`;
+    const [dataResp, routingResp] = await Promise.all([
+      fetch(dataUrl),
+      fetch(routingUrl).catch(() => null)
+    ]);
+    if (!dataResp.ok) throw new Error(`Data HTTP ${dataResp.status} for ${metroId}`);
+    const [raw, routing] = await Promise.all([
+      dataResp.json(),
+      routingResp && routingResp.ok ? routingResp.json().catch(() => null) : Promise.resolve(null)
+    ]);
+    const data = {
+      metroId,
+      metros: config.metros.map(({ id, label, full, province }) => ({ id, label, full, province })),
+      meta: raw.meta,
+      dimensions: config.dimensions,
+      personas: config.personas,
+      dealBreakers: config.dealBreakers,
+      neighbourhoods: raw.neighbourhoods
+    };
+    const existingGeo = state.metroCache[metroId] ? state.metroCache[metroId].geo : null;
+    const entry = { data, geo: existingGeo, routing };
+    state.metroCache[metroId] = entry;
+    return entry;
+  }
+
+  async function renderCompareModal() {
+    const bodyEl = $('compare-modal-body');
+    const keys = state.compareIds.slice();
+    const neededMetros = Array.from(
+      new Set(keys.map((k) => parseCompareKey(k).metroId).filter((mId) => mId !== state.metroId && !state.metroCache[mId]))
+    );
+    if (neededMetros.length > 0) {
+      bodyEl.innerHTML = '<p class="helper-copy">Loading comparison data for selected metros…</p>';
+      await Promise.all(neededMetros.map((mId) => ensureMetroDataCached(mId)));
+    }
+    const metroMetaMap = new Map(state.metros.map((m) => [m.id, m]));
+    const scoredByMetro = new Map();
+    const items = [];
+
+    for (const key of keys) {
+      const { metroId, areaId } = parseCompareKey(key);
+      const mInfo = metroMetaMap.get(metroId) || { id: metroId, label: metroId.toUpperCase(), province: 'ON' };
+      if (metroId === state.metroId) {
+        const found = state.scored.find((x) => x.id === areaId);
+        if (found) {
+          items.push({
+            ...found,
+            _metroId: metroId,
+            _metroLabel: mInfo.label,
+            _province: mInfo.province,
+            _compareKey: key,
+            _schoolMetrics: getSchoolMetrics()
+          });
+        }
+      } else {
+        const cached = state.metroCache[metroId];
+        if (!cached || !cached.data) continue;
+        if (!scoredByMetro.has(metroId)) {
+          const mAnchors = (cached.data.meta && Array.isArray(cached.data.meta.commuteAnchors) && cached.data.meta.commuteAnchors.length > 0)
+            ? cached.data.meta.commuteAnchors
+            : S.COMMUTE_ANCHORS;
+          scoredByMetro.set(
+            metroId,
+            S.scoreAll(cached.data.neighbourhoods, state.weights, state.vetoes, {
+              metroId,
+              housingMode: state.housingMode,
+              rentBedrooms: state.rentBedrooms,
+              commuteMode: state.commuteMode,
+              routingMatrix: cached.routing || null,
+              commuteAnchor: mAnchors[0],
+              budget: state.budget
+            })
+          );
+        }
+        const found = scoredByMetro.get(metroId).find((x) => x.id === areaId);
+        if (found) {
+          const smOther = (cached.data.meta && cached.data.meta.schoolMetrics) || { province: mInfo.province };
+          items.push({
+            ...found,
+            _metroId: metroId,
+            _metroLabel: mInfo.label,
+            _province: mInfo.province,
+            _compareKey: key,
+            _schoolMetrics: smOther
+          });
+        }
+      }
+    }
+
+    bodyEl.innerHTML = R.renderCompareTableHtml(items, {
+      metroId: state.metroId,
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
       rentBedrooms: state.rentBedrooms
@@ -1162,8 +1271,12 @@
     }
   }
 
-  function toggleCompare(id) {
-    const idx = state.compareIds.indexOf(id);
+  function toggleCompare(idOrKey) {
+    const { metroId, areaId } = parseCompareKey(idOrKey, state.metroId);
+    const key = makeCompareKey(metroId, areaId);
+    const idx = state.compareIds.indexOf(key);
+    const mInfo = state.metros.find((m) => m.id === metroId);
+    const mLabel = mInfo ? mInfo.label : metroId.toUpperCase();
     if (idx >= 0) {
       state.compareIds.splice(idx, 1);
       showToast('Removed from comparison');
@@ -1172,8 +1285,9 @@
         showToast('Comparison holds up to 3 areas — remove one first');
         return;
       }
-      state.compareIds.push(id);
-      showToast('Added to comparison');
+      state.compareIds.push(key);
+      const areaObj = metroId === state.metroId ? state.scored.find((x) => x.id === areaId) : null;
+      showToast(areaObj ? `Added ${areaObj.name} (${mLabel}) to compare` : `Added to comparison (${mLabel})`);
     }
     renderCompareButton();
     renderList(getFilteredScored());
@@ -1479,8 +1593,11 @@
     });
 
     $('btn-compare').addEventListener('click', () => {
-      renderCompareModal();
       $('compare-modal').hidden = false;
+      renderCompareModal().catch((err) => {
+        console.error('Compare modal error:', err);
+        $('compare-modal-body').innerHTML = '<p class="helper-copy">Could not load one of the selected metros for comparison.</p>';
+      });
     });
 
     $('compare-modal-body').addEventListener('click', (e) => {
@@ -1488,7 +1605,7 @@
       if (!rm) return;
       toggleCompare(rm.dataset.removeCompare);
       if (state.compareIds.length < 2) $('compare-modal').hidden = true;
-      else renderCompareModal();
+      else renderCompareModal().catch((err) => console.error('Compare refresh error:', err));
     });
 
     $('btn-share').addEventListener('click', async () => {
@@ -1560,42 +1677,51 @@
     });
 
     let cached = state.metroCache[metroId];
-    if (!cached) {
+    if (!cached || !cached.geo) {
       $('map-summary-stat').textContent = `Loading ${metroId.toUpperCase()} open data…`;
       try {
         const config = await loadConfig();
         if (reqSeq !== metroRequestSeq) return;
-        const dataUrl = metroId === 'gta'
-          ? `./data/gta-real.json?v=${DATA_V}`
-          : `./data/metros/${encodeURIComponent(metroId)}-real.json?v=${DATA_V}`;
         const geoUrl = metroId === 'gta'
           ? `./data/gta-boundaries.geojson?v=${DATA_V}`
           : `./data/metros/${encodeURIComponent(metroId)}-boundaries.geojson?v=${DATA_V}`;
-        const routingUrl = `./data/routing/${encodeURIComponent(metroId)}-routing.json?v=${DATA_V}`;
-        const [dataResp, geoResp, routingResp] = await Promise.all([
-          fetch(dataUrl, { signal }),
-          fetch(geoUrl, { signal }),
-          fetch(routingUrl, { signal }).catch(() => null)
-        ]);
-        if (!dataResp.ok) throw new Error(`Data HTTP ${dataResp.status} for ${metroId}`);
-        if (!geoResp.ok) throw new Error(`Boundaries HTTP ${geoResp.status} for ${metroId}`);
-        const [raw, geo, routing] = await Promise.all([
-          dataResp.json(),
-          geoResp.json(),
-          routingResp && routingResp.ok ? routingResp.json().catch(() => null) : Promise.resolve(null)
-        ]);
-        if (reqSeq !== metroRequestSeq) return;
-        const data = {
-          metroId,
-          metros: config.metros.map(({ id, label, full, province }) => ({ id, label, full, province })),
-          meta: raw.meta,
-          dimensions: config.dimensions,
-          personas: config.personas,
-          dealBreakers: config.dealBreakers,
-          neighbourhoods: raw.neighbourhoods
-        };
-        cached = { data, geo, routing };
-        state.metroCache[metroId] = cached;
+        if (cached && cached.data) {
+          const geoResp = await fetch(geoUrl, { signal });
+          if (!geoResp.ok) throw new Error(`Boundaries HTTP ${geoResp.status} for ${metroId}`);
+          const geo = await geoResp.json();
+          if (reqSeq !== metroRequestSeq) return;
+          cached = { ...cached, geo };
+          state.metroCache[metroId] = cached;
+        } else {
+          const dataUrl = metroId === 'gta'
+            ? `./data/gta-real.json?v=${DATA_V}`
+            : `./data/metros/${encodeURIComponent(metroId)}-real.json?v=${DATA_V}`;
+          const routingUrl = `./data/routing/${encodeURIComponent(metroId)}-routing.json?v=${DATA_V}`;
+          const [dataResp, geoResp, routingResp] = await Promise.all([
+            fetch(dataUrl, { signal }),
+            fetch(geoUrl, { signal }),
+            fetch(routingUrl, { signal }).catch(() => null)
+          ]);
+          if (!dataResp.ok) throw new Error(`Data HTTP ${dataResp.status} for ${metroId}`);
+          if (!geoResp.ok) throw new Error(`Boundaries HTTP ${geoResp.status} for ${metroId}`);
+          const [raw, geo, routing] = await Promise.all([
+            dataResp.json(),
+            geoResp.json(),
+            routingResp && routingResp.ok ? routingResp.json().catch(() => null) : Promise.resolve(null)
+          ]);
+          if (reqSeq !== metroRequestSeq) return;
+          const data = {
+            metroId,
+            metros: config.metros.map(({ id, label, full, province }) => ({ id, label, full, province })),
+            meta: raw.meta,
+            dimensions: config.dimensions,
+            personas: config.personas,
+            dealBreakers: config.dealBreakers,
+            neighbourhoods: raw.neighbourhoods
+          };
+          cached = { data, geo, routing };
+          state.metroCache[metroId] = cached;
+        }
       } catch (err) {
         if (err && err.name === 'AbortError') return;
         throw err;
@@ -1622,7 +1748,6 @@
       state.search = '';
       $('search-input').value = '';
       state.selectedId = null;
-      state.compareIds = [];
       state.commuteAnchorId = 'union';
       state.customAnchor = null;
       // Hide GTA-only risk overlay when leaving GTA; refresh rapid transit across all 6 metros

@@ -177,3 +177,24 @@ test('v1.5 budget URL parameters round-trip cleanly, omit defaults, and reject i
     maxMonthlyCost: null
   });
 });
+
+test('v2.0 cross-metro compare URL tokens round-trip, deduplicate, cap at 3, and reject unsafe tokens', () => {
+  const ctx = gtaContext();
+  const parsed = U.parseUrlState(
+    '?c=to-087,gta:to-087,atlantis:foo,calgary:../bad,calgary:yyc-beltline,vancouver:van-kitsilano,ottawa:ott-1',
+    ctx
+  );
+  assert.deepEqual(clonePlain(parsed.compareIds), ['to-087', 'calgary:yyc-beltline', 'vancouver:van-kitsilano']);
+
+  const ser = U.serializeUrlState(
+    {
+      metroId: 'gta',
+      activePersona: 'balanced',
+      weights: config.personas[0].weights,
+      vetoes: {},
+      compareIds: ['gta:to-087', 'calgary:yyc-beltline', 'vancouver:van-kitsilano']
+    },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(ser.includes('c=to-087%2Ccalgary%3Ayyc-beltline%2Cvancouver%3Avan-kitsilano'), `unexpected cross-metro c=: ${ser}`);
+});

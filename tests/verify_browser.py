@@ -265,6 +265,25 @@ def main():
             page.wait_for_timeout(400)
             print('  [ok] Deep-link ?m=vancouver&p=family loaded cleanly under subpath')
 
+            # 8. Cross-metro comparison deep-link & live hydration check
+            page.goto(f'{base_url}?m=gta&c=to-087,calgary:yyc-beltline', wait_until='domcontentloaded', timeout=30000)
+            page.locator('#brand-region-count', has_text='GTA · 278').wait_for(timeout=15000)
+            page.locator('#compare-count', has_text='2').wait_for(timeout=10000)
+            page.locator('#btn-compare').click()
+            page.locator('#compare-modal').wait_for(state='visible', timeout=5000)
+            page.locator('#compare-modal', has_text='Cross-Metro Comparison').wait_for(timeout=15000)
+            cmp_text = page.locator('#compare-modal').inner_text()
+            assert 'GTA · ON' in cmp_text.upper() and 'CALGARY · AB' in cmp_text.upper(), 'Cross-metro pills missing'
+            page.locator('#compare-modal .icon-close').click()
+            page.locator('#compare-modal').wait_for(state='hidden', timeout=5000)
+            print('  [ok] Cross-metro compare deep-link (?m=gta&c=to-087,calgary:yyc-beltline) verified')
+
+            # Also confirm pinning persists across metro switches
+            page.locator('#metro-switcher .metro-btn[data-metro="ottawa"]').click()
+            page.locator('#brand-region-count', has_text='Ottawa · 115').wait_for(timeout=15000)
+            assert page.locator('#compare-count').inner_text() == '2', 'Compare count did not persist across metro switch'
+            print('  [ok] Pinned compare items persist across metro switches')
+
             browser.close()
     finally:
         httpd.shutdown()

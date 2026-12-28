@@ -1904,3 +1904,19 @@ html, body {
   font-size: 11px;
   color: var(--ink-muted);
 }
+
+/* v2.0 Cross-Metro Compare Pill */
+.compare-metro-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: var(--pine-soft);
+  color: var(--pine-dark);
+  border: 1px solid #C8DFE4;
+}
