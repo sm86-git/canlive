@@ -338,6 +338,7 @@ test('v1.4 StatCan PMD amenities and non-GTA municipal park GIS coverage invaria
     montreal: { populated: 19, distinctGreen: 5 },
     edmonton: { populated: 304, distinctGreen: 10 },
     hamilton: { populated: 209, distinctGreen: 10 },
+    quebec: { populated: 35, distinctGreen: 8 },
     winnipeg: { populated: 207, distinctGreen: 10 }
   };
 
@@ -419,7 +420,7 @@ test('v2.1 CMHC 2026 polygon crosswalk, strict rentStatus, YRT/DRT GTA routing, 
       if (h.rentScope === 'cma') {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} CMA fallback must not be labelled high confidence`);
       }
-      if (!['neighbourhood', 'neighbourhood_assessment_2026'].includes(h.dwellingValueScope)) {
+      if (!['neighbourhood', 'neighbourhood_census_2021', 'neighbourhood_assessment_2026'].includes(h.dwellingValueScope)) {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} flat municipal/CMA price (${h.dwellingValueScope}) must not be labelled high confidence`);
       }
       assert.ok(h.evidence && h.evidence.income && h.evidence.rent && h.evidence.price, `${spec.id}:${n.id} missing housing.evidence`);
@@ -460,6 +461,41 @@ test('v2.2 local 2026 municipal property assessments and Edmonton official names
     assert.ok(sCnd.size >= minCnd, `${mId}: distinct medianApartmentValue=${sCnd.size} < ${minCnd}`);
     if (mId === 'edmonton') {
       assert.ok(ns.every((n) => !/^\d+$/.test(n.name)), 'Edmonton neighbourhood names must not be raw numeric codes');
+    }
+  }
+});
+
+test('v2.3 Halifax/Montréal 2026 assessments, Toronto local structure prices, Québec parks, and monotonic IQRs', () => {
+  const hfx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'halifax-real.json'), 'utf8')).neighbourhoods;
+  assert.equal(hfx.filter((n) => n.housing.dwellingValueScope === 'neighbourhood_assessment_2026').length, 16);
+  assert.ok(new Set(hfx.map((n) => n.census.medianDwellingValue)).size >= 14);
+
+  const mtl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'montreal-real.json'), 'utf8')).neighbourhoods;
+  assert.equal(mtl.filter((n) => n.housing.dwellingValueScope === 'neighbourhood_assessment_2026').length, 19);
+  assert.ok(new Set(mtl.map((n) => n.census.medianDwellingValue)).size >= 18);
+
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
+  const to = gta.filter((n) => n.region === 'Toronto');
+  assert.ok(new Set(to.map((n) => n.census.medianGroundOrientedValue)).size >= 40, 'Toronto ground values must differentiate locally');
+  assert.ok(new Set(to.map((n) => n.census.medianApartmentValue)).size >= 40, 'Toronto apartment values must differentiate locally');
+  assert.ok(to.every((n) => n.housing.dwellingValueScope === 'neighbourhood_census_2021'), 'Toronto calibrated prices must retain 2021 Census vintage');
+
+  const qc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'quebec-real.json'), 'utf8')).neighbourhoods;
+  assert.equal(qc.filter((n) => n.green.publicParkPct != null).length, 35);
+  assert.ok(qc.filter((n) => n.green.publicParkPct > 0).length >= 20);
+
+  // Strict monotonic IQR invariant across all 10 metros
+  for (const spec of EXPECTED_METROS) {
+    const p = spec.id === 'gta'
+      ? path.join(ROOT, 'data', 'gta-real.json')
+      : path.join(ROOT, 'data', 'metros', `${spec.id}-real.json`);
+    const ns = JSON.parse(fs.readFileSync(p, 'utf8')).neighbourhoods;
+    for (const n of ns) {
+      const pr = n.housing && n.housing.priceRange;
+      const med = n.census && n.census.medianDwellingValue;
+      if (pr && med) {
+        assert.ok(pr.p25 <= med && med <= pr.p75, `${spec.id}:${n.id} inverted IQR p25=${pr.p25} med=${med} p75=${pr.p75}`);
+      }
     }
   }
 });

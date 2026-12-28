@@ -1175,6 +1175,37 @@ SOURCES = [
         'direct_url': None,
         'portal_url': 'https://opendata.vancouver.ca/explore/dataset/property-tax-report/',
     },
+    # --- v2.3 Halifax/Montréal 2026 Assessments & Québec City Parks GIS ---
+    {
+        'id': 'assessments_halifax_2026',
+        'metro': 'halifax',
+        'group': 'v23_data',
+        'target': 'v23/assessments_halifax.json',
+        'label': 'Halifax Regional Municipality — Parcel Polygon Assessments 2026 (ArcGIS P25/P50/P75)',
+        'license': 'Open Government Licence – Halifax',
+        'direct_url': None,
+        'portal_url': 'https://catalogue-hrm.opendata.arcgis.com/',
+    },
+    {
+        'id': 'assessments_montreal_2026',
+        'metro': 'montreal',
+        'group': 'v23_data',
+        'target': 'v23/assessments_montreal.json',
+        'label': 'Ville de Montréal — Taxes municipales 2026 B00 residential roll (CKAN datastore P25/P50/P75)',
+        'license': 'CC BY 4.0 (Données Montréal)',
+        'direct_url': None,
+        'portal_url': 'https://donnees.montreal.ca/dataset/taxes-municipales',
+    },
+    {
+        'id': 'parks_quebec_vdq',
+        'metro': 'quebec',
+        'group': 'v23_data',
+        'target': 'v23/quebec_landuse.geojson',
+        'label': 'Ville de Québec — Schéma de grande affectation (Parc et espace vert)',
+        'license': 'CC BY 4.0 (Ville de Québec)',
+        'direct_url': 'https://www.donneesquebec.ca/recherche/dataset/ec849ced-33e2-48b2-870f-892fb303d7a8/resource/a77c7f07-4e7c-43ab-b848-fd146cc751b4/download/vdq-schemagrandeaffectation.geojson',
+        'portal_url': 'https://www.donneesquebec.ca/recherche/dataset/grandes-affectations-du-territoire',
+    },
 ]
 
 

@@ -283,5 +283,35 @@ class TestV22AssessmentsHelpers(unittest.TestCase):
         self.assertEqual(area['housing']['confidence'], 'high')
 
 
+v23_spec = importlib.util.spec_from_file_location(
+    'enrich_v23_data',
+    os.path.join(ROOT, 'scripts', 'enrich_v23_data.py'),
+)
+v23_mod = importlib.util.module_from_spec(v23_spec)
+v23_spec.loader.exec_module(v23_mod)
+
+
+class TestV23DataHelpers(unittest.TestCase):
+    def test_calibrate_toronto_structure_record_preserves_2021_vintage(self):
+        area = {
+            'region': 'Toronto',
+            'census': {'medianDwellingValue': 1000000, 'medianIncome': 100000, 'freeholdPct': 50, 'apartmentPct': 50},
+            'housing': {'dwellingValueScope': 'neighbourhood', 'confidence': 'medium', 'evidence': {'price': 'neighbourhood'}},
+        }
+        self.assertTrue(v23_mod.calibrate_toronto_structure_record(area))
+        self.assertLess(area['census']['medianApartmentValue'], area['census']['medianDwellingValue'])
+        self.assertGreater(area['census']['medianGroundOrientedValue'], area['census']['medianDwellingValue'])
+        self.assertEqual(area['housing']['dwellingValueScope'], 'neighbourhood_census_2021')
+        self.assertEqual(area['housing']['evidence']['price'], 'neighbourhood_census_2021')
+        self.assertEqual(area['housing']['confidence'], 'medium')
+
+        non_to = {
+            'region': 'Peel',
+            'census': {'medianDwellingValue': 900000, 'freeholdPct': 60, 'apartmentPct': 40},
+            'housing': {'dwellingValueScope': 'municipality'},
+        }
+        self.assertFalse(v23_mod.calibrate_toronto_structure_record(non_to))
+
+
 if __name__ == '__main__':
     unittest.main()
