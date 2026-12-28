@@ -499,7 +499,7 @@ def load_csd_tenure_and_values():
                 geo_raw = r.get('GEO') or ''
                 # Parse CSD code prefix (2021A00053520005 -> PR 35)
                 pr = dg[9:11]
-                if pr not in ('35', '59', '24', '48', '12'):
+                if pr not in ('35', '59', '24', '48', '12', '46'):
                     continue
                 muni_clean = re.sub(r'\s*\(\d+\).*$', '', geo_raw)
                 muni_clean = re.sub(r'\s+(CY|T|TP|V|VL|C|DM|MU|RGM|RM|MD|M|PE)$', '', muni_clean).strip()
@@ -559,7 +559,7 @@ def load_csd_tenure_and_values():
                 if not dg.startswith('2021A0005'):
                     continue
                 pr = dg[9:11]
-                if pr not in ('35', '59', '24', '48', '12'):
+                if pr not in ('35', '59', '24', '48', '12', '46'):
                     continue
                 if not norm_dash(r.get(c_age)).startswith('total -'):
                     continue
@@ -613,7 +613,7 @@ def load_csd_tenure_and_values():
         'go': [0.0] * len(VALUE_BRACKETS),
         'apt': [0.0] * len(VALUE_BRACKETS),
     })
-    want_cmas = {'535', '537', '532', '933', '462', '825', '505', '205'}
+    want_cmas = {'535', '537', '532', '933', '462', '825', '505', '205', '835', '421', '602'}
     with zipfile.ZipFile(os.path.join(V12_DIR, 'statcan_98100256.zip')) as z:
         cn = [n for n in z.namelist() if n.endswith('.csv') and 'MetaData' not in n][0]
         with z.open(cn) as f:

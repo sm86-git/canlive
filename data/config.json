@@ -11,28 +11,28 @@
       "id": "transit",
       "label": "Rapid Transit & Commute",
       "shortLabel": "Transit",
-      "description": "Morning-peak multi-agency GTFS timetable routing (11 agencies via Reverse CSA) and OpenStreetMap/OSRM road-network driving times loaded on demand per metro, plus station proximity and Census transit share.",
+      "description": "Morning-peak multi-agency GTFS timetable routing (15 agencies via Reverse CSA) and OpenStreetMap/OSRM road-network driving times loaded on demand per metro, plus station proximity and Census transit share.",
       "resolution": "GTFS + OSM Road"
     },
     {
       "id": "safety",
       "label": "Safety (2025 Crime Severity)",
       "shortLabel": "Safety",
-      "description": "2025 Toronto Police neighbourhood rates (158 hoods), York Regional Police 2024 municipal occurrences calibrated to York’s 2025 CSI, Peel/Halton/Durham Police Service CSI, and official 2025 StatCan CMA CSI across Vancouver, Montréal, Calgary, Ottawa & Halifax.",
+      "description": "2025 Toronto Police neighbourhood rates (158 hoods), York Regional Police 2024 municipal occurrences calibrated to York’s 2025 CSI, Peel/Halton/Durham Police Service CSI, and official 2025 StatCan CMA CSI across Vancouver, Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City & Winnipeg.",
       "resolution": "Police / StatCan"
     },
     {
       "id": "schools",
       "label": "Schools (Elementary & High)",
       "shortLabel": "Schools",
-      "description": "Official Open-Government-Licensed provincial exam data: Ontario EQAO (+ OLS value-add), BC FSA & Graduation Assessments, and Alberta PAT & Diploma Exams. Neutral scoring in Montréal & Halifax.",
+      "description": "Official Open-Government-Licensed provincial exam data: Ontario EQAO (+ OLS value-add across GTA, Ottawa & Hamilton), BC FSA & Graduation Assessments, and Alberta PAT & Diploma Exams (Calgary). Neutral scoring in Montréal, Halifax, Edmonton, Québec City & Winnipeg.",
       "resolution": "ON · BC · AB"
     },
     {
       "id": "green",
       "label": "Public Parks & Protected Land",
       "shortLabel": "Parks & Green",
-      "description": "Municipal and regional park polygon GIS across GTA, Vancouver, Montréal, Calgary, Ottawa & Halifax (neutral where local GIS is absent), paired with StatCan PMD walkable park proximity.",
+      "description": "Municipal and regional park polygon GIS across GTA, Vancouver, Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton & Winnipeg (neutral where local GIS is absent, including Québec City), paired with StatCan PMD walkable park proximity.",
       "resolution": "Park GIS + PMD"
     },
     {
@@ -270,6 +270,34 @@
       "full": "Halifax Regional",
       "province": "NS",
       "aqhiBbox": "-64.0,44.4,-63.1,44.95"
+    },
+    {
+      "id": "edmonton",
+      "label": "Edmonton",
+      "full": "Edmonton",
+      "province": "AB",
+      "aqhiBbox": "-113.85,53.30,-113.15,53.75"
+    },
+    {
+      "id": "hamilton",
+      "label": "Hamilton",
+      "full": "Hamilton",
+      "province": "ON",
+      "aqhiBbox": "-80.30,43.05,-79.55,43.48"
+    },
+    {
+      "id": "quebec",
+      "label": "Québec",
+      "full": "Québec City",
+      "province": "QC",
+      "aqhiBbox": "-71.55,46.68,-71.00,46.98"
+    },
+    {
+      "id": "winnipeg",
+      "label": "Winnipeg",
+      "full": "Winnipeg",
+      "province": "MB",
+      "aqhiBbox": "-97.45,49.70,-96.85,50.08"
     }
   ]
 }

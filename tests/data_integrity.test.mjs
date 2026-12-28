@@ -15,7 +15,11 @@ const EXPECTED_METROS = [
   { id: 'montreal', count: 34, elemScored: 0, hsScored: 0, neutral: true },
   { id: 'calgary', count: 223, elemScored: 223, hsScored: 223, neutral: false },
   { id: 'ottawa', count: 115, elemScored: 115, hsScored: 115, neutral: false },
-  { id: 'halifax', count: 16, elemScored: 0, hsScored: 0, neutral: true }
+  { id: 'halifax', count: 16, elemScored: 0, hsScored: 0, neutral: true },
+  { id: 'edmonton', count: 304, elemScored: 0, hsScored: 0, neutral: true },
+  { id: 'hamilton', count: 209, elemScored: 207, hsScored: 199, neutral: false },
+  { id: 'quebec', count: 35, elemScored: 0, hsScored: 0, neutral: true },
+  { id: 'winnipeg', count: 207, elemScored: 0, hsScored: 0, neutral: true }
 ];
 
 const EXPECTED_OVERLAYS = {
@@ -27,7 +31,12 @@ const EXPECTED_OVERLAYS = {
   'high-schools-vancouver': 77,
   'schools-calgary': 319,
   'high-schools-calgary': 32,
+  'schools-hamilton': 136,
+  'high-schools-hamilton': 26,
+  'high-schools-edmonton': 40,
   'high-schools-montreal': 118,
+  'high-schools-quebec': 30,
+  'high-schools-winnipeg': 77,
   'high-schools-halifax': 17,
   'transit-lines': 35,
   'transit-stations': 136,
@@ -41,6 +50,14 @@ const EXPECTED_OVERLAYS = {
   'transit-stations-ottawa': 27,
   'transit-lines-halifax': 9,
   'transit-stations-halifax': 24,
+  'transit-lines-edmonton': 3,
+  'transit-stations-edmonton': 40,
+  'transit-lines-hamilton': 4,
+  'transit-stations-hamilton': 17,
+  'transit-lines-quebec': 6,
+  'transit-stations-quebec': 11,
+  'transit-lines-winnipeg': 4,
+  'transit-stations-winnipeg': 46,
   'risk-corridors': 30
 };
 
@@ -65,16 +82,16 @@ function listFiles(dir) {
   return out;
 }
 
-test('data/config.json defines all 6 metros, 7 dimensions, 5 personas, and 11 deal-breakers', () => {
+test('data/config.json defines all 10 metros, 7 dimensions, 5 personas, and 11 deal-breakers', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
-  assert.equal(cfg.metros.length, 6);
+  assert.equal(cfg.metros.length, 10);
   assert.equal(cfg.dimensions.length, 7);
   assert.equal(cfg.personas.length, 5);
   assert.equal(cfg.dealBreakers.length, 11);
   assert.deepEqual(cfg.metros.map((m) => m.id), EXPECTED_METROS.map((m) => m.id));
 });
 
-test('all 6 metro JSON/GeoJSON pairs match counts, IDs, coordinates, finite values, and school invariants', () => {
+test('all 10 metro JSON/GeoJSON pairs match counts, IDs, coordinates, finite values, and school invariants', () => {
   const scoringCode = fs.readFileSync(path.join(ROOT, 'public', 'scoring.js'), 'utf8');
   const sandbox = { window: {}, Math, Number, Object, Array, Infinity };
   vm.createContext(sandbox);
@@ -104,7 +121,7 @@ test('all 6 metro JSON/GeoJSON pairs match counts, IDs, coordinates, finite valu
     for (const n of data.neighbourhoods) {
       assertNoNonFinite(n, `${spec.id}:${n.id}`);
       assert.ok(geoIds.has(n.id), `${spec.id}: missing GeoJSON feature for ${n.id}`);
-      assert.ok(n.lat >= 42 && n.lat <= 53, `${spec.id}:${n.id} invalid lat ${n.lat}`);
+      assert.ok(n.lat >= 42 && n.lat <= 56, `${spec.id}:${n.id} invalid lat ${n.lat}`);
       assert.ok(n.lng >= -125 && n.lng <= -62, `${spec.id}:${n.id} invalid lng ${n.lng}`);
 
       // v1.2 housing precision invariants
@@ -131,10 +148,10 @@ test('all 6 metro JSON/GeoJSON pairs match counts, IDs, coordinates, finite valu
     assert.equal(elemScored, spec.elemScored, `${spec.id} elemScored mismatch`);
     assert.equal(hsScored, spec.hsScored, `${spec.id} hsScored mismatch`);
   }
-  assert.equal(totalAreas, 708);
+  assert.equal(totalAreas, 1463);
 });
 
-test('all 23 GeoJSON overlays exist and match expected feature counts', () => {
+test('all 36 GeoJSON overlays exist and match expected feature counts', () => {
   const overlayDir = path.join(ROOT, 'data', 'overlays');
   const actualFiles = fs.readdirSync(overlayDir).filter((f) => f.endsWith('.geojson')).sort();
   const expectedFiles = Object.keys(EXPECTED_OVERLAYS).map((k) => `${k}.geojson`).sort();
@@ -176,7 +193,7 @@ test('static-path invariants: public/index.html and all public/*.js avoid /api/ 
   assert.ok(!/(href|src)="\/(?!\/)/.test(html), 'public/index.html must not use root-relative href="/..." or src="/..."');
 
   const jsFiles = fs.readdirSync(path.join(ROOT, 'public')).filter((f) => f.endsWith('.js'));
-  assert.ok(jsFiles.includes('app.js') && jsFiles.includes('scoring.js') && jsFiles.includes('url-state.js') && jsFiles.includes('renderers.js') && jsFiles.includes('affordability.js'));
+  assert.ok(jsFiles.includes('app.js') && jsFiles.includes('scoring.js') && jsFiles.includes('url-state.js') && jsFiles.includes('renderers.js') && jsFiles.includes('affordability.js') && jsFiles.includes('i18n.js'));
   for (const jf of jsFiles) {
     const code = fs.readFileSync(path.join(ROOT, 'public', jf), 'utf8');
     assert.ok(!/\/api\//.test(code), `public/${jf} must not call /api/ endpoints in static mode`);
@@ -203,12 +220,12 @@ test('ETL source registry covers every raw file target referenced across build s
   const fetchSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'fetch_open_data.py'), 'utf8');
   const registered = new Set([...fetchSrc.matchAll(/'target'\s*:\s*'([^']+)'/g)].map((m) => m[1]));
 
-  const etlScripts = ['build_gta_open_data.py', 'build_canada_metros.py', 'build_overlays.py', 'enrich_v12_housing.py', 'enrich_v13_routing.py', 'enrich_v14_geo_amenities.py'];
+  const etlScripts = ['build_gta_open_data.py', 'build_canada_metros.py', 'build_overlays.py', 'enrich_v12_housing.py', 'enrich_v13_routing.py', 'enrich_v14_geo_amenities.py', 'build_v20_expansion.py'];
   const missing = [];
   for (const fn of etlScripts) {
     const txt = fs.readFileSync(path.join(ROOT, 'scripts', fn), 'utf8');
     for (const m of txt.matchAll(/RAW_DIR,\s*'([^']+)'/g)) {
-      if (['sub905', 'canada', 'v12', 'v13', 'v14'].includes(m[1])) continue;
+      if (['sub905', 'canada', 'v12', 'v13', 'v14', 'v20'].includes(m[1])) continue;
       if (!registered.has(m[1])) missing.push(`${fn}: ${m[1]}`);
     }
     for (const m of txt.matchAll(/V12_DIR,\s*'([^']+)'/g)) {
@@ -216,13 +233,23 @@ test('ETL source registry covers every raw file target referenced across build s
       const target = `v12/${m[1]}`;
       if (!registered.has(target)) missing.push(`${fn}: ${target}`);
     }
+    for (const m of txt.matchAll(/V13_DIR,\s*'([^']+)'/g)) {
+      const target = `v13/${m[1]}`;
+      if (!registered.has(target)) missing.push(`${fn}: ${target}`);
+    }
     for (const m of txt.matchAll(/V14_DIR,\s*'([^']+)'/g)) {
       const target = `v14/${m[1]}`;
       if (!registered.has(target)) missing.push(`${fn}: ${target}`);
     }
-    for (const m of txt.matchAll(/'(gtfs_[a-z]+\.zip)'/g)) {
-      const target = `v13/${m[1]}`;
+    for (const m of txt.matchAll(/V20_DIR,\s*'([^']+)'/g)) {
+      if (m[1] === 'ct_centroids_v20.json' || /^osrm_.*\.json$/.test(m[1])) continue;
+      const target = `v20/${m[1]}`;
       if (!registered.has(target)) missing.push(`${fn}: ${target}`);
+    }
+    for (const m of txt.matchAll(/'(gtfs_[a-z]+\.zip)'/g)) {
+      if (!registered.has(`v13/${m[1]}`) && !registered.has(`v20/${m[1]}`)) {
+        missing.push(`${fn}: gtfs/${m[1]}`);
+      }
     }
     for (const m of txt.matchAll(/(?:SUB905_DIR),\s*'([^']+)'/g)) {
       const target = `sub905/${m[1]}`;
@@ -248,7 +275,7 @@ test('ETL source registry covers every raw file target referenced across build s
   assert.deepEqual(missing, [], `Unregistered ETL raw targets: ${missing.join(', ')}`);
 });
 
-test('v1.3 routing bundles cover all 708 areas x preset anchors with finite OSM driving and >=85% GTFS downtown reachability', () => {
+test('v1.3 routing bundles cover all 1463 areas x preset anchors with finite OSM driving and >=85% GTFS downtown reachability', () => {
   for (const spec of EXPECTED_METROS) {
     const dataPath = spec.id === 'gta'
       ? path.join(ROOT, 'data', 'gta-real.json')
@@ -292,8 +319,11 @@ test('v1.4 StatCan PMD amenities and non-GTA municipal park GIS coverage invaria
     calgary: { populated: 223, distinctGreen: 10 },
     ottawa: { populated: 115, distinctGreen: 10 },
     halifax: { populated: 16, distinctGreen: 5 },
-    vancouver: { populated: 22, distinctGreen: 5 },
-    montreal: { populated: 19, distinctGreen: 5 }
+    vancouver: { populated: 40, distinctGreen: 5 },
+    montreal: { populated: 19, distinctGreen: 5 },
+    edmonton: { populated: 304, distinctGreen: 10 },
+    hamilton: { populated: 209, distinctGreen: 10 },
+    winnipeg: { populated: 207, distinctGreen: 10 }
   };
 
   let totalAmenities = 0;
@@ -322,7 +352,7 @@ test('v1.4 StatCan PMD amenities and non-GTA municipal park GIS coverage invaria
       assert.ok(greenScores.size >= minParks[spec.id].distinctGreen, `${spec.id}: distinct green scores=${greenScores.size} < ${minParks[spec.id].distinctGreen}`);
     }
   }
-  assert.equal(totalAmenities, 708);
+  assert.equal(totalAmenities, 1463);
 });
 
 test('site/data/manifest.json checksums match built static assets when site/ exists', () => {
@@ -330,8 +360,8 @@ test('site/data/manifest.json checksums match built static assets when site/ exi
   if (!fs.existsSync(manifestPath)) return;
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.equal(manifest.name, 'canlive');
-  assert.equal(manifest.totalAreas, 708);
-  assert.equal(manifest.metros.length, 6);
+  assert.equal(manifest.totalAreas, 1463);
+  assert.equal(manifest.metros.length, 10);
   for (const [rel, meta] of Object.entries(manifest.files)) {
     const full = path.join(ROOT, 'site', 'data', rel);
     assert.ok(fs.existsSync(full), `Missing manifest file: ${rel}`);

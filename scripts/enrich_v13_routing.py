@@ -230,7 +230,7 @@ def parse_gtfs_weekday_connections(zip_path, agency_tag, window_start_min=360, w
                     lng = float(r.get('stop_lon') or '')
                 except ValueError:
                     continue
-                if not (42.0 <= lat <= 53.0 and -125.0 <= lng <= -62.0):
+                if not (42.0 <= lat <= 56.0 and -125.0 <= lng <= -62.0):
                     continue
                 stops[prefix + raw_id] = (lat, lng, agency_tag)
 

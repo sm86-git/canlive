@@ -161,17 +161,30 @@ const ALLOWED_OVERLAYS = new Set([
   'transit-stations-ottawa',
   'transit-lines-halifax',
   'transit-stations-halifax',
+  'transit-lines-edmonton',
+  'transit-stations-edmonton',
+  'transit-lines-hamilton',
+  'transit-stations-hamilton',
+  'transit-lines-quebec',
+  'transit-stations-quebec',
+  'transit-lines-winnipeg',
+  'transit-stations-winnipeg',
   'risk-corridors',
   'schools-gta',
   'schools-ottawa',
   'schools-vancouver',
   'schools-calgary',
+  'schools-hamilton',
   'high-schools-gta',
   'high-schools-vancouver',
   'high-schools-montreal',
   'high-schools-calgary',
   'high-schools-ottawa',
-  'high-schools-halifax'
+  'high-schools-halifax',
+  'high-schools-edmonton',
+  'high-schools-hamilton',
+  'high-schools-quebec',
+  'high-schools-winnipeg'
 ]);
 const overlayCache = new Map();
 
