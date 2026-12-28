@@ -509,7 +509,9 @@
     "guidePrivacy": "Remember this device",
     "guidePrivacyCopy": "Optionally save your setup and shortlist in this browser on this device. The saved setup includes financial values. Search text is never saved.",
     "guideRemember": "Remember my setup and shortlist",
-    "guideForget": "Forget saved setup"
+    "guideForget": "Forget saved setup",
+    "noMatchTitle": "No matching areas",
+    "relaxFiltersBtn": "Reset filters"
 });
   Object.assign(STRINGS.fr, {
     "guideOpen": "Comment ça marche",
@@ -529,9 +531,9 @@
     "welcomeQuestion": "Essayer une question",
     "welcomeDismiss": "Fermer l’introduction",
     "guideStep1": "Définissez vos priorités",
-    "guideStep1Copy": "Choisissez une métropole. Dans les filtres, définissez le logement, le lieu de travail et le mode de transport. Indiquez le revenu et les jours au bureau dans Budget, puis ajustez les poids et les critères éliminatoires dans Préférences.",
+    "guideStep1Copy": "Choisissez une métropole. Dans les filtres, définissez le logement, le lieu de travail et le mode de transport. Indiquez le revenu et les jours au bureau dans Budget, puis ajustez les poids et les critères obligatoires dans Préférences.",
     "guideStep2": "Explorez la liste et la carte",
-    "guideStep2Copy": "Sélectionnez un secteur pour voir les coûts, les trajets, les composantes du score et les indicateurs locaux. Changez la couche de couleur pour voir une autre mesure. Les critères éliminatoires excluent des secteurs. Les avertissements signalent les coûts qui pourraient dépasser votre budget.",
+    "guideStep2Copy": "Sélectionnez un secteur pour voir les coûts, les trajets, les composantes du score et les indicateurs locaux. Changez la couche de couleur pour voir une autre mesure. Les critères obligatoires excluent des secteurs. Les avertissements signalent les coûts qui pourraient dépasser votre budget.",
     "guideStep3": "Comparez et partagez",
     "guideStep3Copy": "Ajoutez deux ou trois secteurs à la comparaison. Changez de métropole pour comparer des villes. Un lien partagé peut inclure vos données financières. Consultez les sources et la méthode des estimations.",
     "guideEvidence": "Les estimations proviennent de Statistique Canada, de la SCHL et de données municipales, scolaires et de transport. Les loyers par zone et les prix de référence couvrent des territoires plus larges. Les temps de trajet peuvent varier.",
@@ -554,7 +556,9 @@
     "guidePrivacy": "Mémoriser sur cet appareil",
     "guidePrivacyCopy": "Vous pouvez enregistrer vos réglages et votre sélection dans ce navigateur sur cet appareil. Les réglages enregistrés comprennent des valeurs financières. Le texte des recherches n’est jamais enregistré.",
     "guideRemember": "Mémoriser mes réglages et ma sélection",
-    "guideForget": "Oublier les réglages enregistrés"
+    "guideForget": "Oublier les réglages enregistrés",
+    "noMatchTitle": "Aucun secteur correspondant",
+    "relaxFiltersBtn": "Réinitialiser les filtres"
 });
 
   const DIM_LABELS_FR = {

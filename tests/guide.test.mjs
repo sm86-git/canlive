@@ -54,18 +54,32 @@ test('metro-wide examples clear stale filters and preserve the shortlist in all 
   }
 });
 
-test('income and hybrid examples update only their intended assumptions', () => {
-  const state = setup();
-  state.budget.commuters = 0;
-  assert.equal(guide.applyExample('buy', state), 'budget');
-  assert.equal(state.budget.grossIncome, 150000);
-  assert.equal(state.housingMode, 'condo');
-  assert.equal(guide.applyExample('hybrid', state), 'budget');
-  assert.equal(state.budget.commuters, 1);
-  assert.equal(state.budget.officeDays, 2);
-  assert.equal(state.budget.maxMonthlyCost, 1111);
-  assert.equal(state.selectedId, 'to-087');
-  assert.equal(state.search, 'previous');
+test('income, hybrid, and commute examples manage caps and commuters safely', () => {
+  const buyState = setup();
+  buyState.budget.enforceCap = true;
+  buyState.budget.maxMonthlyCost = 2500;
+  assert.equal(guide.applyExample('buy', buyState), 'budget');
+  assert.equal(buyState.budget.grossIncome, 150000);
+  assert.equal(buyState.housingMode, 'condo');
+  assert.equal(buyState.budget.enforceCap, false);
+  assert.equal(buyState.budget.maxMonthlyCost, null);
+  assert.equal(buyState.selectedId, 'to-087');
+  assert.equal(buyState.search, 'previous');
+
+  const hybState = setup();
+  hybState.budget.commuters = 0;
+  assert.equal(guide.applyExample('hybrid', hybState), 'budget');
+  assert.equal(hybState.budget.commuters, 1);
+  assert.equal(hybState.budget.officeDays, 2);
+  assert.equal(hybState.budget.maxMonthlyCost, 1111);
+  assert.equal(hybState.selectedId, 'to-087');
+  assert.equal(hybState.search, 'previous');
+
+  const commState = setup();
+  commState.budget.commuters = 0;
+  assert.equal(guide.applyExample('commute', commState, { id: 'union' }), 'list');
+  assert.equal(commState.budget.commuters, 1);
+  assert.equal(commState.vetoes.maxUnionMins, 30);
 });
 
 test('browser settings are optional, independently forgettable and robust to corrupt storage', () => {

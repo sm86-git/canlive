@@ -2735,6 +2735,7 @@ body {
 
 @media (max-width: 768px) {
   body {
+    height: auto;
     min-height: 100dvh;
   }
 
@@ -2871,4 +2872,40 @@ body {
   .map-chip-select { max-width: 100%; }
   .map-quickbar { pointer-events: none; }
   .map-quickbar > * { pointer-events: auto; }
+}
+
+.explain-card {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+}
+
+.explain-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.explain-head-row .explain-title {
+  margin: 0;
+}
+
+.explain-intro {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.spread-compact .spread-note,
+.sources-compact .sources-line {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+}
+
+.no-match-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--ink);
 }

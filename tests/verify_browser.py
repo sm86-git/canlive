@@ -164,12 +164,14 @@ def main():
 
             # Check the actual first-visit panel, then leave the rest of this suite a full map.
             page.locator('#welcome').wait_for(state='visible', timeout=5000)
+            assert not page.locator('#quick-start-bar').is_visible(), 'Quick Start must stay hidden while welcome banner is visible'
             page.locator('#btn-guide').click()
             assert page.locator('#guide-dialog [data-example]').count() == 7
             page.keyboard.press('Escape')
             page.locator('#guide-dialog').wait_for(state='hidden', timeout=3000)
             page.locator('#welcome [data-guide-action="map"]').click()
             assert not page.locator('#welcome').is_visible()
+            assert page.locator('#quick-start-bar').is_visible(), 'Quick Start should appear after welcome is dismissed'
 
             # 2. Toggle GTA overlays
             click_overlay(page, 'transit', True)
@@ -491,7 +493,7 @@ def main():
             assert page.locator('.map-shell').is_visible()
             print('  [ok] Quick Start strip & Mobile 390x844 view switcher verified')
 
-            # 10. Run a guided search with a pinned cross-metro comparison on a phone.
+            # 10. Run a guided search with a pinned cross-metro comparison on a phone + verify EN/FR sample compare & 0-match reset.
             page.locator('#btn-guide').click()
             page.locator('[data-example="rent"]').click()
             assert page.locator('#panel-list').is_visible()
@@ -501,9 +503,26 @@ def main():
             page.locator('[data-example="compare"]').click()
             page.locator('#compare-modal-body', has_text='Monthly difference').wait_for(timeout=15000)
             assert 'Glebe-Dows Lake' in page.locator('#compare-modal-body').inner_text()
+            page.locator('#btn-lang').dispatch_event('click')
+            page.locator('#compare-modal-body', has_text='Écart mensuel').wait_for(timeout=15000)
+            page.locator('#btn-lang').dispatch_event('click')
+            page.locator('#compare-modal-body', has_text='Monthly difference').wait_for(timeout=15000)
             page.locator('#compare-modal .icon-close').click()
             assert page.locator('#compare-count').inner_text() == '2'
-            print('  [ok] Guided search and read-only comparison on mobile')
+
+            page.locator('#search-input').fill('zzzzzznonexistent')
+            page.wait_for_timeout(200)
+            page.locator('#mobile-view-bar [data-mobile-view="details"]').click()
+            page.locator('#dossier-no-match').wait_for(state='visible', timeout=5000)
+            page.locator('#btn-lang').click()
+            page.wait_for_timeout(150)
+            assert 'Aucun secteur correspondant' in page.locator('#dossier-no-match').inner_text()
+            page.locator('#btn-lang').click()
+            page.wait_for_timeout(150)
+            page.locator('#btn-relax-filters').click()
+            page.wait_for_timeout(250)
+            assert page.locator('#dossier-content').is_visible(), 'Reset filters should restore dossier selection'
+            print('  [ok] Guided search, read-only comparison EN/FR refresh, and 0-match reset verified on mobile')
 
             browser.close()
     finally:

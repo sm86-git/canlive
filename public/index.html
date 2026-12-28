@@ -388,9 +388,16 @@
       <!-- Area Dossier Drawer -->
       <article class="dossier" id="dossier-panel" aria-live="polite" aria-label="Selected area details">
         <div class="dossier-empty" id="dossier-empty">
-          <h1 data-i18n="emptyHeadline">1,463 official areas across 10 Canadian metros, built on open government data.</h1>
-          <p data-i18n="emptyCopy">Compare neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across GTA, Metro Vancouver, Greater Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg.</p>
-          <div class="quick-picks" id="quick-picks"></div>
+          <div id="dossier-welcome-empty">
+            <h1 data-i18n="emptyHeadline">1,463 official areas across 10 Canadian metros, built on open government data.</h1>
+            <p data-i18n="emptyCopy">Compare neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across GTA, Metro Vancouver, Greater Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg.</p>
+            <div class="quick-picks" id="quick-picks"></div>
+          </div>
+          <div id="dossier-no-match" hidden>
+            <h2 class="no-match-title" data-i18n="noMatchTitle">No matching areas</h2>
+            <p data-i18n="noMatchCopy">No areas match your current search or filters. Try relaxing a deal-breaker or resetting region filters.</p>
+            <button type="button" class="btn btn-subtle" id="btn-relax-filters" data-i18n="relaxFiltersBtn">Reset filters</button>
+          </div>
         </div>
         <div class="dossier-content" id="dossier-content" hidden></div>
       </article>

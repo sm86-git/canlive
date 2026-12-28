@@ -11,7 +11,7 @@
   const shared = Boolean(window.location.search);
   const initialQuery = window.location.search || preferences.saved();
   let remember = !shared && Boolean(initialQuery);
-  const DATA_V = '20261228c';
+  const DATA_V = '20261228d';
 
   const state = {
     metroId: 'gta',
@@ -52,6 +52,7 @@
     mapExpanded: false,
     quickStartDismissed: false,
     budgetCustomized: false,
+    showingSampleCompare: false,
     mobileView: 'map',
     budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, officeDays: 5, enforceCap: false, maxMonthlyCost: null },
     overlays: { transit: false, risk: false, schools: false, highSchools: false },
@@ -1127,9 +1128,17 @@
     const contentEl = $('dossier-content');
 
     if (!state.selectedId) {
-      emptyEl.querySelector('h1').textContent = tr('noMatchCopy');
-      emptyEl.querySelector('p').hidden = true;
-      $('quick-picks').hidden = true;
+      const hasActiveFilters = state.scored.length > 0 && (
+        Boolean(state.search.trim()) ||
+        state.region !== 'ALL' ||
+        Object.keys(state.vetoes).length > 0 ||
+        Boolean(state.budget && state.budget.enforceCap) ||
+        !state.showVetoed
+      );
+      const welEmpty = $('dossier-welcome-empty');
+      const noMatch = $('dossier-no-match');
+      if (welEmpty) welEmpty.hidden = hasActiveFilters;
+      if (noMatch) noMatch.hidden = !hasActiveFilters;
       emptyEl.hidden = false;
       contentEl.hidden = true;
       return;
@@ -1701,9 +1710,18 @@
     }
   }
 
+  function syncQuickStart() {
+    const qsBar = $('quick-start-bar');
+    const wel = $('welcome');
+    if (qsBar) {
+      qsBar.hidden = state.quickStartDismissed || Boolean(wel && !wel.hidden);
+    }
+  }
+
   function dismissWelcome() {
     if ($('welcome').hidden) return;
     $('welcome').hidden = true;
+    syncQuickStart();
     preferences.dismiss();
     if (map && $('gta-map').clientWidth) map.resize();
   }
@@ -1756,12 +1774,13 @@
   }
 
   // A read-only comparison keeps a user's shortlist, metro and budget untouched.
-  async function showSampleComparison() {
+  async function showSampleComparison(refreshingLang = false) {
     const status = $('guide-status');
-    status.textContent = tr('compareLoading');
+    if (!refreshingLang && status) status.textContent = tr('compareLoading');
     const choices = [['gta', 'to-087'], ['ottawa', 'ott-glebe-dows-lake']];
     const entries = await Promise.all(choices.map(([m]) => ensureMetroDataCached(m)));
-    if (!$('guide-dialog').open) return;
+    if (!refreshingLang && !$('guide-dialog').open) return;
+    if (refreshingLang && $('compare-modal').hidden) return;
     const items = choices.map(([metroId, id], index) => {
       const { data, routing } = entries[index];
       const area = data.neighbourhoods.find((n) => n.id === id);
@@ -1790,13 +1809,14 @@
       '<p><strong>' + local('Monthly difference', 'Écart mensuel') + ' · ' +
       currency.format(Math.abs(cost(a) - cost(b))) + '</strong></p>';
     status.textContent = '';
-    $('guide-dialog').close();
+    if (!refreshingLang && $('guide-dialog').open) $('guide-dialog').close();
+    state.showingSampleCompare = true;
     $('compare-modal-body').innerHTML =
       '<p>' + local('Example only · Two bedrooms, utilities and one downtown transit commuter, five office days a week. Your shortlist is unchanged.',
         'Exemple · Deux chambres, services publics et un trajet en transport collectif vers le centre-ville, cinq jours par semaine. Votre sélection reste intacte.') +
       '</p>' + lines.join('') + gap;
     $('compare-modal').hidden = false;
-    $('compare-modal').querySelector('.icon-close').focus();
+    if (!refreshingLang) $('compare-modal').querySelector('.icon-close').focus();
   }
 
   function runExample(kind) {
@@ -1923,7 +1943,7 @@
       qsBar.addEventListener('click', (e) => {
         if (e.target.closest('#btn-dismiss-quickstart')) {
           state.quickStartDismissed = true;
-          qsBar.hidden = true;
+          syncQuickStart();
           return;
         }
         const btn = e.target.closest('[data-quickstart]');
@@ -2298,6 +2318,24 @@
       $('method-modal').hidden = false;
     });
 
+    const relaxBtn = $('btn-relax-filters');
+    if (relaxBtn) {
+      relaxBtn.addEventListener('click', () => {
+        state.search = '';
+        state.region = 'ALL';
+        state.vetoes = {};
+        state.showVetoed = true;
+        if (state.budget) {
+          state.budget.enforceCap = false;
+          state.budget.maxMonthlyCost = null;
+        }
+        $('search-input').value = '';
+        $('toggle-show-vetoed').checked = true;
+        renderControls();
+        recomputeAndRender();
+      });
+    }
+
     const langBtn = $('btn-lang');
     if (langBtn) {
       langBtn.addEventListener('click', () => {
@@ -2306,7 +2344,8 @@
         renderControls();
         recomputeAndRender();
         if (!$('compare-modal').hidden) {
-          renderCompareModal().catch((err) => console.error('Compare refresh error:', err));
+          const refresh = state.showingSampleCompare ? showSampleComparison(true) : renderCompareModal();
+          refresh.catch((err) => console.error('Compare refresh error:', err));
         }
       });
     }
@@ -2332,6 +2371,7 @@
     }
 
     $('btn-compare').addEventListener('click', () => {
+      state.showingSampleCompare = false;
       $('compare-modal').hidden = false;
       renderCompareModal().catch((err) => {
         console.error('Compare modal error:', err);
@@ -2374,13 +2414,18 @@
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        $(btn.dataset.close).hidden = true;
+        const id = btn.dataset.close;
+        $(id).hidden = true;
+        if (id === 'compare-modal') state.showingSampleCompare = false;
       });
     });
 
     document.querySelectorAll('.modal-backdrop').forEach((bg) => {
       bg.addEventListener('click', (e) => {
-        if (e.target === bg) bg.hidden = true;
+        if (e.target === bg) {
+          bg.hidden = true;
+          if (bg.id === 'compare-modal') state.showingSampleCompare = false;
+        }
       });
     });
 
@@ -2388,6 +2433,7 @@
       if (e.key === 'Escape') {
         $('compare-modal').hidden = true;
         $('method-modal').hidden = true;
+        state.showingSampleCompare = false;
         if (state.overlaysOpen) setOverlaysOpen(false);
       }
     });
@@ -2596,6 +2642,7 @@
     await loadMetro(validMetros.has(initMetro) ? initMetro : 'gta', true);
     bindGuide();
     $('welcome').hidden = shared || remember || preferences.dismissed();
+    syncQuickStart();
     if (map) {
       map.resize();
       new ResizeObserver(() => {

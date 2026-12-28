@@ -47,6 +47,8 @@
     if (kind === 'buy') {
       state.housingMode = 'condo';
       budget.grossIncome = 150000;
+      budget.enforceCap = false;
+      budget.maxMonthlyCost = null;
       state.budgetCustomized = true;
       return 'budget';
     }
@@ -75,6 +77,7 @@
       state.commuteAnchorId = primaryAnchor.id;
       if (state.commuteAnchor2Id === primaryAnchor.id) state.commuteAnchor2Id = null;
       state.commuteMode = 'transit';
+      budget.commuters = Math.max(1, budget.commuters);
       state.vetoes.maxUnionMins = 30;
       state.mapLayer = 'commute';
     } else {

@@ -779,13 +779,15 @@
       const spreadNote = hasSens && sens.rentVsBuy ? '' : (isFr
         ? 'Données insuffisantes pour comparer les coûts mensuels de location et d’achat.'
         : 'Insufficient evidence to compare monthly renting and buying costs.');
-      return `
+      const explainCardHtml = `
         <section class="explain-card" aria-label="${escapeHtml(L('explainTitle'))}">
-          <h2 class="explain-title">${escapeHtml(L('explainTitle'))}</h2>
-          <p class="helper-copy">${isFr
-            ? 'Vos priorités déterminent le poids de chaque catégorie. Le score mesure la compatibilité globale sur 100 points. Les ex æquo partagent le même rang parmi les zones admissibles de la métropole.'
-            : 'Your priorities set the weight of each category. The score measures overall fit on a 100-point scale. Tied areas share a rank among eligible areas in this metro.'}</p>
-          <button type="button" class="link-btn" id="guide-score">${isFr ? 'Voir le détail du score' : 'See score breakdown'}</button>
+          <div class="explain-head-row">
+            <h2 class="explain-title">${escapeHtml(L('explainTitle'))}</h2>
+            <button type="button" class="link-btn" id="guide-score">${isFr ? 'Voir le détail du score' : 'See score breakdown'}</button>
+          </div>
+          <p class="helper-copy explain-intro">${isFr
+            ? 'Vos priorités fixent le poids de chaque catégorie sur 100 points. Les ex æquo partagent le même rang parmi les zones admissibles.'
+            : 'Your priorities weight each category on a 100-point scale. Tied areas share a rank among eligible areas.'}</p>
           <div class="explain-grid">
             <div class="explain-col">
               <div class="explain-col-head">${escapeHtml(L('topStrengths'))}</div>
@@ -802,28 +804,35 @@
             ${sens && sens.ratePlus1 ? `<div class="explain-col"><div class="explain-col-head">${isFr ? 'Sensibilité' : 'Sensitivity'}</div>${sensLines[0]}</div>` : ''}
           </div>
         </section>
-        <section class="explain-card" id="guide-spread">
-          <h2 class="explain-title">${escapeHtml(L('rentVsBuyLabel'))}</h2>
-          ${sens && sens.rentVsBuy ? sensLines.slice(sens.ratePlus1 ? 1 : 0).join('') : `<p class="helper-copy">${spreadNote}</p>`}
-          ${sens && sens.rentVsBuy && af.rentTotalMonthly != null && af.ownTotalMonthly != null
-            ? `<p class="helper-copy">${isFr
-                ? `Location ${af.rentTotalMonthly.toLocaleString()} $/mois · Achat ${af.ownTotalMonthly.toLocaleString()} $/mois`
-                : `Renting $${af.rentTotalMonthly.toLocaleString()}/mo · Buying $${af.ownTotalMonthly.toLocaleString()}/mo`}</p>`
-            : ''}
-          <p class="helper-copy">${isFr
-            ? 'Les totaux incluent le logement et les déplacements estimés, selon les hypothèses de financement et de déplacement du budget.'
-            : 'Totals include estimated housing and travel costs, using the budget’s financing and travel assumptions.'}</p>
-        </section>
-        <section class="explain-card">
-          <h2 class="explain-title">${isFr ? 'Sources et limites' : 'Sources and limits'}</h2>
-          <p class="helper-copy">${isFr ? 'Loyer SCHL' : 'CMHC rent'} · ${escapeHtml(rentEvidence)}</p>
-          <p class="helper-copy">${isFr ? 'Valeur du logement' : 'Dwelling value'} · ${escapeHtml(priceEvidence)}</p>
-          <p class="helper-copy">${isFr
-            ? 'Les loyers de zone peuvent différer de ceux du quartier. Les valeurs de référence ne sont pas des annonces et les trajets sont des estimations. Les données proviennent notamment de Statistique Canada, de la SCHL, des administrations locales, des écoles et des réseaux de transport.'
-            : 'Zone rents can differ from neighbourhood observations. Benchmarks are not listings and commute times are estimates. Sources include Statistics Canada, CMHC, local government, schools and transit agencies.'}</p>
-          <button type="button" class="link-btn" data-guide-action="method">${isFr ? 'Sources et méthode par métropole' : 'Metro sources and method'}</button>
+      `;
+      const spreadCardHtml = `
+        <section class="explain-card spread-compact" id="guide-spread">
+          <div class="explain-head-row">
+            <h2 class="explain-title">${escapeHtml(L('rentVsBuyLabel'))}</h2>
+            ${sens && sens.rentVsBuy && sens.rentVsBuy.priceToAnnualRent != null ? `<span class="meta-chip">${escapeHtml(L('priceToRentLabel'))}: ${sens.rentVsBuy.priceToAnnualRent}×</span>` : ''}
+          </div>
+          ${sens && sens.rentVsBuy
+            ? `${sensLines[sens.ratePlus1 ? 1 : 0] || ''}${af.rentTotalMonthly != null && af.ownTotalMonthly != null
+                ? `<p class="helper-copy spread-note">${isFr
+                    ? `Location ${af.rentTotalMonthly.toLocaleString()} $/mois · Achat ${af.ownTotalMonthly.toLocaleString()} $/mois (logement et déplacements estimés).`
+                    : `Renting $${af.rentTotalMonthly.toLocaleString()}/mo · Buying $${af.ownTotalMonthly.toLocaleString()}/mo (estimated housing and travel).`}</p>`
+                : ''}`
+            : `<p class="helper-copy spread-note">${spreadNote}</p>`}
         </section>
       `;
+      const sourcesCardHtml = `
+        <section class="explain-card sources-compact">
+          <div class="explain-head-row">
+            <h2 class="explain-title">${isFr ? 'Sources et limites' : 'Sources and limits'}</h2>
+            <button type="button" class="link-btn" data-guide-action="method">${isFr ? 'Sources et méthode par métropole' : 'Metro sources and method'}</button>
+          </div>
+          <p class="helper-copy sources-line"><strong>${isFr ? 'Loyer SCHL' : 'CMHC rent'}</strong> · ${escapeHtml(rentEvidence)} · <strong>${isFr ? 'Valeur du logement' : 'Dwelling value'}</strong> · ${escapeHtml(priceEvidence)}</p>
+          <p class="helper-copy sources-line">${isFr
+            ? 'Les loyers de zone peuvent différer du quartier, les valeurs ne sont pas des annonces et les trajets sont des estimations (StatCan, SCHL, municipalités, écoles, transport).'
+            : 'Zone rents may differ from neighbourhood rents, benchmarks are not listings, and commute times are estimates (StatCan, CMHC, municipalities, schools, transit).'}</p>
+        </section>
+      `;
+      return { explainCardHtml, spreadCardHtml, sourcesCardHtml };
     })();
 
     const affordSectionHtml = af
@@ -1053,8 +1062,10 @@
       </div>
 
       <div class="dossier-tab-panel" data-dtab-panel="overview"${activeTab !== 'overview' ? ' hidden' : ''}>
-        ${explainSectionHtml}
+        ${explainSectionHtml.explainCardHtml}
         ${affordSectionHtml}
+        ${explainSectionHtml.spreadCardHtml}
+        ${explainSectionHtml.sourcesCardHtml}
       </div>
 
       <div class="dossier-tab-panel" data-dtab-panel="scores"${activeTab !== 'scores' ? ' hidden' : ''}>
