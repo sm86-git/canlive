@@ -160,6 +160,7 @@
       case 'housing': {
         const h = n.housing || null;
         const bed = (ctx && ctx.rentBedrooms) || (n.dataPrecision && n.dataPrecision.activeRentBedroom) || '2br';
+        const rentBasis = (ctx && ctx.rentBasis) || (n.dataPrecision && n.dataPrecision.activeRentBasis) || 'vacant';
         const bedLabels = isFr
           ? { studio: 'Studio', '1br': '1 ch.', '2br': '2 ch.', '3br': '3 ch.+' }
           : { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
@@ -203,31 +204,59 @@
           ? `Effort logement (≥30 %) : <strong>${c.renterStressPct ?? '—'} %</strong> locataires, <strong>${c.ownerStressPct ?? '—'} %</strong> propriétaires`
           : `Shelter stress (≥30%): <strong>${c.renterStressPct ?? '—'}%</strong> renters, <strong>${c.ownerStressPct ?? '—'}%</strong> owners`);
 
-        if (h && h.rents) {
+        if (h && (h.vacantRents || h.rents)) {
+          const Scoring = global.CanliveScoring;
           const bKey = bedKeys[bed] || 'br2';
-          const actRent = h.rents[bKey] != null ? h.rents[bKey] : null;
-          const actSt = (h.rentStatus && h.rentStatus[bKey]) || (actRent != null ? 'observed' : 'unavailable');
-          const actQ = h.rentQuality && h.rentQuality[bKey] ? (isFr ? ` (qualité ${h.rentQuality[bKey]})` : ` (quality ${h.rentQuality[bKey]})`) : '';
+          const info = Scoring && typeof Scoring.resolveActiveRentInfo === 'function'
+            ? Scoring.resolveActiveRentInfo(n, bed, rentBasis)
+            : { rent: h.rents ? h.rents[bKey] : null, status: (h.rentStatus && h.rentStatus[bKey]) || 'observed', basis: 'occupied' };
+          const actRent = info.rent;
+          const actSt = info.status;
+          const basisTag = info.basis === 'vacant'
+            ? (isFr ? 'nouveau bail / vacant' : 'new-lease asking')
+            : info.basis === 'condo'
+            ? (isFr ? 'parc condo' : 'condo stock')
+            : (isFr ? 'locataires existants' : 'occupied avg');
+          const qSrc = info.basis === 'vacant' ? h.vacantRentQuality : h.rentQuality;
+          const actQ = qSrc && qSrc[bKey] ? (isFr ? ` (qualité ${qSrc[bKey]})` : ` (quality ${qSrc[bKey]})`) : '';
+          const fbTag = actSt === 'subarea_fallback'
+            ? (isFr ? ' <em>(repli secteur)</em>' : ' <em>(sub-area fallback)</em>')
+            : actSt === 'cma_fallback'
+            ? (isFr ? ' <em>(repli RMR)</em>' : ' <em>(CMA fallback)</em>')
+            : '';
           const vacTxt = h.vacancyPct != null ? (isFr ? ` · Inoccupation <strong>${h.vacancyPct} %</strong>` : ` · Vacancy <strong>${h.vacancyPct}%</strong>`) : '';
           const zoneSummary = Array.isArray(h.rentZones) && h.rentZones.length > 1
             ? h.rentZones.map((z) => `${escapeHtml(z.zone)} (${Math.round(z.weight * 100)}%)`).join(' + ')
             : escapeHtml(h.rentZone);
           const rentDisp = actRent != null
             ? (isFr
-                ? `<strong>${actRent.toLocaleString()} $/mois</strong>${actQ}${actSt === 'cma_fallback' ? ' <em>(repli RMR)</em>' : ''}`
-                : `<strong>$${actRent.toLocaleString()}/mo</strong>${actQ}${actSt === 'cma_fallback' ? ' <em>(CMA fallback)</em>' : ''}`)
+                ? `<strong>${actRent.toLocaleString()} $/mois</strong>${actQ}${fbTag}`
+                : `<strong>$${actRent.toLocaleString()}/mo</strong>${actQ}${fbTag}`)
             : (isFr ? '<strong>Indisponible (SCHL supprimé)</strong>' : '<strong>Unavailable (CMHC suppressed)</strong>');
-          lines.push(`${isFr ? 'SCHL' : 'CMHC'} ${escapeHtml(h.rentPeriod || 'Oct 2026')} <strong>${zoneSummary}</strong> : ${bedLabels[bed] || (isFr ? '2 ch.' : '2BR')} ${rentDisp}${vacTxt}`);
+          lines.push(`${isFr ? 'SCHL' : 'CMHC'} ${escapeHtml(h.rentPeriod || 'Oct 2026')} (${basisTag}) · <strong>${zoneSummary}</strong> : ${bedLabels[bed] || (isFr ? '2 ch.' : '2BR')} ${rentDisp}${vacTxt}`);
           const unitNames = isFr ? ['Studio', '1 ch.', '2 ch.', '3 ch.+'] : ['Studio', '1BR', '2BR', '3BR+'];
-          const parts = ['studio', 'br1', 'br2', 'br3']
-            .map((k, idx) => h.rents[k] != null
-              ? (isFr ? `${unitNames[idx]} ${h.rents[k].toLocaleString()} $` : `${unitNames[idx]} $${h.rents[k].toLocaleString()}`)
-              : `${unitNames[idx]} ${isFr ? 'N/D' : 'N/A'}`);
-          lines.push(`${isFr ? 'Tous les loyers' : 'All unit rents'}: <strong>${parts.join(' · ')}</strong>`);
-          if (h.condoRents && h.condoRents.br2) {
+          const unitSrc = info.basis === 'vacant' && h.vacantRents ? h.vacantRents : (info.basis === 'condo' && h.condoRents ? h.condoRents : h.rents);
+          if (unitSrc) {
+            const parts = ['studio', 'br1', 'br2', 'br3']
+              .map((k, idx) => unitSrc[k] != null
+                ? (isFr ? `${unitNames[idx]} ${unitSrc[k].toLocaleString()} $` : `${unitNames[idx]} $${unitSrc[k].toLocaleString()}`)
+                : `${unitNames[idx]} ${isFr ? 'N/D' : 'N/A'}`);
+            lines.push(`${isFr ? 'Tous les loyers' : 'All unit rents'}: <strong>${parts.join(' · ')}</strong>`);
+          }
+          if (info.basis !== 'occupied' && h.rents && h.rents[bKey] != null) {
             lines.push(isFr
-              ? `Condo locatif moy. (${escapeHtml(h.rentPeriod || 'Oct 2026')}) : 2 ch. <strong>${h.condoRents.br2.toLocaleString()} $/mois</strong>${h.condoRents.br1 ? ` · 1 ch. ${h.condoRents.br1.toLocaleString()} $/mois` : ''}`
-              : `Rental condo apt avg (${escapeHtml(h.rentPeriod || 'Oct 2026')} sub-area): 2BR <strong>$${h.condoRents.br2.toLocaleString()}/mo</strong>${h.condoRents.br1 ? ` · 1BR $${h.condoRents.br1.toLocaleString()}/mo` : ''}`);
+              ? `Locataires existants (moy. occupé ${bedLabels[bed] || '2 ch.'}) : <strong>${h.rents[bKey].toLocaleString()} $/mois</strong>`
+              : `Existing tenants (occupied ${bedLabels[bed] || '2BR'} avg): <strong>$${h.rents[bKey].toLocaleString()}/mo</strong>`);
+          } else if (info.basis === 'occupied' && h.vacantRents && h.vacantRents[bKey] != null) {
+            lines.push(isFr
+              ? `Nouveau bail demandé (vacant ${bedLabels[bed] || '2 ch.'}) : <strong>${h.vacantRents[bKey].toLocaleString()} $/mois</strong>`
+              : `New-lease asking (vacant ${bedLabels[bed] || '2BR'}): <strong>$${h.vacantRents[bKey].toLocaleString()}/mo</strong>`);
+          }
+          if (info.basis !== 'condo' && h.condoRents && h.condoRents.br2) {
+            const cScope = h.condoRentScope === 'subarea' ? (isFr ? 'secteur' : 'sub-area') : (isFr ? 'RMR' : 'CMA');
+            lines.push(isFr
+              ? `Condo locatif moy. (${escapeHtml(h.rentPeriod || 'Oct 2026')}, ${cScope}) : 2 ch. <strong>${h.condoRents.br2.toLocaleString()} $/mois</strong>${h.condoRents.br1 ? ` · 1 ch. ${h.condoRents.br1.toLocaleString()} $/mois` : ''}`
+              : `Rental condo apt avg (${escapeHtml(h.rentPeriod || 'Oct 2026')}, ${cScope}): 2BR <strong>$${h.condoRents.br2.toLocaleString()}/mo</strong>${h.condoRents.br1 ? ` · 1BR $${h.condoRents.br1.toLocaleString()}/mo` : ''}`);
           }
         } else if (c.cmhcRent2Br2025) {
           lines.push(isFr
@@ -667,11 +696,15 @@
         ? (isFr ? `Unifamilial/rangée dominant (${c.freeholdPct} %) ; type structural seulement.` : `Ground-oriented dominant (${c.freeholdPct}% detached/semi/row); structural type only.`)
         : (isFr ? `Parc mixte (${c.freeholdPct} % maison / ${c.apartmentPct} % immeuble).` : `Mixed structural stock (${c.freeholdPct}% ground-oriented / ${c.apartmentPct}% multi-unit apt).`));
     const bed = ctx.rentBedrooms || '2br';
+    const rentBasis = ctx.rentBasis || (n.dataPrecision && n.dataPrecision.activeRentBasis) || 'vacant';
     const bedLblMap = isFr
       ? { studio: 'Studio', '1br': '1 ch.', '2br': '2 ch.', '3br': '3 ch.+' }
       : { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
     const bedKeyMap = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' };
-    const activeRent = h && h.rents ? (h.rents[bedKeyMap[bed] || 'br2'] != null ? h.rents[bedKeyMap[bed] || 'br2'] : null) : (bed === '2br' ? c.cmhcRent2Br2025 : null);
+    const activeRentInfo = S && typeof S.resolveActiveRentInfo === 'function'
+      ? S.resolveActiveRentInfo(n, bed, rentBasis)
+      : { rent: (h && h.rents ? h.rents[bedKeyMap[bed] || 'br2'] : null), status: 'observed', basis: 'occupied' };
+    const activeRent = activeRentInfo.rent;
 
     const anc = ctx.activeCommuteAnchor || { id: 'union', short: 'Downtown' };
     const modeTag = n.commute && n.commute.method === 'osm_road_network'
@@ -772,12 +805,19 @@
         ? h.rentZones.map((z) => `${z.zone} (${Math.round(z.weight * 100)}%)`).join(' + ')
         : (h && h.rentZone) || null;
       const rentPeriod = h && h.rentPeriod;
-      const rentStatus = h && h.rentStatus && h.rentStatus[bedKeyMap[bed] || 'br2'];
+      const rentStatus = activeRentInfo.status;
+      const basisWord = activeRentInfo.basis === 'vacant'
+        ? (isFr ? 'nouveau bail / vacant' : 'vacant asking')
+        : activeRentInfo.basis === 'condo'
+        ? (isFr ? 'condo locatif' : 'condo stock')
+        : (isFr ? 'occupé moy.' : 'occupied avg');
       const rentEvidence = [
         rentZones || (isFr ? 'Zone non précisée' : 'Zone unspecified'),
         rentPeriod || (isFr ? 'Période non précisée' : 'Period unspecified'),
-        ...(h && h.usedFallbackPeriod && h.fallbackPeriod
+        basisWord,
+        ...(h && h.usedFallbackPeriod && h.fallbackPeriod && activeRentInfo.basis === 'occupied'
           ? [(isFr ? 'Certaines données peuvent dater de ' : 'Some inputs may be from ') + h.fallbackPeriod] : []),
+        ...(rentStatus === 'subarea_fallback' ? [isFr ? 'Repli secteur' : 'Sub-area fallback'] : []),
         ...(rentStatus === 'cma_fallback' ? [isFr ? 'Repli RMR' : 'CMA fallback'] : [])
       ].join(' · ');
       const priceScope = h && h.dwellingValueScope;
@@ -857,13 +897,23 @@
                 ? (isFr ? `+${af.leftoverMonthly.toLocaleString()} $/mois rest.` : `+$${af.leftoverMonthly.toLocaleString()}/mo left`)
                 : (isFr ? `−${Math.abs(af.leftoverMonthly).toLocaleString()} $/mois déficit` : `−$${Math.abs(af.leftoverMonthly).toLocaleString()}/mo shortfall`))
             : (isFr ? 'Total indisponible' : 'Total unavailable');
+          const basisShort = af.rentBasis === 'vacant'
+            ? L('basisVacant').toLowerCase()
+            : af.rentBasis === 'condo'
+            ? L('basisCondo').toLowerCase()
+            : L('basisOccupied').toLowerCase();
           const modeTitle = af.activeIsRent
-            ? (isFr ? `Location (${escapeHtml(bedLblMap[bed] || '2 ch.')} SCHL)` : `Renting (${escapeHtml(bedLblMap[bed] || '2BR')} CMHC)`)
+            ? (isFr ? `Location (${escapeHtml(bedLblMap[bed] || '2 ch.')} · ${escapeHtml(basisShort)})` : `Renting (${escapeHtml(bedLblMap[bed] || '2BR')} · ${escapeHtml(basisShort)})`)
             : (ctx.housingMode === 'condo' && c.medianApartmentValue != null
                 ? L('buyingCondo')
                 : ctx.housingMode === 'freehold' && c.medianGroundOrientedValue != null
                   ? (isFr ? 'Maison ou logement en rangée' : 'Ground-oriented home')
                   : (isFr ? 'Valeur médiane de tous les logements' : 'All-home purchase benchmark'));
+          const rentCaveatKey = af.rentBasis === 'occupied'
+            ? 'cmhcOccupiedCaveat'
+            : af.rentBasis === 'condo'
+            ? 'cmhcCondoCaveat'
+            : 'cmhcAvgCaveat';
           const commLineLabel = I ? I.localizeCommuteLabel(af.commute, lang) : af.commute.label;
           const commLineVal = af.commuteMonthly != null
             ? (isFr ? `${af.commuteMonthly.toLocaleString()} $/mois` : `$${af.commuteMonthly.toLocaleString()}/mo`)
@@ -937,7 +987,7 @@
                 <span>${escapeHtml(L('rentHere'))} : <strong>${rentTotStr}</strong> · ${escapeHtml(L('ownHere'))} : <strong>${ownTotStr}</strong> · ${escapeHtml(L('grossShare'))} : <strong>${af.grossSharePct != null ? af.grossSharePct + '%' : (isFr ? 'N/D' : 'N/A')}</strong></span>
                 <button type="button" class="link-btn" id="dossier-budget-btn">${escapeHtml(L('adjustBudgetCta'))}</button>
               </div>
-              <div class="afford-disclaimer">${escapeHtml(L('cmhcAvgCaveat'))} ${escapeHtml(L('affordDisclaimer'))}</div>
+              <div class="afford-disclaimer">${escapeHtml(L(rentCaveatKey))} ${escapeHtml(L('affordDisclaimer'))}</div>
             </section>
           `;
         })()
@@ -1174,7 +1224,7 @@
             ${isFr ? `Moy. janv. ${cl.janMeanC} °C · ${cl.janSnowDays} j neige/janv.` : `Jan mean ${cl.janMeanC}°C · ${cl.janSnowDays} snow days/Jan`} (${escapeHtml(cl.stationName)})
           </div>
           <div class="reality-card">
-            <strong>${isFr ? `Loyer SCHL ${escapeHtml(bedLblMap[bed] || '2 ch.')} (${escapeHtml((h && h.rentPeriod) || 'Oct 2026')})` : `${escapeHtml((h && h.rentPeriod) || 'Oct 2026')} CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} Rent`}</strong>
+            <strong>${isFr ? `Loyer SCHL ${escapeHtml(bedLblMap[bed] || '2 ch.')} (${activeRentInfo.basis === 'vacant' ? 'demandé' : activeRentInfo.basis === 'condo' ? 'condo' : 'occupé'}, ${escapeHtml((h && h.rentPeriod) || 'Oct 2026')})` : `${escapeHtml((h && h.rentPeriod) || 'Oct 2026')} CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} Rent (${activeRentInfo.basis === 'vacant' ? 'asking' : activeRentInfo.basis === 'condo' ? 'condo' : 'occupied'})`}</strong>
             ${activeRent ? (isFr ? `${activeRent.toLocaleString()} $/mois` : '$' + activeRent.toLocaleString() + '/mo') : (isFr ? 'N/D' : 'N/A')}${h && h.rentZone ? ` · ${escapeHtml(h.rentZone)}` : ''}
           </div>
           <div class="reality-card">
@@ -1271,18 +1321,32 @@
         win: winnerIdx(items.map((n) => n.census.renterStressPct), true, 3)
       },
       {
-        label: isFr ? `Loyer SCHL ${rentPeriod} (${bedLbl})` : `CMHC ${rentPeriod} ${bedLbl} Rent`,
+        label: (() => {
+          const rb = ctx.rentBasis || 'vacant';
+          const rbTag = rb === 'vacant'
+            ? (isFr ? 'demandé' : 'asking')
+            : rb === 'condo'
+            ? 'condo'
+            : (isFr ? 'occupé' : 'occupied');
+          return isFr ? `Loyer SCHL ${rentPeriod} (${bedLbl} · ${rbTag})` : `CMHC ${rentPeriod} ${bedLbl} Rent (${rbTag})`;
+        })(),
         fmt: (n) => {
           const h = n.housing || null;
-          const bedKey = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' }[ctx.rentBedrooms || '2br'] || 'br2';
-          const rent = h && h.rents ? (h.rents[bedKey] != null ? h.rents[bedKey] : null) : (bedKey === 'br2' ? n.census.cmhcRent2Br2025 : null);
+          const Scoring = global.CanliveScoring;
+          const rb = ctx.rentBasis || 'vacant';
+          const info = Scoring && typeof Scoring.resolveActiveRentInfo === 'function'
+            ? Scoring.resolveActiveRentInfo(n, ctx.rentBedrooms || '2br', rb)
+            : { rent: (h && h.rents ? h.rents.br2 : n.census.cmhcRent2Br2025), status: 'observed' };
+          const rent = info.rent;
           const vac = h && h.vacancyPct != null ? ` · ${h.vacancyPct}% ${isFr ? 'inocc.' : 'vac.'}` : '';
           return `<strong>${rent != null ? (isFr ? `${rent.toLocaleString()} $/mois` : `$${rent.toLocaleString()}/mo`) : escapeHtml(L('suppressedNA'))}</strong>${vac}<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml((h && h.rentZone) || (isFr ? 'Régional' : 'Regional'))}</span>`;
         },
         win: winnerIdx(items.map((n) => {
-          const h = n.housing || null;
-          const bedKey = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' }[ctx.rentBedrooms || '2br'] || 'br2';
-          return h && h.rents ? (h.rents[bedKey] != null ? h.rents[bedKey] : null) : (bedKey === 'br2' ? n.census.cmhcRent2Br2025 : null);
+          const Scoring = global.CanliveScoring;
+          const rb = ctx.rentBasis || 'vacant';
+          return Scoring && typeof Scoring.resolveActiveRent === 'function'
+            ? Scoring.resolveActiveRent(n, ctx.rentBedrooms || '2br', rb)
+            : null;
         }), true, 50)
       },
       {

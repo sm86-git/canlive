@@ -38,6 +38,7 @@
     compareIds: [],
     housingMode: 'all',
     rentBedrooms: '2br',
+    rentBasis: 'vacant',
     commuteMode: 'transit',
     routingMatrix: null,
     commuteAnchorId: 'union',
@@ -181,6 +182,7 @@
     state.region = parsed.region;
     state.housingMode = parsed.housingMode;
     state.rentBedrooms = parsed.rentBedrooms || '2br';
+    state.rentBasis = parsed.rentBasis || 'vacant';
     state.commuteMode = parsed.commuteMode || 'transit';
     state.commuteAnchorId = parsed.commuteAnchorId;
     state.commuteAnchor2Id = parsed.commuteAnchor2Id || null;
@@ -306,8 +308,9 @@
     const bedLabels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
     const modeLabels = { rent: tr('modeRent'), condo: tr('modeCondo'), freehold: tr('modeFreehold') };
     if (state.housingMode !== 'all') {
+      const basisShort = state.rentBasis === 'occupied' ? ` · ${tr('basisOccupied')}` : (state.rentBasis === 'condo' ? ` · ${tr('basisCondo')}` : '');
       const lbl = state.housingMode === 'rent'
-        ? `${modeLabels.rent} · ${bedLabels[state.rentBedrooms] || '2BR'}`
+        ? `${modeLabels.rent} · ${bedLabels[state.rentBedrooms] || '2BR'}${basisShort}`
         : (modeLabels[state.housingMode] || state.housingMode);
       chips.push({ key: 'housing', label: lbl });
     }
@@ -372,6 +375,8 @@
     const isFr = state.lang === 'fr';
     const rentRow = $('rent-unit-row');
     if (rentRow) rentRow.hidden = state.housingMode !== 'rent';
+    const basisRow = $('rent-basis-row');
+    if (basisRow) basisRow.hidden = state.housingMode !== 'rent';
 
     // Pill 1: Housing
     const bedLabels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
@@ -379,8 +384,9 @@
     const hBtn = $('btn-pop-housing');
     const hLbl = $('fp-housing-label');
     if (hLbl) {
+      const basisShort = state.rentBasis === 'occupied' ? ` · ${tr('basisOccupied')}` : (state.rentBasis === 'condo' ? ` · ${tr('basisCondo')}` : '');
       hLbl.textContent = state.housingMode === 'rent'
-        ? `${modeLabels.rent} · ${bedLabels[state.rentBedrooms] || '2BR'}`
+        ? `${modeLabels.rent} · ${bedLabels[state.rentBedrooms] || '2BR'}${basisShort}`
         : (modeLabels[state.housingMode] || tr('modeAll'));
     }
     if (hBtn) hBtn.classList.toggle('is-active', state.housingMode !== 'all');
@@ -1213,6 +1219,7 @@
       compareIds: state.compareIds,
       selectedId: state.selectedId,
       rentBedrooms: state.rentBedrooms,
+      rentBasis: state.rentBasis,
       housingMode: state.housingMode,
       mapLayer: state.mapLayer,
       budgetCustomized: state.budgetCustomized
@@ -1256,6 +1263,7 @@
       ...G.rank(state.scored, n),
       housingMode: state.housingMode,
       rentBedrooms: state.rentBedrooms,
+      rentBasis: state.rentBasis,
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
       dimensions: state.dimensions,
@@ -1413,6 +1421,9 @@
     });
     document.querySelectorAll('#rent-bedrooms-bar .seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.bedrooms === state.rentBedrooms);
+    });
+    document.querySelectorAll('#rent-basis-bar .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.rbasis === state.rentBasis);
     });
     document.querySelectorAll('#commute-mode-bar .seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.cmode === state.commuteMode);
@@ -1599,6 +1610,7 @@
             metroId,
             housingMode: state.housingMode,
             rentBedrooms: state.rentBedrooms,
+            rentBasis: state.rentBasis,
             commuteMode: state.commuteMode,
             routingMatrix: state.routingMatrix,
             commuteAnchor: useAnchor,
@@ -1630,6 +1642,7 @@
               metroId,
               housingMode: state.housingMode,
               rentBedrooms: state.rentBedrooms,
+              rentBasis: state.rentBasis,
               commuteMode: state.commuteMode,
               routingMatrix: cached.routing || null,
               commuteAnchor: mAnchors[0],
@@ -1658,7 +1671,8 @@
       compareBasis: state.compareBasis || 'downtown',
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
-      rentBedrooms: state.rentBedrooms
+      rentBedrooms: state.rentBedrooms,
+      rentBasis: state.rentBasis
     });
   }
 
@@ -1780,6 +1794,7 @@
       metroId: state.metroId,
       housingMode: state.housingMode,
       rentBedrooms: state.rentBedrooms,
+      rentBasis: state.rentBasis,
       commuteMode: state.commuteMode,
       routingMatrix: state.routingMatrix,
       commuteAnchor: getActiveCommuteAnchor(),
@@ -1842,6 +1857,7 @@
       metroId: state.metroId,
       housingMode: matcherDraft.housingMode,
       rentBedrooms: state.rentBedrooms,
+      rentBasis: state.rentBasis,
       commuteMode: state.commuteMode,
       routingMatrix: state.routingMatrix,
       commuteAnchor: getActiveCommuteAnchor(),
@@ -2164,6 +2180,7 @@
       clearAllBtn.addEventListener('click', () => {
         state.housingMode = 'all';
         state.rentBedrooms = '2br';
+        state.rentBasis = 'vacant';
         state.region = 'ALL';
         state.search = '';
         state.commuteMode = 'transit';
@@ -2281,6 +2298,19 @@
         recomputeAndRender();
         const labels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
         showToast(state.lang === 'fr' ? `Logement SCHL : ${labels[state.rentBedrooms] || state.rentBedrooms}` : `CMHC rent unit: ${labels[state.rentBedrooms] || state.rentBedrooms}`);
+      });
+    }
+
+    const rbBar = $('rent-basis-bar');
+    if (rbBar) {
+      rbBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rbasis]');
+        if (!btn) return;
+        state.rentBasis = btn.dataset.rbasis;
+        renderControls();
+        recomputeAndRender();
+        const labels = { vacant: tr('basisVacant'), occupied: tr('basisOccupied'), condo: tr('basisCondo') };
+        showToast(state.lang === 'fr' ? `Type de loyer : ${labels[state.rentBasis] || state.rentBasis}` : `Rent type: ${labels[state.rentBasis] || state.rentBasis}`);
       });
     }
 

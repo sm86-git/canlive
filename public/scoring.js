@@ -136,6 +136,7 @@
         driveKm,
         transfers: entry.tx != null ? entry.tx : null,
         agencies: Array.isArray(entry.ag) ? entry.ag : [],
+        goCashFare: entry.gf != null ? entry.gf : null,
         anchorShort: ref.short || (isDefault ? 'Downtown' : ref.label),
         anchorLabel: ref.label || 'Downtown Core'
       };
@@ -201,31 +202,59 @@
     '3br': 'br3'
   };
 
-  function resolveActiveRentInfo(n, rentBedrooms) {
+  const VALID_RENT_BASES = new Set(['vacant', 'occupied', 'condo']);
+
+  function resolveActiveRentInfo(n, rentBedrooms, rentBasis = 'vacant') {
     const c = (n && n.census) || {};
     const h = (n && n.housing) || null;
     const bed = Object.prototype.hasOwnProperty.call(RENT_KEY_BY_BEDROOM, rentBedrooms) ? rentBedrooms : '2br';
+    const basis = VALID_RENT_BASES.has(rentBasis) ? rentBasis : 'vacant';
     const key = RENT_KEY_BY_BEDROOM[bed];
-    if (h && h.rents) {
-      if (h.rents[key] != null) {
-        return {
-          rent: h.rents[key],
-          status: (h.rentStatus && h.rentStatus[key]) || 'observed',
-          bedroom: bed
-        };
+    if (h) {
+      if (basis === 'condo') {
+        if (h.condoRents && h.condoRents[key] != null) {
+          return {
+            rent: h.condoRents[key],
+            status: h.condoRentScope === 'subarea' ? 'observed' : 'cma_fallback',
+            bedroom: bed,
+            basis: 'condo'
+          };
+        }
+        return { rent: null, status: 'unavailable', bedroom: bed, basis: 'condo' };
       }
-      // Strict per-bedroom semantics: NEVER silently substitute br2 for suppressed studio/br3
-      return { rent: null, status: 'unavailable', bedroom: bed };
+      if (basis === 'vacant' && h.vacantRents) {
+        if (h.vacantRents[key] != null) {
+          return {
+            rent: h.vacantRents[key],
+            status: (h.vacantRentStatus && h.vacantRentStatus[key]) || 'observed',
+            bedroom: bed,
+            basis: 'vacant'
+          };
+        }
+        return { rent: null, status: 'unavailable', bedroom: bed, basis: 'vacant' };
+      }
+      if (h.rents) {
+        if (h.rents[key] != null) {
+          return {
+            rent: h.rents[key],
+            status: (h.rentStatus && h.rentStatus[key]) || 'observed',
+            bedroom: bed,
+            basis: 'occupied'
+          };
+        }
+        // Strict per-bedroom semantics: NEVER silently substitute br2 for suppressed studio/br3
+        return { rent: null, status: 'unavailable', bedroom: bed, basis: 'occupied' };
+      }
     }
     // Legacy synthetic/unit-test objects without n.housing (2BR only)
     if (bed === '2br' && c.cmhcRent2Br2025 != null) {
-      return { rent: c.cmhcRent2Br2025, status: 'observed', bedroom: bed };
+      return { rent: c.cmhcRent2Br2025, status: 'observed', bedroom: bed, basis: 'occupied' };
     }
-    return { rent: null, status: 'unavailable', bedroom: bed };
+    return { rent: null, status: 'unavailable', bedroom: bed, basis };
   }
 
-  function resolveActiveRent(n, rentBedrooms) {
-    return resolveActiveRentInfo(n, rentBedrooms).rent;
+  function resolveActiveRent(n, rentBedrooms, rentBasis = 'vacant') {
+    return resolveActiveRentInfo(n, rentBedrooms, rentBasis).rent;
   }
 
   function computeDimensionScores(n, options = {}) {
@@ -242,6 +271,7 @@
     const rentBedrooms = Object.prototype.hasOwnProperty.call(RENT_BEDROOM_ANCHORS, options.rentBedrooms)
       ? options.rentBedrooms
       : '2br';
+    const rentBasis = VALID_RENT_BASES.has(options.rentBasis) ? options.rentBasis : 'vacant';
     const commute = computeCommuteEstimate(n, options.commuteAnchor, options);
     const hasDistinctAnchor2 = Boolean(
       options.budget &&
@@ -273,7 +303,7 @@
       17.0,
       true
     );
-    const activeRentInfo = resolveActiveRentInfo(n, rentBedrooms);
+    const activeRentInfo = resolveActiveRentInfo(n, rentBedrooms, rentBasis);
     const activeRent = activeRentInfo.rent;
     const [rentLow, rentHigh] = RENT_BEDROOM_ANCHORS[rentBedrooms];
     const rentScore = anchor(activeRent, rentLow, rentHigh, true);
@@ -428,6 +458,7 @@
       activeRent,
       activeRentStatus: activeRentInfo.status,
       activeRentBedroom: rentBedrooms,
+      activeRentBasis: activeRentInfo.basis,
       rentGeoMethod: (h && h.rentGeoMethod) || null,
       commute: commute.method,
       commuteMode: commute.effectiveMode,

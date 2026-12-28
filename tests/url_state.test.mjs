@@ -268,8 +268,17 @@ test('v2.3 od=, a2=, and cb= parameters round-trip cleanly, omit defaults, and r
   assert.equal(parsed.commuteAnchor2Id, 'pearson');
   assert.equal(parsed.compareBasis, 'remote');
 
-  const bad = U.parseUrlState('?od=9&a2=nonexistent&cb=mars', ctx);
+  const bad = U.parseUrlState('?od=9&a2=nonexistent&cb=mars&rb=bogus', ctx);
   assert.equal(bad.budget.officeDays, 5);
   assert.equal(bad.commuteAnchor2Id, null);
   assert.equal(bad.compareBasis, 'downtown');
+  assert.equal(bad.rentBasis, 'vacant');
+
+  const occUrl = U.serializeUrlState(
+    { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, rentBasis: 'occupied' },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(occUrl.includes('rb=occupied'), `expected rb=occupied in ${occUrl}`);
+  assert.equal(U.parseUrlState(new URL(occUrl).search, ctx).rentBasis, 'occupied');
+  assert.equal(U.parseUrlState('?rb=condo', ctx).rentBasis, 'condo');
 });

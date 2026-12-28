@@ -258,6 +258,29 @@
     return Math.round(loan * rate);
   }
 
+  const VALID_RENT_BASES = new Set(['vacant', 'occupied', 'condo']);
+
+  /**
+   * Official Metrolinx GO Transit PRESTO monthly fare with loyalty tiers & One Fare ($0 local transfer):
+   *   - Trips  1–35: 15.7% off cash single adult fare (x 0.843)
+   *   - Trips 36–40: 88.3% off cash single adult fare (x 0.117)
+   *   - Trips 41+  : 100% off ($0.00 monthly cap)
+   */
+  function computeGoPrestoMonthlyCost(cashFare, tripsPerMonth = 42) {
+    const cf = Number(cashFare);
+    const trips = Math.max(0, Math.round(Number(tripsPerMonth) || 0));
+    if (!Number.isFinite(cf) || cf <= 0 || trips <= 0) {
+      return { monthly: 0, prestoSingle: 0, fullCapMonthly: 0, trips: 0 };
+    }
+    const prestoSingle = Math.round(cf * (1 - 0.157) * 100) / 100;
+    const tier2Single = Math.round(cf * (1 - 0.883) * 100) / 100;
+    const t1 = Math.min(trips, 35);
+    const t2 = Math.max(0, Math.min(trips, 40) - 35);
+    const monthly = Math.round(t1 * prestoSingle + t2 * tier2Single);
+    const fullCapMonthly = Math.round(35 * prestoSingle + 5 * tier2Single);
+    return { monthly, prestoSingle, fullCapMonthly, trips };
+  }
+
   function singleTransitPassPrice(cm, passCfg, metroId) {
     const agencies = Array.isArray(cm.agencies) ? cm.agencies : [];
     const distKm = Number.isFinite(cm.distKm) ? cm.distKm : 10;
@@ -299,6 +322,21 @@
         fuelMaint,
         parking,
         vehicleFixed
+      };
+    }
+    const agencies = Array.isArray(cm.agencies) ? cm.agencies : [];
+    if ((metroId === 'gta' || metroId === 'hamilton') && agencies.includes('GO') && Number.isFinite(cm.goCashFare) && cm.goCashFare > 0) {
+      const trips = Math.round(2 * workdays);
+      const go = computeGoPrestoMonthlyCost(cm.goCashFare, trips);
+      return {
+        available: true,
+        mode: 'transit',
+        monthly: go.monthly,
+        fullPass: go.fullCapMonthly,
+        payPerRide: go.monthly < go.fullCapMonthly,
+        fareSource: 'gtfs_go_presto',
+        goCashFare: cm.goCashFare,
+        goPrestoSingle: go.prestoSingle
       };
     }
     const fullPass = singleTransitPassPrice(cm, passCfg, metroId);
@@ -407,15 +445,22 @@
     }
 
     const singlePass = c1.monthly;
+    const isGoPresto = c1.fareSource === 'gtfs_go_presto';
     const daySuffix = days < 5 ? (c1.payPerRide ? ` · ${days}d/wk pay/ride` : ` · ${days}d/wk`) : '';
+    const baseLabel = isGoPresto
+      ? (nComm === 2 ? `GO PRESTO ($${singlePass} × 2)` : `GO PRESTO ($${singlePass})`)
+      : (nComm === 2 ? `Transit pass ($${singlePass} × 2)` : `Transit pass ($${singlePass})`);
     return {
       monthly: singlePass * nComm,
       available: true,
       mode: 'transit',
-      label: (nComm === 2 ? `Transit pass ($${singlePass} × 2)` : `Transit pass ($${singlePass})`) + daySuffix,
+      label: baseLabel + daySuffix,
       breakdown: {
         singlePass,
         fullPass: c1.fullPass,
+        fareSource: c1.fareSource || 'published_pass',
+        goCashFare: c1.goCashFare || null,
+        goPrestoSingle: c1.goPrestoSingle || null,
         commuters: nComm,
         officeDays: days,
         payPerRide: c1.payPerRide,
@@ -497,6 +542,7 @@
     const rentBedrooms = Object.prototype.hasOwnProperty.call(RENT_KEY_BY_BEDROOM, options.rentBedrooms)
       ? options.rentBedrooms
       : '2br';
+    const rentBasis = VALID_RENT_BASES.has(options.rentBasis) ? options.rentBasis : 'vacant';
     const metroId = PROVINCE_BY_METRO[options.metroId] ? options.metroId : 'gta';
     const province = PROVINCE_BY_METRO[metroId] || 'ON';
 
@@ -506,17 +552,34 @@
     const netMonthly = estimateMonthlyNetIncome(budget.grossIncome, province, budget.earners);
     const commuteCost = computeCommuteMonthlyCost(commute, metroId, budget.commuters, budget.officeDays, options.commute2 || null);
 
-    // 1. Rent scenario (strict per-bedroom lookup — NEVER silently substitute 2BR for suppressed Studio/3BR+)
+    // 1. Rent scenario (strict per-bedroom & rent-basis lookup — NEVER silently substitute 2BR or occupied-as-vacant)
     const bKey = RENT_KEY_BY_BEDROOM[rentBedrooms] || 'br2';
     const bedLabelMap = { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
     let monthlyRent = null;
     let rentStatus = 'unavailable';
-    if (h && h.rents) {
-      if (h.rents[bKey] != null) {
-        monthlyRent = Math.round(h.rents[bKey]);
-        rentStatus = (h.rentStatus && h.rentStatus[bKey]) || 'observed';
+    let actualRentBasis = rentBasis;
+    if (h) {
+      if (rentBasis === 'condo') {
+        actualRentBasis = 'condo';
+        if (h.condoRents && h.condoRents[bKey] != null) {
+          monthlyRent = Math.round(h.condoRents[bKey]);
+          rentStatus = h.condoRentScope === 'subarea' ? 'observed' : 'cma_fallback';
+        }
+      } else if (rentBasis === 'vacant' && h.vacantRents) {
+        actualRentBasis = 'vacant';
+        if (h.vacantRents[bKey] != null) {
+          monthlyRent = Math.round(h.vacantRents[bKey]);
+          rentStatus = (h.vacantRentStatus && h.vacantRentStatus[bKey]) || 'observed';
+        }
+      } else if (h.rents) {
+        actualRentBasis = 'occupied';
+        if (h.rents[bKey] != null) {
+          monthlyRent = Math.round(h.rents[bKey]);
+          rentStatus = (h.rentStatus && h.rentStatus[bKey]) || 'observed';
+        }
       }
     } else if (rentBedrooms === '2br' && c.cmhcRent2Br2025 != null) {
+      actualRentBasis = 'occupied';
       monthlyRent = Math.round(c.cmhcRent2Br2025);
       rentStatus = 'observed';
     }
@@ -640,6 +703,7 @@
       status,
       unavailableReason,
       rentStatus,
+      rentBasis: actualRentBasis,
       rentAvailable,
       ownAvailable,
       rentTotalMonthly,
@@ -648,7 +712,8 @@
         monthlyRent,
         utilities: rentUtilities,
         totalHousing: rentHousingMonthly,
-        status: rentStatus
+        status: rentStatus,
+        basis: actualRentBasis
       },
       own: {
         price,
@@ -722,6 +787,7 @@
     canadianMonthlyMortgage,
     minimumCanadianDownPayment,
     cmhcInsurancePremium,
+    computeGoPrestoMonthlyCost,
     estimateMonthlyNetIncome,
     computeCommuteMonthlyCost,
     computeSensitivity,

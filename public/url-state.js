@@ -75,6 +75,7 @@
       region: 'ALL',
       housingMode: 'all',
       rentBedrooms: '2br',
+      rentBasis: 'vacant',
       commuteMode: 'transit',
       commuteAnchorId: defaultAnchorId,
       commuteAnchor2Id: null,
@@ -156,6 +157,11 @@
     const beds = params.get('b');
     if (beds && ['studio', '1br', '2br', '3br'].includes(beds)) {
       result.rentBedrooms = beds;
+    }
+
+    const rbasis = params.get('rb');
+    if (rbasis && ['vacant', 'occupied', 'condo'].includes(rbasis)) {
+      result.rentBasis = rbasis;
     }
 
     const cmode = params.get('cm');
@@ -312,6 +318,9 @@
     if (state.region && state.region !== 'ALL') params.set('r', state.region);
     if (state.housingMode && state.housingMode !== 'all') params.set('h', state.housingMode);
     if (state.rentBedrooms && state.rentBedrooms !== '2br') params.set('b', state.rentBedrooms);
+    if (state.rentBasis && state.rentBasis !== 'vacant' && ['occupied', 'condo'].includes(state.rentBasis)) {
+      params.set('rb', state.rentBasis);
+    }
     if (state.commuteMode && state.commuteMode !== 'transit') params.set('cm', state.commuteMode);
     if (state.commuteAnchorId === 'custom' && state.customAnchor) {
       params.set('a', state.customAnchor.id);

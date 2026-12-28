@@ -83,6 +83,14 @@
               <button type="button" class="seg-btn" data-bedrooms="3br" data-i18n="bed3br">3BR+</button>
             </div>
           </div>
+          <div class="mode-row" id="rent-basis-row" hidden>
+            <span class="mode-label" data-i18n="rentBasisLabel">Rent Type</span>
+            <div class="segmented-ctrl seg-3" id="rent-basis-bar" role="group" aria-label="CMHC rent basis">
+              <button type="button" class="seg-btn active" data-rbasis="vacant" data-i18n="basisVacant" title="CMHC Table 1.1.9 vacant asking rent for new leases">New lease</button>
+              <button type="button" class="seg-btn" data-rbasis="occupied" data-i18n="basisOccupied" title="CMHC Table 1.1.2 occupied average for existing tenants">Existing</button>
+              <button type="button" class="seg-btn" data-rbasis="condo" data-i18n="basisCondo" title="CMHC Table 4.1.2 condo apartment rental stock">Condo</button>
+            </div>
+          </div>
         </div>
         <div class="pop-footer">
           <button type="button" class="btn btn-primary pop-done-btn" data-close-pop data-pop-done>Show areas</button>

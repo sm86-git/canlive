@@ -366,5 +366,52 @@ class TestV24CtPricesHelpers(unittest.TestCase):
         self.assertEqual(assessed['housing']['dwellingValueScope'], 'neighbourhood_assessment_2026')
 
 
+class TestV25VacantRentAndGoFares(unittest.TestCase):
+    def test_detect_cmhc_vacant_cols_ignores_title_row_mentioning_vacant_occupied(self):
+        rows = [
+            {0: '1.1.9 Private Apartment Average Rents ($) of Vacant and Occupied Units by Zone - Test CMA'},
+            {0: 'Y/N: Are vacant units higher than occupied units?'},
+            {1: 'Studio', 6: '1 Bedroom', 11: '2 Bedroom', 16: '3 Bedroom +'},
+            {0: 'Zone', 1: 'Vacant Units', 3: 'Occupied Units', 6: 'Vacant Units', 8: 'Occupied Units', 11: 'Vacant Units', 13: 'Occupied Units', 16: 'Vacant Units', 18: 'Occupied Units'},
+        ]
+        cols = v12_mod._detect_cmhc_vacant_cols(rows)
+        self.assertEqual(cols['studio'], (1, 2, 3, 4))
+        self.assertEqual(cols['br2'], (11, 12, 13, 14))
+        self.assertEqual(cols['br3'], (16, 17, 18, 19))
+
+    def test_parse_zone_range_groups_orders_narrowest_first(self):
+        vac = {
+            'Zone 15 - North York (Southwest)': {'vacant': {}},
+            'City of Toronto (Zones 1-17)': {'vacant': {'br2': 2445}},
+            'North York (Zones 13-17)': {'vacant': {'br2': 2088}},
+            'North-Shore (Zones 25-29, 39)': {'vacant': {'br2': 1924}},
+        }
+        groups = v21_mod._parse_zone_range_groups(vac)
+        self.assertEqual(groups[0][1], 'North York (Zones 13-17)')
+        self.assertIn(15, groups[0][0])
+        self.assertEqual(groups[1][1], 'North-Shore (Zones 25-29, 39)')
+        self.assertIn(39, groups[1][0])
+        self.assertEqual(groups[2][1], 'City of Toronto (Zones 1-17)')
+
+    def test_reverse_csa_tracks_go_boarding_and_alighting_fare_zones(self):
+        # MiWay bus -> GO Port Credit (z=10) -> GO Mimico (z=79) -> GO Union (z=02)
+        conns = [
+            (470, 480, 'MiWay:B1', 'MiWay:B2', 'MiWay:t1', 'MiWay'),
+            (486, 496, 'GO:PC', 'GO:MI', 'GO:train1', 'GO'),
+            (497, 510, 'GO:MI', 'GO:UN', 'GO:train1', 'GO'),
+        ]
+        conns.sort(key=lambda x: x[0], reverse=True)
+        incoming = {'GO:PC': [('MiWay:B2', 5)]}
+        dest = [('GO:UN', 3)]
+        go_zones = {'GO:PC': '10', 'GO:MI': '79', 'GO:UN': '02'}
+        reached = v13_mod.route_reverse_csa(conns, incoming, dest, target_arr_min=525, go_stop_zones=go_zones)
+        self.assertIn('MiWay:B1', reached)
+        dep, tx, ags, first_gz, last_gz = reached['MiWay:B1']
+        self.assertEqual(dep, 470)
+        self.assertEqual(tx, 1)
+        self.assertEqual(ags, frozenset({'MiWay', 'GO'}))
+        self.assertEqual((first_gz, last_gz), ('10', '02'))
+
+
 if __name__ == '__main__':
     unittest.main()

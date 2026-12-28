@@ -168,18 +168,29 @@ test('v2.1 affordability returns insufficient_evidence for no-transit-route, sup
   assert.equal(dunRes.affordability.totalMonthly, null);
   assert.equal(dunRes.affordability.status, 'insufficient_evidence');
 
-  // 2. Suppressed 3BR+ rent (never substitutes 2BR)
+  // 2. Suppressed 3BR+ occupied rent (never substitutes 2BR) & suppressed condo Studio
   const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
   const sup3 = gta.find((n) => n.housing && n.housing.rents && n.housing.rents.br3 === null);
   const supRes = A.computeHouseholdCost(sup3, { effectiveMode: 'transit', status: 'routed', distKm: 10 }, {
     metroId: 'gta',
     housingMode: 'rent',
     rentBedrooms: '3br',
+    rentBasis: 'occupied',
     budget: A.DEFAULT_BUDGET
   });
   assert.equal(supRes.rent.monthlyRent, null);
   assert.equal(supRes.totalMonthly, null);
   assert.equal(supRes.status, 'insufficient_evidence');
+
+  const supCondoStudio = A.computeHouseholdCost(sup3, { effectiveMode: 'transit', status: 'routed', distKm: 10 }, {
+    metroId: 'gta',
+    housingMode: 'rent',
+    rentBedrooms: 'studio',
+    rentBasis: 'condo',
+    budget: A.DEFAULT_BUDGET
+  });
+  assert.equal(supCondoStudio.rent.monthlyRent, null);
+  assert.equal(supCondoStudio.status, 'insufficient_evidence');
 
   // 3. Missing purchase price (never fabricates $750,000)
   const noPriceArea = { ...sup3, census: { ...sup3.census, medianDwellingValue: null, medianApartmentValue: null, medianGroundOrientedValue: null } };
@@ -277,4 +288,40 @@ test('v2.3 hybrid officeDays, 2-workplace dual commuter, and sensitivity analysi
   assert.ok(af.sensitivity.ratePlus1.deltaMonthly > 0);
   assert.equal(af.sensitivity.rentVsBuy.ownMinusRent, af.ownTotalMonthly - af.rentTotalMonthly);
   assert.ok(af.sensitivity.rentVsBuy.priceToAnnualRent > 20);
+});
+
+test('v2.5 official Metrolinx GO PRESTO loyalty formula & CMHC Table 1.1.9 vacant vs occupied vs condo rentBasis', () => {
+  // Port Credit GO -> Union official cash fare $7.15:
+  // Trips 1-35: 15.7% off => $6.03/trip; Trips 36-40: 88.3% off => $0.84/trip; Trips 41+: $0
+  const pc5 = A.computeGoPrestoMonthlyCost(7.15, 42);
+  const pc5Cap = A.computeGoPrestoMonthlyCost(7.15, 60);
+  const pc2 = A.computeGoPrestoMonthlyCost(7.15, 17);
+  assert.equal(pc5.prestoSingle, 6.03);
+  assert.equal(pc5.monthly, 215);
+  assert.equal(pc5Cap.monthly, 215, 'Trips 41+ must be free under Metrolinx 40-trip cap');
+  assert.equal(pc2.monthly, Math.round(17 * 6.03));
+
+  // Verify computeCommuteMonthlyCost uses exact GTFS GO fare when present
+  const goComm = A.computeCommuteMonthlyCost(
+    { effectiveMode: 'transit', status: 'routed', agencies: ['GO'], distKm: 24, goCashFare: 7.15 },
+    'gta', 1, 5
+  );
+  assert.equal(goComm.monthly, 215);
+  assert.equal(goComm.breakdown.fareSource, 'gtfs_go_presto');
+  assert.match(goComm.label, /GO PRESTO \(\$215\)/);
+
+  // Verify Port Credit rentBasis switching (vacant asking vs occupied existing vs condo stock)
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
+  const pc = gta.find((n) => /Port Credit/i.test(n.name));
+  assert.ok(pc);
+  const cm = { effectiveMode: 'transit', status: 'routed', agencies: ['GO'], distKm: 22, goCashFare: 7.15 };
+  const rVac = A.computeHouseholdCost(pc, cm, { metroId: 'gta', housingMode: 'rent', rentBedrooms: '2br', rentBasis: 'vacant', budget: A.DEFAULT_BUDGET });
+  const rOcc = A.computeHouseholdCost(pc, cm, { metroId: 'gta', housingMode: 'rent', rentBedrooms: '2br', rentBasis: 'occupied', budget: A.DEFAULT_BUDGET });
+  const rCon = A.computeHouseholdCost(pc, cm, { metroId: 'gta', housingMode: 'rent', rentBedrooms: '2br', rentBasis: 'condo', budget: A.DEFAULT_BUDGET });
+  assert.equal(rVac.rent.monthlyRent, 2346);
+  assert.equal(rOcc.rent.monthlyRent, 1893);
+  assert.equal(rCon.rent.monthlyRent, 2619);
+  assert.equal(rVac.rentBasis, 'vacant');
+  assert.equal(rOcc.rentBasis, 'occupied');
+  assert.equal(rCon.rentBasis, 'condo');
 });

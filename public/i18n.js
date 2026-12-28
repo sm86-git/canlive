@@ -554,9 +554,15 @@
     "customWeightsChip": "Custom priorities",
     "equityPaydownLabel": "Equity built (mo 1)",
     "netUnrecoverableLabel": "Excl. equity paydown",
-    "cmhcAvgCaveat": "CMHC average across occupied apartments (new-lease asking rents are typically higher).",
-    "mismatchWarn": "Different home types: compares CMHC apartment average rent against a house/all-home benchmark.",
-    "sameTypeCaveat": "Apartment/condo comparison; CMHC reflects average occupied rents, typically below new-lease asking rents.",
+    "rentBasisLabel": "Rent Type",
+    "basisVacant": "New lease",
+    "basisOccupied": "Existing",
+    "basisCondo": "Condo",
+    "cmhcAvgCaveat": "CMHC Oct 2026 vacant asking rent for purpose-built apartments (new leases; investor-owned condo leases may price higher).",
+    "cmhcOccupiedCaveat": "CMHC average across occupied apartments (existing tenants; new-lease asking rents are typically higher).",
+    "cmhcCondoCaveat": "CMHC condo apartment rental stock average (all occupied and newly leased units in sub-area/CMA).",
+    "mismatchWarn": "Different home types: compares CMHC apartment rent against a house/all-home benchmark.",
+    "sameTypeCaveat": "Apartment/condo comparison based on CMHC rental survey.",
     "equityCaveat": "Cash outlay includes equity paydown (~principal repaid); excludes down-payment opportunity cost and closing costs.",
     "cashOutlaySub": "Monthly cash outlay"
 });
@@ -648,9 +654,15 @@
     "customWeightsChip": "Priorités personnalisées",
     "equityPaydownLabel": "Capital remboursé (1er mois)",
     "netUnrecoverableLabel": "Hors remboursement capital",
-    "cmhcAvgCaveat": "Moyenne SCHL des logements occupés (les loyers affichés pour nouveaux baux sont généralement plus élevés).",
-    "mismatchWarn": "Types différents : compare le loyer moyen SCHL d’un appartement à une maison ou référence globale.",
-    "sameTypeCaveat": "Comparaison appartement/condo; la SCHL reflète les loyers occupés moyens, souvent sous les loyers affichés.",
+    "rentBasisLabel": "Type de loyer",
+    "basisVacant": "Nouveau bail",
+    "basisOccupied": "Existant",
+    "basisCondo": "Condo",
+    "cmhcAvgCaveat": "Loyer demandé SCHL oct. 2026 pour logements vacants (nouveaux baux; les condos locatifs peuvent être plus élevés).",
+    "cmhcOccupiedCaveat": "Moyenne SCHL des logements occupés (locataires existants; les loyers demandés sont généralement plus élevés).",
+    "cmhcCondoCaveat": "Moyenne SCHL du parc de condos locatifs (tous logements occupés et nouveaux baux, secteur/RMR).",
+    "mismatchWarn": "Types différents : compare le loyer SCHL d’un appartement à une maison ou référence globale.",
+    "sameTypeCaveat": "Comparaison appartement/condo selon l’enquête locative SCHL.",
     "equityCaveat": "Le déboursé inclut le capital remboursé; exclut le coût d’opportunité de la mise de fonds et les frais de clôture.",
     "cashOutlaySub": "Déboursé mensuel"
 });
@@ -874,10 +886,12 @@
     }
     if (commuteCost.mode === 'transit') {
       const p = bd.singlePass != null ? bd.singlePass : null;
+      const isGo = bd.fareSource === 'gtfs_go_presto';
       if (p != null) {
-        return (bd.commuters === 2 ? `Abonnement TC (${p} $ × 2)` : `Abonnement TC (${p} $)`) + daySuffix;
+        const prefix = isGo ? 'GO PRESTO' : 'Abonnement TC';
+        return (bd.commuters === 2 ? `${prefix} (${p} $ × 2)` : `${prefix} (${p} $)`) + daySuffix;
       }
-      return 'Abonnement TC' + daySuffix;
+      return (isGo ? 'GO PRESTO' : 'Abonnement TC') + daySuffix;
     }
     return commuteCost.label || '';
   }

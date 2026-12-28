@@ -434,13 +434,20 @@ test('v2.1 strict transit mode never substitutes driving and missing bedroom ren
   assert.equal(best.commute.method, 'osm_road_network');
   assert.ok(Number.isFinite(best.commute.mins) && best.commute.mins > 0);
 
-  // Suppressed 3BR+ rent must stay null / unavailable (never silently return br2)
+  // Suppressed 3BR+ occupied rent must stay null / unavailable (never silently return br2)
   const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8')).neighbourhoods;
   const suppressed3br = gta.find((n) => n.housing && n.housing.rents && n.housing.rents.br3 === null);
   assert.ok(suppressed3br, 'Expected at least one GTA area with suppressed 3BR+ rent');
-  const info = S.resolveActiveRentInfo(suppressed3br, '3br');
+  const info = S.resolveActiveRentInfo(suppressed3br, '3br', 'occupied');
   assert.equal(info.rent, null);
   assert.equal(info.status, 'unavailable');
+
+  // Vacant vs occupied vs condo rentBasis resolve distinct verified CMHC tiers
+  const pc = gta.find((n) => /Port Credit/i.test(n.name));
+  assert.equal(S.resolveActiveRentInfo(pc, '2br', 'vacant').rent, 2346);
+  assert.equal(S.resolveActiveRentInfo(pc, '2br', 'occupied').rent, 1893);
+  assert.equal(S.resolveActiveRentInfo(pc, '2br', 'condo').rent, 2619);
+  assert.equal(S.resolveActiveRentInfo(pc, 'studio', 'condo').rent, null);
 });
 
 test('v2.2 mapLayerColor returns valid colors across all 7 selectable choropleth layers', () => {

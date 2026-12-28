@@ -538,3 +538,38 @@ test('v2.4 StatCan 2021 CT profile (98-401-X2021007) enriches remaining metros w
   const mtl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', 'montreal-real.json'), 'utf8')).neighbourhoods;
   assert.equal(mtl.filter((n) => n.housing.dwellingValueScope === 'neighbourhood_assessment_2026').length, 19);
 });
+
+test('v2.5 CMHC Table 1.1.9 vacant asking rents across 1,463 areas and official Metrolinx GO GTFS fares', () => {
+  let zoneObserved2br = 0;
+  for (const spec of EXPECTED_METROS) {
+    const p = spec.id === 'gta'
+      ? path.join(ROOT, 'data', 'gta-real.json')
+      : path.join(ROOT, 'data', 'metros', `${spec.id}-real.json`);
+    const ns = JSON.parse(fs.readFileSync(p, 'utf8')).neighbourhoods;
+    for (const n of ns) {
+      const h = n.housing || {};
+      assert.ok(h.vacantRents && typeof h.vacantRents === 'object', `${spec.id}:${n.id} missing housing.vacantRents`);
+      assert.ok(h.vacantRentStatus && typeof h.vacantRentStatus === 'object', `${spec.id}:${n.id} missing housing.vacantRentStatus`);
+      assert.ok(Number.isFinite(h.vacantRents.br2) && h.vacantRents.br2 >= 1000, `${spec.id}:${n.id} invalid vacantRents.br2=${h.vacantRents.br2}`);
+      if (h.vacantRentStatus.br2 === 'observed') zoneObserved2br++;
+    }
+  }
+  assert.ok(zoneObserved2br >= 1400, `Expected >=1400 zone-observed vacant 2BR rents, got ${zoneObserved2br}`);
+
+  // 100% of GTA & Hamilton GO Transit routes must include exact official GTFS cash fare (gf)
+  for (const mid of ['gta', 'hamilton']) {
+    const rt = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'routing', `${mid}-routing.json`), 'utf8'));
+    let goCount = 0;
+    let gfCount = 0;
+    for (const areaRoutes of Object.values(rt.routes)) {
+      for (const entry of Object.values(areaRoutes)) {
+        if (Array.isArray(entry.ag) && entry.ag.includes('GO')) {
+          goCount++;
+          if (typeof entry.gf === 'number' && entry.gf >= 4.0 && entry.gf <= 35.0) gfCount++;
+        }
+      }
+    }
+    assert.ok(goCount > 0, `${mid} expected GO routes`);
+    assert.equal(gfCount, goCount, `${mid}: every GO route must carry official GTFS cash fare gf (${gfCount}/${goCount})`);
+  }
+});
