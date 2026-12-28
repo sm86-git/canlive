@@ -694,9 +694,14 @@
       ? `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km · ${isFr ? 'est. station' : 'station est.'})`
       : `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km)`;
 
-    const bandText = n.isVetoed
-      ? L('legendVeto')
-      : (I ? I.localizeScoreBand(n.fitScore, lang) : S.scoreBandLabel(n.fitScore));
+    const bandText = I ? I.localizeScoreBand(n.fitScore, lang) : S.scoreBandLabel(n.fitScore);
+    const rankText = n.isVetoed
+      ? (isFr ? 'Exclu du classement' : 'Excluded from ranking')
+      : (Number.isInteger(ctx.eligibleRank) && Number.isInteger(ctx.eligibleCount)
+          ? (isFr
+              ? `Rang ${ctx.eligibleRank} sur ${ctx.eligibleCount} admissibles`
+              : `Rank ${ctx.eligibleRank} of ${ctx.eligibleCount} eligible`)
+          : '');
 
     const af = n.affordability || null;
     const costKpiVal = af && af.totalMonthly != null
@@ -732,7 +737,6 @@
         : { strengths: [], tradeoffs: [] };
       const sens = af && af.sensitivity;
       const hasSens = Boolean(sens && (sens.ratePlus1 || sens.rentVsBuy));
-      if (!drv.strengths.length && !drv.tradeoffs.length && !hasSens) return '';
       const fmtDim = (item) => {
         const dimObj = (ctx.dimensions || []).find((d) => d.id === item.id) || item;
         return I ? I.localizeDimensionLabel(dimObj, lang) : item.label;
@@ -756,24 +760,68 @@
           sensLines.push(`<div class="sens-row"><span>${escapeHtml(L('priceToRentLabel'))}</span><strong>${rvb.priceToAnnualRent}×</strong></div>`);
         }
       }
+      const rentZones = Array.isArray(h && h.rentZones) && h.rentZones.length
+        ? h.rentZones.map((z) => `${z.zone} (${Math.round(z.weight * 100)}%)`).join(' + ')
+        : (h && h.rentZone) || null;
+      const rentPeriod = h && h.rentPeriod;
+      const rentStatus = h && h.rentStatus && h.rentStatus[bedKeyMap[bed] || 'br2'];
+      const rentEvidence = [
+        rentZones || (isFr ? 'Zone non précisée' : 'Zone unspecified'),
+        rentPeriod || (isFr ? 'Période non précisée' : 'Period unspecified'),
+        ...(h && h.usedFallbackPeriod && h.fallbackPeriod
+          ? [(isFr ? 'Certaines données peuvent dater de ' : 'Some inputs may be from ') + h.fallbackPeriod] : []),
+        ...(rentStatus === 'cma_fallback' ? [isFr ? 'Repli RMR' : 'CMA fallback'] : [])
+      ].join(' · ');
+      const priceScope = h && h.dwellingValueScope;
+      const priceEvidence = c.medianDwellingValue != null && priceScope
+        ? S_LBL(priceScope)
+        : (isFr ? 'Source ou géographie non précisée' : 'Source or geography unspecified');
+      const spreadNote = hasSens && sens.rentVsBuy ? '' : (isFr
+        ? 'Données insuffisantes pour comparer les coûts mensuels de location et d’achat.'
+        : 'Insufficient evidence to compare monthly renting and buying costs.');
       return `
         <section class="explain-card" aria-label="${escapeHtml(L('explainTitle'))}">
           <h2 class="explain-title">${escapeHtml(L('explainTitle'))}</h2>
+          <p class="helper-copy">${isFr
+            ? 'Vos priorités déterminent le poids de chaque catégorie. Le score mesure la compatibilité globale sur 100 points. Les ex æquo partagent le même rang parmi les zones admissibles de la métropole.'
+            : 'Your priorities set the weight of each category. The score measures overall fit on a 100-point scale. Tied areas share a rank among eligible areas in this metro.'}</p>
+          <button type="button" class="link-btn" id="guide-score">${isFr ? 'Voir le détail du score' : 'See score breakdown'}</button>
           <div class="explain-grid">
             <div class="explain-col">
               <div class="explain-col-head">${escapeHtml(L('topStrengths'))}</div>
               <div class="explain-chip-row">
-                ${drv.strengths.map((s) => `<div class="explain-chip strength"><span>${escapeHtml(fmtDim(s))}</span><strong>${s.score}/100</strong></div>`).join('')}
+                ${drv.strengths.map((s) => `<div class="explain-chip strength"><span>${escapeHtml(fmtDim(s))} · ${isFr ? 'poids' : 'weight'} ${escapeHtml(s.weight)}</span><strong>${s.score}/100</strong></div>`).join('')}
               </div>
             </div>
             <div class="explain-col">
               <div class="explain-col-head">${escapeHtml(L('topTradeoffs'))}</div>
               <div class="explain-chip-row">
-                ${drv.tradeoffs.map((t) => `<div class="explain-chip tradeoff"><span>${escapeHtml(fmtDim(t))}</span><strong>${t.score}/100</strong></div>`).join('')}
+                ${drv.tradeoffs.map((t) => `<div class="explain-chip tradeoff"><span>${escapeHtml(fmtDim(t))} · ${isFr ? 'poids' : 'weight'} ${escapeHtml(t.weight)}</span><strong>${t.score}/100</strong></div>`).join('')}
               </div>
             </div>
-            ${hasSens ? `<div class="explain-col"><div class="explain-col-head">${isFr ? 'Sensibilité' : 'Sensitivity'}</div>${sensLines.join('')}</div>` : ''}
+            ${sens && sens.ratePlus1 ? `<div class="explain-col"><div class="explain-col-head">${isFr ? 'Sensibilité' : 'Sensitivity'}</div>${sensLines[0]}</div>` : ''}
           </div>
+        </section>
+        <section class="explain-card" id="guide-spread">
+          <h2 class="explain-title">${escapeHtml(L('rentVsBuyLabel'))}</h2>
+          ${sens && sens.rentVsBuy ? sensLines.slice(sens.ratePlus1 ? 1 : 0).join('') : `<p class="helper-copy">${spreadNote}</p>`}
+          ${sens && sens.rentVsBuy && af.rentTotalMonthly != null && af.ownTotalMonthly != null
+            ? `<p class="helper-copy">${isFr
+                ? `Location ${af.rentTotalMonthly.toLocaleString()} $/mois · Achat ${af.ownTotalMonthly.toLocaleString()} $/mois`
+                : `Renting $${af.rentTotalMonthly.toLocaleString()}/mo · Buying $${af.ownTotalMonthly.toLocaleString()}/mo`}</p>`
+            : ''}
+          <p class="helper-copy">${isFr
+            ? 'Les totaux incluent le logement et les déplacements estimés, selon les hypothèses de financement et de déplacement du budget.'
+            : 'Totals include estimated housing and travel costs, using the budget’s financing and travel assumptions.'}</p>
+        </section>
+        <section class="explain-card">
+          <h2 class="explain-title">${isFr ? 'Sources et limites' : 'Sources and limits'}</h2>
+          <p class="helper-copy">${isFr ? 'Loyer SCHL' : 'CMHC rent'} · ${escapeHtml(rentEvidence)}</p>
+          <p class="helper-copy">${isFr ? 'Valeur du logement' : 'Dwelling value'} · ${escapeHtml(priceEvidence)}</p>
+          <p class="helper-copy">${isFr
+            ? 'Les loyers de zone peuvent différer de ceux du quartier. Les valeurs de référence ne sont pas des annonces et les trajets sont des estimations. Les données proviennent notamment de Statistique Canada, de la SCHL, des administrations locales, des écoles et des réseaux de transport.'
+            : 'Zone rents can differ from neighbourhood observations. Benchmarks are not listings and commute times are estimates. Sources include Statistics Canada, CMHC, local government, schools and transit agencies.'}</p>
+          <button type="button" class="link-btn" data-guide-action="method">${isFr ? 'Sources et méthode par métropole' : 'Metro sources and method'}</button>
         </section>
       `;
     })();
@@ -788,7 +836,11 @@
             : (isFr ? 'Total indisponible' : 'Total unavailable');
           const modeTitle = af.activeIsRent
             ? (isFr ? `Location (${escapeHtml(bedLblMap[bed] || '2 ch.')} SCHL)` : `Renting (${escapeHtml(bedLblMap[bed] || '2BR')} CMHC)`)
-            : (af.own.isCondoOwn ? L('buyingCondo') : L('buyingBenchmark'));
+            : (ctx.housingMode === 'condo' && c.medianApartmentValue != null
+                ? L('buyingCondo')
+                : ctx.housingMode === 'freehold' && c.medianGroundOrientedValue != null
+                  ? (isFr ? 'Maison ou logement en rangée' : 'Ground-oriented home')
+                  : (isFr ? 'Valeur médiane de tous les logements' : 'All-home purchase benchmark'));
           const commLineLabel = I ? I.localizeCommuteLabel(af.commute, lang) : af.commute.label;
           const commLineVal = af.commuteMonthly != null
             ? (isFr ? `${af.commuteMonthly.toLocaleString()} $/mois` : `$${af.commuteMonthly.toLocaleString()}/mo`)
@@ -946,8 +998,8 @@
         <div class="dossier-score-box">
           <div class="big-score" style="background:${scoreBg}">${n.fitScore}</div>
           <div class="score-meta-col">
-            <strong>${escapeHtml(bandText)}</strong>
-            <span>${escapeHtml(ctx.metroLabel || 'GTA')} P${n.gtaPercentile} / ${ctx.totalAreas}</span>
+            <strong>${escapeHtml(bandText)} · ${n.fitScore}/100</strong>
+            <span>${escapeHtml(rankText)}${rankText && ctx.metroLabel ? ` · ${escapeHtml(ctx.metroLabel)}` : ''}</span>
           </div>
         </div>
       </div>

@@ -6,6 +6,11 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
+  const G = window.CanliveGuide;
+  const preferences = G.storage(window);
+  const shared = Boolean(window.location.search);
+  const initialQuery = window.location.search || preferences.saved();
+  let remember = !shared && Boolean(initialQuery);
   const DATA_V = '20261228c';
 
   const state = {
@@ -161,7 +166,7 @@
     const regions = (state.meta && Array.isArray(state.meta.regions) && state.meta.regions.length > 0)
       ? state.meta.regions
       : ['Toronto', 'Peel', 'York', 'Halton', 'Durham'];
-    const parsed = U.parseUrlState(window.location.search, {
+    const parsed = U.parseUrlState(initialQuery, {
       metroId: state.metroId,
       personas: state.personas,
       dimensions: state.dimensions,
@@ -186,6 +191,7 @@
       ? parsed.compareIds.map((tok) => (tok.includes(':') ? tok : `${state.metroId}:${tok}`))
       : [];
     if (parsed.budget) state.budget = { ...parsed.budget };
+    state.budgetCustomized = /[?&](inc|dp|ir|ne|nc|od|mb)=/.test(initialQuery);
     if (parsed.mapLayer) state.mapLayer = parsed.mapLayer;
     if (parsed.lang) state.lang = parsed.lang;
   }
@@ -202,7 +208,6 @@
     if (langBtn) langBtn.textContent = isFr ? 'EN' : 'FR';
     const sIn = $('search-input');
     if (sIn) sIn.placeholder = tr('searchPlaceholder');
-    if ($('btn-method')) $('btn-method').textContent = tr('sourcesBtnShort');
     if ($('btn-share')) {
       $('btn-share').textContent = tr('shareBtnShort');
       $('btn-share').title = tr('shareBtn');
@@ -327,6 +332,11 @@
     const bedLabels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
     const parts = [regionTxt, ancTxt, modeTxt];
     if (state.housingMode === 'rent') parts.push(bedLabels[state.rentBedrooms] || '2BR');
+    if (state.budget.enforceCap && state.budget.maxMonthlyCost) {
+      const cap = state.budget.maxMonthlyCost.toLocaleString(state.lang + '-CA');
+      parts.push(local('$' + cap + '/mo max', cap + ' $/mois max'));
+    }
+    if (Number.isFinite(state.vetoes.maxUnionMins)) parts.push('≤ ' + state.vetoes.maxUnionMins + ' min');
     const sumBtn = $('filter-summary-btn');
     if (sumBtn) sumBtn.textContent = parts.join(' · ');
 
@@ -1117,6 +1127,9 @@
     const contentEl = $('dossier-content');
 
     if (!state.selectedId) {
+      emptyEl.querySelector('h1').textContent = tr('noMatchCopy');
+      emptyEl.querySelector('p').hidden = true;
+      $('quick-picks').hidden = true;
       emptyEl.hidden = false;
       contentEl.hidden = true;
       return;
@@ -1134,6 +1147,7 @@
       lang: state.lang,
       metroLabel: metroObj ? metroObj.label : 'Metro',
       totalAreas: state.scored.length,
+      ...G.rank(state.scored, n),
       housingMode: state.housingMode,
       rentBedrooms: state.rentBedrooms,
       activeCommuteAnchor: getActiveCommuteAnchor(),
@@ -1187,6 +1201,7 @@
     });
     $('dossier-zoom-btn').addEventListener('click', () => {
       if (map) {
+        if (window.innerWidth <= 768) setMobileView('map');
         map.flyTo({ center: [n.lng, n.lat], zoom: n.geoLevel === 'Municipality' ? 10.6 : 13.0, duration: 700 });
       }
     });
@@ -1598,6 +1613,7 @@
 
   function selectNeighbourhood(id, panMap = true) {
     state.selectedId = id;
+    saveSetup();
     const visible = getFilteredScored();
     renderList(visible);
     updateMapData(visible);
@@ -1638,11 +1654,24 @@
         : (areaObj ? `Added ${areaObj.name} (${mLabel}) to compare` : `Added to comparison (${mLabel})`));
     }
     renderCompareButton();
+    saveSetup();
     renderList(getFilteredScored());
     renderDossier();
   }
 
-  function recomputeAndRender() {
+  function refreshResults(keepSelection = false) {
+    const visible = getFilteredScored();
+    const selected = visible.find((n) => n.id === state.selectedId);
+    if (!keepSelection && (!selected || selected.isVetoed)) {
+      state.selectedId = visible.find((n) => !n.isVetoed)?.id || null;
+    }
+    renderList(visible);
+    updateMapData(visible);
+    renderDossier();
+    saveSetup();
+  }
+
+  function recomputeAndRender(keepSelection = false) {
     state.scored = S.scoreAll(state.rawNeighbourhoods, state.weights, state.vetoes, {
       metroId: state.metroId,
       housingMode: state.housingMode,
@@ -1653,20 +1682,219 @@
       commuteAnchor2: getActiveCommuteAnchor2(),
       budget: state.budget
     });
-    const visible = getFilteredScored();
-    renderList(visible);
-    updateMapData(visible);
-    renderDossier();
+    updateFilterSummary();
+    refreshResults(keepSelection);
     renderCompareButton();
     renderBudgetSummary();
+  }
+
+  function local(en, fr) {
+    return state.lang === 'fr' ? fr : en;
+  }
+
+  function saveSetup() {
+    if (!remember || !state.meta) return;
+    if (!preferences.save(new URL(buildShareUrl()).search)) {
+      remember = false;
+      $('guide-remember').checked = false;
+      $('guide-status').textContent = local('This browser could not save your setup.', 'Ce navigateur ne peut pas enregistrer vos choix.');
+    }
+  }
+
+  function dismissWelcome() {
+    if ($('welcome').hidden) return;
+    $('welcome').hidden = true;
+    preferences.dismiss();
+    if (map && $('gta-map').clientWidth) map.resize();
+  }
+
+  function openGuide(examples) {
+    const dialog = $('guide-dialog');
+    $('guide-remember').checked = remember;
+    $('guide-forget').disabled = !preferences.saved();
+    $('guide-status').textContent = !remember && preferences.saved()
+      ? local('This link is separate from your saved setup. Enabling saving will replace it.',
+        'Ce lien est indépendant de vos choix enregistrés. Activer la sauvegarde les remplacera.') : '';
+    const destination = getMetroAnchors()[0].short;
+    dialog.querySelector('[data-i18n="exampleCommuteCopy"]').textContent =
+      local('Transit to ', 'Transport vers ') + destination + ' · 30 min max';
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    if (examples) {
+      $('guide-examples').focus();
+      $('guide-examples').scrollIntoView({ block: 'start' });
+    }
+  }
+
+  function navigateGuide(action) {
+    const dialog = $('guide-dialog');
+    if (dialog.open) dialog.close();
+    if (action === 'close') return;
+    if (action === 'method') {
+      $('btn-method').click();
+      $('method-modal').querySelector('.icon-close').focus();
+      return;
+    }
+    dismissWelcome();
+    if (action === 'dismiss') {
+      $('btn-guide').focus();
+      return;
+    }
+    if (action === 'map') {
+      setMobileView('map');
+      const target = $('gta-map').querySelector('canvas') || $('map-layer-select');
+      target.focus({ preventScroll: true });
+      $('stage').scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    setFiltersOpen(false);
+    setMobileView('list');
+    const tab = $('tab-' + action);
+    tab.click();
+    $(tab.dataset.panel).scrollTop = 0;
+    tab.focus();
+  }
+
+  // A read-only comparison keeps a user's shortlist, metro and budget untouched.
+  async function showSampleComparison() {
+    const status = $('guide-status');
+    status.textContent = tr('compareLoading');
+    const choices = [['gta', 'to-087'], ['ottawa', 'ott-glebe-dows-lake']];
+    const entries = await Promise.all(choices.map(([m]) => ensureMetroDataCached(m)));
+    if (!$('guide-dialog').open) return;
+    const items = choices.map(([metroId, id], index) => {
+      const { data, routing } = entries[index];
+      const area = data.neighbourhoods.find((n) => n.id === id);
+      if (!area) throw new Error('Example area unavailable');
+      const metro = data.metros.find((m) => m.id === metroId);
+      const [item] = S.scoreAll([area], data.personas.find((p) => p.id === 'balanced').weights, {}, {
+        metroId, housingMode: 'rent', rentBedrooms: '2br', commuteMode: 'transit',
+        commuteAnchor: data.meta.commuteAnchors[0], routingMatrix: routing, budget: A.DEFAULT_BUDGET
+      });
+      return { ...item, _metroLabel: metro.label };
+    });
+    const [a, b] = items;
+    const cost = (n) => n.affordability.totalMonthly;
+    const currency = new Intl.NumberFormat(state.lang + '-CA', {
+      style: 'currency', currency: 'CAD', maximumFractionDigits: 0
+    });
+    const lines = items.map((n) => {
+      const price = cost(n) == null ? local('Cost unavailable', 'Coût indisponible') : currency.format(cost(n)) + local('/mo', '/mois');
+      const mins = n.commute.mins;
+      return '<article class="control-section"><h3>' + escapeHtml(n.name) + '</h3><p>' +
+        escapeHtml(n._metroLabel) + ' · <strong>' + price + '</strong> · ' +
+        (mins == null ? local('Trip unavailable', 'Trajet indisponible') : mins + ' min') +
+        '</p><p>' + escapeHtml(n.housing?.rentZone || '') + '</p></article>';
+    });
+    const gap = cost(a) == null || cost(b) == null ? '' :
+      '<p><strong>' + local('Monthly difference', 'Écart mensuel') + ' · ' +
+      currency.format(Math.abs(cost(a) - cost(b))) + '</strong></p>';
+    status.textContent = '';
+    $('guide-dialog').close();
+    $('compare-modal-body').innerHTML =
+      '<p>' + local('Example only · Two bedrooms, utilities and one downtown transit commuter, five office days a week. Your shortlist is unchanged.',
+        'Exemple · Deux chambres, services publics et un trajet en transport collectif vers le centre-ville, cinq jours par semaine. Votre sélection reste intacte.') +
+      '</p>' + lines.join('') + gap;
+    $('compare-modal').hidden = false;
+    $('compare-modal').querySelector('.icon-close').focus();
+  }
+
+  function runExample(kind) {
+    if (kind === 'compare') {
+      showSampleComparison().catch(() => {
+        $('guide-status').textContent = tr('compareLoadErr');
+        $('guide-status').scrollIntoView({ block: 'nearest' });
+      });
+      return;
+    }
+    if (kind === 'spread') {
+      const area = state.scored.find((n) => n.id === state.selectedId) ||
+        getFilteredScored().find((n) => !n.isVetoed);
+      if (!area) {
+        $('guide-status').textContent = tr('noMatchCopy');
+        $('guide-status').scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      $('guide-dialog').close();
+      dismissWelcome();
+      setMapExpanded(false);
+      state.dossierTab = 'overview';
+      selectNeighbourhood(area.id, false);
+      setMobileView('details');
+      const target = $('guide-spread') || $('dossier-content');
+      target.tabIndex = -1;
+      target.focus();
+      target.scrollIntoView({ block: 'start' });
+      return;
+    }
+    const panel = G.applyExample(kind, state, getMetroAnchors()[0]);
+    if (!panel) return;
+    $('search-input').value = state.search;
+    $('toggle-show-vetoed').checked = state.showVetoed;
+    setMapExpanded(false);
+    renderControls();
+    recomputeAndRender();
+    navigateGuide(panel);
+    if (panel === 'list') {
+      $('neighbourhood-list').scrollTop = 0;
+      if (map) map.flyTo({ ...getMetroView(), duration: 300 });
+    }
+    if (kind === 'schools' && !getSchoolMetrics().hasScores) {
+      showToast(local('Local exam results are unavailable here. Check school locations in area details.',
+        'Résultats scolaires locaux indisponibles. Consultez les écoles dans la fiche du secteur.'));
+    }
+  }
+
+  function bindGuide() {
+    // Revoking storage in a second tab also stops this tab writing the setup back.
+    window.addEventListener('storage', (event) => {
+      if (event.key === null || (event.key === 'canlive.setup.v1' && event.newValue === null)) {
+        remember = false;
+        $('guide-remember').checked = false;
+      }
+    });
+    $('guide-remember').addEventListener('change', (e) => {
+      if (!e.target.checked) {
+        $('guide-forget').click();
+        return;
+      }
+      remember = true;
+      saveSetup();
+      $('guide-forget').disabled = !preferences.saved();
+      if (remember) {
+        dismissWelcome();
+        $('guide-status').textContent = local('Saved on this device.', 'Enregistré sur cet appareil.');
+      }
+    });
+    $('guide-forget').addEventListener('click', () => {
+      remember = false;
+      $('guide-remember').checked = false;
+      const removed = preferences.forget();
+      $('guide-forget').disabled = removed;
+      $('guide-status').textContent = removed
+        ? local('Saved setup removed. Your current view stays open.', 'Choix effacés. La vue actuelle reste ouverte.')
+        : local('This browser could not remove the saved setup.', 'Impossible d’effacer les choix dans ce navigateur.');
+    });
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('#btn-guide, [data-guide-action], [data-example], #guide-score');
+      if (!button) return;
+      if (button.id === 'guide-score') {
+        const tab = document.querySelector('[data-dtab="scores"]');
+        tab.click();
+        tab.focus();
+        return;
+      }
+      if (button.dataset.example) return runExample(button.dataset.example);
+      const action = button.dataset.guideAction;
+      if (button.id === 'btn-guide' || action === 'guide') return openGuide(button.id !== 'btn-guide');
+      navigateGuide(action);
+    });
   }
 
   function bindEvents() {
     $('search-input').addEventListener('input', (e) => {
       state.search = e.target.value;
-      const visible = getFilteredScored();
-      renderList(visible);
-      updateMapData(visible);
+      refreshResults();
     });
 
     $('region-filters').addEventListener('click', (e) => {
@@ -1674,9 +1902,7 @@
       if (!btn) return;
       state.region = btn.dataset.region;
       document.querySelectorAll('#region-filters .chip').forEach((c) => c.classList.toggle('active', c === btn));
-      const visible = getFilteredScored();
-      renderList(visible);
-      updateMapData(visible);
+      refreshResults();
       updateFilterSummary();
       if (map && REGION_VIEWS[state.region]) {
         map.flyTo({ ...REGION_VIEWS[state.region], duration: 650 });
@@ -1792,9 +2018,7 @@
 
     $('toggle-show-vetoed').addEventListener('change', (e) => {
       state.showVetoed = e.target.checked;
-      const visible = getFilteredScored();
-      renderList(visible);
-      updateMapData(visible);
+      refreshResults();
     });
 
     $('neighbourhood-list').addEventListener('click', (e) => {
@@ -2007,6 +2231,7 @@
     if (layerSel) {
       layerSel.addEventListener('change', (e) => {
         state.mapLayer = e.target.value;
+        saveSetup();
         updateMapData(getFilteredScored());
         const baseSpec = S && S.MAP_LAYER_LEGENDS && S.MAP_LAYER_LEGENDS[state.mapLayer];
         const spec = baseSpec && I ? I.localizeMapLegend(state.mapLayer, baseSpec, state.lang) : baseSpec;
@@ -2120,6 +2345,7 @@
         const nextBasis = basisBtn.dataset.compareBasis;
         if (['downtown', 'remote', 'custom'].includes(nextBasis)) {
           state.compareBasis = nextBasis;
+          saveSetup();
           renderCompareModal().catch((err) => console.error('Compare basis refresh error:', err));
         }
         return;
@@ -2275,7 +2501,7 @@
       state.search = '';
       $('search-input').value = '';
       state.selectedId = null;
-      state.commuteAnchorId = 'union';
+      state.commuteAnchorId = getMetroAnchors()[0].id;
       state.commuteAnchor2Id = null;
       state.customAnchor = null;
       // Hide GTA-only risk overlay when leaving GTA; refresh rapid transit across all 10 metros
@@ -2332,15 +2558,11 @@
     renderControls();
     renderMethodSources();
     renderQuickPicks();
-    recomputeAndRender();
+    recomputeAndRender(isBoot && Boolean(state.selectedId));
 
     if (map) {
       const view = getMetroView();
       map.flyTo({ center: view.center, zoom: view.zoom, duration: isBoot ? 0 : 850 });
-    }
-
-    if (!state.selectedId && state.scored.length > 0 && window.innerWidth > 960) {
-      selectNeighbourhood(state.scored[0].id, false);
     }
 
     if (!isBoot) {
@@ -2368,10 +2590,18 @@
     }
     bindEvents();
 
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(initialQuery);
     const initMetro = (params.get('m') || 'gta').toLowerCase();
     const validMetros = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg']);
     await loadMetro(validMetros.has(initMetro) ? initMetro : 'gta', true);
+    bindGuide();
+    $('welcome').hidden = shared || remember || preferences.dismissed();
+    if (map) {
+      map.resize();
+      new ResizeObserver(() => {
+        if ($('gta-map').clientWidth) map.resize();
+      }).observe($('gta-map'));
+    }
   }
 
   boot().catch((err) => {

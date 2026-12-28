@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261228c" />
+  <link rel="stylesheet" href="./styles.css?v=20261228d" />
 </head>
 <body>
   <header class="topbar" role="banner">
@@ -48,14 +48,29 @@
       <button type="button" class="btn btn-subtle" id="btn-share" title="Copy share link">
         Share
       </button>
-      <button type="button" class="btn btn-subtle" id="btn-method">
-        Method
-      </button>
+      <button type="button" class="btn btn-subtle" id="btn-guide" data-i18n="guideOpen">How it works</button>
+      <button type="button" class="btn btn-subtle" id="btn-method" data-i18n="guideMethod">About the data</button>
       <button type="button" class="btn btn-subtle btn-lang" id="btn-lang" aria-label="Switch language EN/FR">
         FR
       </button>
     </div>
   </header>
+
+  <section class="welcome" id="welcome" aria-labelledby="welcome-title" hidden>
+    <div class="welcome-copy">
+      <p class="welcome-eyebrow"><span class="welcome-dot" aria-hidden="true"></span><span data-i18n="welcomeEyebrow">Canadian neighbourhood explorer</span></p>
+      <h1 id="welcome-title" data-i18n="welcomeTitle">Find your place in Canada.</h1>
+      <p class="welcome-description" data-i18n="welcomeDescription">See what it costs to live there, how long it takes to get to work and how well the neighbourhood fits your life.</p>
+      <p class="welcome-coverage" data-i18n="welcomeCoverage">1,463 areas · 10 metros · Free access · Open data · No account needed</p>
+    </div>
+    <div class="welcome-actions">
+      <button type="button" class="welcome-action" data-guide-action="prefs"><span data-i18n="welcomeMove">I want to move</span><strong data-i18n="welcomeMatch">Find my match</strong></button>
+      <button type="button" class="welcome-action" data-guide-action="budget"><span data-i18n="welcomeAfford">What can I afford?</span><strong data-i18n="welcomeBudget">My budget</strong></button>
+      <button type="button" class="welcome-action" data-guide-action="map"><span data-i18n="welcomeExplore">I’m exploring</span><strong data-i18n="welcomeMap">Explore the map</strong></button>
+      <button type="button" class="welcome-guide link-btn" data-guide-action="guide" data-i18n="welcomeQuestion">Try a question</button>
+    </div>
+    <button type="button" class="icon-close welcome-close" data-guide-action="dismiss"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="welcomeDismiss">Dismiss introduction</span></button>
+  </section>
 
   <nav class="mobile-view-bar" id="mobile-view-bar" aria-label="Mobile view switcher">
     <button type="button" class="mob-view-btn" data-mobile-view="list" data-i18n="mobList">List</button>
@@ -382,6 +397,62 @@
     </section>
   </main>
 
+  <dialog class="guide-dialog" id="guide-dialog" aria-labelledby="guide-title">
+    <header class="guide-header">
+      <div>
+        <p class="welcome-eyebrow" data-i18n="guideEyebrow">CanLive guide</p>
+        <h2 id="guide-title" data-i18n="guideOpen">How it works</h2>
+      </div>
+      <button type="button" class="icon-close" data-guide-action="close"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="guideClose">Close guide</span></button>
+    </header>
+    <div class="guide-body">
+      <ol class="guide-steps">
+        <li>
+          <h3 data-i18n="guideStep1">Set your priorities</h3>
+          <p data-i18n="guideStep1Copy">Choose a metro. Use Filters for housing, workplace and travel mode. Set income and office days in Budget, then adjust weights and must-haves in Preferences.</p>
+          <div class="guide-links">
+            <button type="button" class="link-btn" data-guide-action="prefs" data-i18n="tabPrefs">Preferences</button>
+            <button type="button" class="link-btn" data-guide-action="budget" data-i18n="welcomeBudget">My budget</button>
+          </div>
+        </li>
+        <li>
+          <h3 data-i18n="guideStep2">Explore the list and map</h3>
+          <p data-i18n="guideStep2Copy">Select an area for costs, travel times, score components and local indicators. Change the map colour layer to explore a different measure. Must-haves exclude areas. Affordability warnings flag estimates that may stretch your budget.</p>
+          <div class="guide-links">
+            <button type="button" class="link-btn" data-guide-action="list" data-i18n="mobList">List</button>
+            <button type="button" class="link-btn" data-guide-action="map" data-i18n="mobMap">Map</button>
+          </div>
+        </li>
+        <li>
+          <h3 data-i18n="guideStep3">Compare and share</h3>
+          <p data-i18n="guideStep3Copy">Add two or three areas to Compare. Switch metros to compare across cities. A shared link can include your financial inputs. Check the sources and methods behind the estimates.</p>
+          <p data-i18n="guideEvidence">Estimates draw on Statistics Canada, CMHC, local government, school and transit data. Zone rents and price benchmarks describe broader areas. Commute estimates can vary.</p>
+          <button type="button" class="link-btn" data-guide-action="method" data-i18n="guideMethod">About the data</button>
+        </li>
+      </ol>
+      <section class="guide-section" aria-labelledby="guide-examples">
+        <h3 id="guide-examples" tabindex="-1" data-i18n="guideExamples">Try a question</h3>
+        <p data-i18n="guideExamplesCopy">These examples change relevant settings and may clear conflicting filters. Your shortlist and other household settings stay in place.</p>
+        <div class="guide-examples">
+          <button type="button" data-example="rent"><strong data-i18n="exampleRent">What fits a two-bedroom budget of $2,500?</strong><span data-i18n="exampleRentCopy">Metro-wide rentals · housing plus travel</span></button>
+          <button type="button" data-example="buy"><strong data-i18n="exampleBuy">Can I buy on $150,000?</strong><span data-i18n="exampleBuyCopy">Condo scenario · gross income in Budget</span></button>
+          <button type="button" data-example="commute"><strong data-i18n="exampleCommute">What is within 30 minutes by transit?</strong><span data-i18n="exampleCommuteCopy">Current metro · first workplace · 30-minute limit</span></button>
+          <button type="button" data-example="schools"><strong data-i18n="exampleSchools">Which places suit schools and parks?</strong><span data-i18n="exampleSchoolsCopy">Current metro · prioritize schools and green space</span></button>
+          <button type="button" data-example="compare"><strong data-i18n="exampleCompare">How do Toronto and Ottawa compare?</strong><span data-i18n="exampleCompareCopy">High Park–Swansea and Glebe–Dow’s Lake · two-bedroom rentals</span></button>
+          <button type="button" data-example="hybrid"><strong data-i18n="exampleHybrid">What if I work from home three days?</strong><span data-i18n="exampleHybridCopy">Two office days · recalculate in Budget</span></button>
+          <button type="button" data-example="spread"><strong data-i18n="exampleSpread">How do renting and buying compare here?</strong><span data-i18n="exampleSpreadCopy">Selected or first eligible area · monthly cost spread</span></button>
+        </div>
+      </section>
+      <section class="guide-section guide-privacy">
+        <h3 data-i18n="guidePrivacy">Remember this device</h3>
+        <p data-i18n="guidePrivacyCopy">Optionally save your setup and shortlist in this browser on this device. The saved setup includes financial values. Search text is never saved.</p>
+        <label class="guide-remember"><input type="checkbox" id="guide-remember" /> <span data-i18n="guideRemember">Remember my setup and shortlist</span></label>
+        <button type="button" class="link-btn" id="guide-forget" data-i18n="guideForget">Forget saved setup</button>
+        <p id="guide-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </dialog>
+
   <!-- Compare Modal -->
   <div class="modal-backdrop" id="compare-modal" hidden role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
     <div class="modal-sheet modal-wide">
@@ -461,11 +532,12 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./i18n.js?v=20261228c"></script>
-  <script src="./affordability.js?v=20261228c"></script>
-  <script src="./scoring.js?v=20261228c"></script>
-  <script src="./url-state.js?v=20261228c"></script>
-  <script src="./renderers.js?v=20261228c"></script>
-  <script src="./app.js?v=20261228c"></script>
+  <script src="./i18n.js?v=20261228d"></script>
+  <script src="./affordability.js?v=20261228d"></script>
+  <script src="./scoring.js?v=20261228d"></script>
+  <script src="./url-state.js?v=20261228d"></script>
+  <script src="./renderers.js?v=20261228d"></script>
+  <script src="./guide.js?v=20261228d"></script>
+  <script src="./app.js?v=20261228d"></script>
 </body>
 </html>

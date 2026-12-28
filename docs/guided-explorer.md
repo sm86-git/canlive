@@ -60,4 +60,4 @@ Remember dismissal on this browser. Offer an explicit option to remember the cur
 - Test all seven examples, preserving the shortlist, no matches, tie ranks, missing evidence, and metro changes.
 - Verify storage on, off, unavailable and invalid. Test link precedence and a fresh browser.
 - Run the static build, JS and Python suites and browser checks at desktop and phone widths. Inspect the first screen for overlap. Maintain the existing data contracts and share URLs.
-- Checkpoint work on a feature branch. Deployment and unrelated data refreshes are separate.
+- Verify the current main head and publish the tested changes to main in one update. Leave data refreshes separate.
