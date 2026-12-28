@@ -1134,6 +1134,47 @@ SOURCES = [
         'direct_url': 'https://maps.durham.ca/OpenDataGTFS/GTFS_Durham_TXT.zip',
         'portal_url': 'https://opendata.durham.ca/',
     },
+    # --- v2.2 Local 2026 Property-Specific Municipal Assessments ---
+    {
+        'id': 'assessments_calgary_2026',
+        'metro': 'calgary',
+        'group': 'v22_assessments',
+        'target': 'v22/assessments_calgary.json',
+        'label': 'City of Calgary — Current Year Property Assessments (Parcel 4bsw-nn7w, SoQL median aggregate)',
+        'license': 'Open Government Licence – City of Calgary',
+        'direct_url': None,
+        'portal_url': 'https://data.calgary.ca/Government/Current-Year-Property-Assessments-Parcel-/4bsw-nn7w',
+    },
+    {
+        'id': 'assessments_edmonton_2026',
+        'metro': 'edmonton',
+        'group': 'v22_assessments',
+        'target': 'v22/assessments_edmonton.json',
+        'label': 'City of Edmonton — Property Assessment Data (q7d6-ambg, SoQL median aggregate)',
+        'license': 'City of Edmonton Open Data Terms',
+        'direct_url': None,
+        'portal_url': 'https://data.edmonton.ca/City-Administration/Property-Assessment-Data-Current-Calendar-Year-/q7d6-ambg',
+    },
+    {
+        'id': 'assessments_winnipeg_2026',
+        'metro': 'winnipeg',
+        'group': 'v22_assessments',
+        'target': 'v22/assessments_winnipeg.json',
+        'label': 'City of Winnipeg — Assessment Parcels (d4mq-wa44, SoQL median aggregate)',
+        'license': 'Open Government Licence – Winnipeg',
+        'direct_url': None,
+        'portal_url': 'https://data.winnipeg.ca/Assessment-Taxation-Corporate/Assessment-Parcels/d4mq-wa44',
+    },
+    {
+        'id': 'assessments_vancouver_2026',
+        'metro': 'vancouver',
+        'group': 'v22_assessments',
+        'target': 'v22/assessments_vancouver.json',
+        'label': 'City of Vancouver — 2026 Property Tax Report (OpenDataSoft P25/P50/P75 aggregate)',
+        'license': 'Open Government Licence – Vancouver',
+        'direct_url': None,
+        'portal_url': 'https://opendata.vancouver.ca/explore/dataset/property-tax-report/',
+    },
 ]
 
 

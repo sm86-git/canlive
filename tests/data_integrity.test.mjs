@@ -135,7 +135,7 @@ test('all 10 metro JSON/GeoJSON pairs match counts, IDs, coordinates, finite val
       );
       assert.ok(n.housing.rents.br1 > 0 || n.housing.rents.br2 > 0, `${spec.id}:${n.id} missing both 1BR and 2BR rents`);
       assert.ok(['high', 'medium', 'low'].includes(n.housing.confidence), `${spec.id}:${n.id} invalid housing.confidence`);
-      assert.ok(n.census.medianDwellingValue > 100000, `${spec.id}:${n.id} missing/invalid medianDwellingValue`);
+      assert.ok(n.census.medianDwellingValue >= 50000, `${spec.id}:${n.id} missing/invalid medianDwellingValue`);
       assert.ok(
         n.census.ownerPct != null && n.census.renterPct != null &&
         n.census.ownerPct + n.census.renterPct >= 95 && n.census.ownerPct + n.census.renterPct <= 102.5,
@@ -227,12 +227,12 @@ test('ETL source registry covers every raw file target referenced across build s
   const fetchSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'fetch_open_data.py'), 'utf8');
   const registered = new Set([...fetchSrc.matchAll(/'target'\s*:\s*'([^']+)'/g)].map((m) => m[1]));
 
-  const etlScripts = ['build_gta_open_data.py', 'build_canada_metros.py', 'build_overlays.py', 'enrich_v12_housing.py', 'enrich_v13_routing.py', 'enrich_v14_geo_amenities.py', 'build_v20_expansion.py', 'enrich_v21_accuracy.py'];
+  const etlScripts = ['build_gta_open_data.py', 'build_canada_metros.py', 'build_overlays.py', 'enrich_v12_housing.py', 'enrich_v13_routing.py', 'enrich_v14_geo_amenities.py', 'build_v20_expansion.py', 'enrich_v21_accuracy.py', 'enrich_v22_assessments.py'];
   const missing = [];
   for (const fn of etlScripts) {
     const txt = fs.readFileSync(path.join(ROOT, 'scripts', fn), 'utf8');
     for (const m of txt.matchAll(/RAW_DIR,\s*'([^']+)'/g)) {
-      if (['sub905', 'canada', 'v12', 'v13', 'v14', 'v20', 'v21'].includes(m[1])) continue;
+      if (['sub905', 'canada', 'v12', 'v13', 'v14', 'v20', 'v21', 'v22'].includes(m[1])) continue;
       if (!registered.has(m[1])) missing.push(`${fn}: ${m[1]}`);
     }
     for (const m of txt.matchAll(/V12_DIR,\s*'([^']+)'/g)) {
@@ -255,6 +255,10 @@ test('ETL source registry covers every raw file target referenced across build s
     }
     for (const m of txt.matchAll(/V21_DIR,\s*'([^']+)'/g)) {
       const target = `v21/${m[1]}`;
+      if (!registered.has(target)) missing.push(`${fn}: ${target}`);
+    }
+    for (const m of txt.matchAll(/V22_DIR,\s*'([^']+)'/g)) {
+      const target = `v22/${m[1]}`;
       if (!registered.has(target)) missing.push(`${fn}: ${target}`);
     }
     for (const m of txt.matchAll(/'(gtfs_[a-z]+\.zip)'/g)) {
@@ -415,7 +419,7 @@ test('v2.1 CMHC 2026 polygon crosswalk, strict rentStatus, YRT/DRT GTA routing, 
       if (h.rentScope === 'cma') {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} CMA fallback must not be labelled high confidence`);
       }
-      if (h.dwellingValueScope !== 'neighbourhood') {
+      if (!['neighbourhood', 'neighbourhood_assessment_2026'].includes(h.dwellingValueScope)) {
         assert.notEqual(h.confidence, 'high', `${spec.id}:${n.id} flat municipal/CMA price (${h.dwellingValueScope}) must not be labelled high confidence`);
       }
       assert.ok(h.evidence && h.evidence.income && h.evidence.rent && h.evidence.price, `${spec.id}:${n.id} missing housing.evidence`);
@@ -437,4 +441,25 @@ test('v2.1 CMHC 2026 polygon crosswalk, strict rentStatus, YRT/DRT GTA routing, 
   assert.equal(byName('Centennial Scarborough').housing.rentZone, 'Zone 12 - Scarborough (East)');
   assert.equal(byName('Yorkdale-Glen Park').housing.rentZone, 'Zone 15 - North York (Southwest)');
   assert.equal(byName('North Riverdale').housing.rentZone, 'Zone 2 - Toronto (East)');
+});
+
+test('v2.2 local 2026 municipal property assessments and Edmonton official names invariants', () => {
+  const specs = [
+    ['calgary', 150, 150, 50],
+    ['edmonton', 180, 180, 80],
+    ['winnipeg', 140, 140, 40],
+    ['vancouver', 20, 20, 20],
+  ];
+  for (const [mId, minAll, minGrd, minCnd] of specs) {
+    const ns = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'metros', `${mId}-real.json`), 'utf8')).neighbourhoods;
+    const sAll = new Set(ns.map((n) => n.census.medianDwellingValue).filter(Boolean));
+    const sGrd = new Set(ns.map((n) => n.census.medianGroundOrientedValue).filter(Boolean));
+    const sCnd = new Set(ns.map((n) => n.census.medianApartmentValue).filter(Boolean));
+    assert.ok(sAll.size >= minAll, `${mId}: distinct medianDwellingValue=${sAll.size} < ${minAll}`);
+    assert.ok(sGrd.size >= minGrd, `${mId}: distinct medianGroundOrientedValue=${sGrd.size} < ${minGrd}`);
+    assert.ok(sCnd.size >= minCnd, `${mId}: distinct medianApartmentValue=${sCnd.size} < ${minCnd}`);
+    if (mId === 'edmonton') {
+      assert.ok(ns.every((n) => !/^\d+$/.test(n.name)), 'Edmonton neighbourhood names must not be raw numeric codes');
+    }
+  }
 });

@@ -244,5 +244,44 @@ class TestV21AccuracyHelpers(unittest.TestCase):
         self.assertAlmostEqual(agg['vacancyPct'], 2.5, places=1)
 
 
+V22_MOD_PATH = os.path.join(ROOT, 'scripts', 'enrich_v22_assessments.py')
+v22_spec = importlib.util.spec_from_file_location('enrich_v22_assessments', V22_MOD_PATH)
+v22_mod = importlib.util.module_from_spec(v22_spec)
+v22_spec.loader.exec_module(v22_mod)
+
+
+class TestV22AssessmentsHelpers(unittest.TestCase):
+    def test_apply_assessment_record_threshold_and_confidence_upgrade(self):
+        area = {
+            'census': {'medianIncome': 100000, 'medianDwellingValue': 500000},
+            'housing': {
+                'incomeScope': 'census_tract',
+                'rentScope': 'zone',
+                'rentStatus': {'br2': 'observed'},
+                'rentQuality': {'br2': 'a'},
+                'dwellingValueScope': 'municipality',
+                'confidence': 'medium',
+            },
+        }
+        # Below MIN_PARCELS threshold (count=3 < 5): must NOT overwrite
+        tiny = {'all': {'count': 3, 'median': 900000}, 'ground': {'count': 3, 'median': 900000}, 'condo': None}
+        self.assertFalse(v22_mod.apply_assessment_record(area, tiny, 'Test Roll'))
+        self.assertEqual(area['census']['medianDwellingValue'], 500000)
+
+        # Valid sample: ground >= 5, condo < 5 => upgrades all & ground, leaves condo None, upgrades confidence to high
+        valid = {
+            'all': {'count': 120, 'median': 642400},
+            'ground': {'count': 118, 'median': 645600},
+            'condo': {'count': 2, 'median': 310000},
+        }
+        self.assertTrue(v22_mod.apply_assessment_record(area, valid, 'Test Roll 2026'))
+        self.assertEqual(area['census']['medianDwellingValue'], 642000)
+        self.assertEqual(area['census']['medianGroundOrientedValue'], 646000)
+        self.assertIsNone(area['census']['medianApartmentValue'])
+        self.assertEqual(area['census']['priceToIncome'], 6.4)
+        self.assertEqual(area['housing']['dwellingValueScope'], 'neighbourhood_assessment_2026')
+        self.assertEqual(area['housing']['confidence'], 'high')
+
+
 if __name__ == '__main__':
     unittest.main()

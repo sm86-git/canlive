@@ -591,7 +591,7 @@ def build_new_metro(metro_id, ct_pop, ct_inc, ct_centroids_all, tenure_out, val_
     # 1. Load raw boundaries & parks
     if metro_id == 'edmonton':
         nb_fc = json.load(open(os.path.join(V20_DIR, 'edmonton_neighbourhoods.geojson'), encoding='utf-8'))
-        name_fn = lambda p: (p.get('neighbourh') or p.get('descriptiv') or '').strip()
+        name_fn = lambda p: (p.get('descriptiv') or p.get('neighbourh') or '').strip()
         pk_fc = json.load(open(os.path.join(V20_DIR, 'edmonton_parks.geojson'), encoding='utf-8'))
         pk_name_fn = lambda p: p.get('common_name') or p.get('official_name')
         pk_keep_fn = lambda p: str(p.get('status') or '').lower() != 'retired'
