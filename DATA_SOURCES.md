@@ -65,6 +65,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | BC Ministry of Education | K-12 School Locations (`MINCODE` directory) | 2025/2026 | Open Government Licence – BC | [catalogue.data.gov.bc.ca](https://catalogue.data.gov.bc.ca/) | `canada/bc_k12_schools.csv` |
 | Statistics Canada | 2021 Census CSDs, July 2025 Pop, CMHC 2BR (`\$2,364`), 2025 CMA CSI (`83.5`) | 2021–2025 | Statistics Canada Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | Shared StatCan ZIPs |
 | City of North Vancouver & City of Langley | Municipal Parks Polygon Layers (`v2.0` gap fill → `40/42` Metro Vancouver areas) | 2025/2026 | OGL – City of North Vancouver / OGL – City of Langley | [cnv.org/City-Hall/Open-Data](https://www.cnv.org/City-Hall/Open-Data), [data-langleycity.opendata.arcgis.com](https://data-langleycity.opendata.arcgis.com/) | `v20/parks_cnv.geojson`, `v20/parks_langley_city.geojson` |
+| City of Vancouver | 2026 Property Tax Report + Property Parcel Polygons (`v2.2` OpenDataSoft P25/P50/P75 aggregate incl. `CD-1` strata condos; `21/22` Local Areas) | 2026 | Open Government Licence – Vancouver | [property-tax-report](https://opendata.vancouver.ca/explore/dataset/property-tax-report/), [property-parcel-polygons](https://opendata.vancouver.ca/explore/dataset/property-parcel-polygons/) | `v22/assessments_vancouver.json` |
 
 ---
 
@@ -87,6 +88,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | Alberta Education | Provincial Achievement Tests (Gr. 6/9, 268/319 schools scored) | 2025/2026 | [Open Government Licence – Alberta](https://open.alberta.ca/licence) | [alberta.ca/provincial-achievement-tests](https://www.alberta.ca/provincial-achievement-tests) | `canada/ab_pat_multiyear_sch.xlsx` |
 | Alberta Education | Diploma Exam Results (32/32 regular senior high schools scored) | 2024/2025 | Open Government Licence – Alberta | [alberta.ca/administering-diploma-exams](https://www.alberta.ca/administering-diploma-exams) | `canada/ab_diploma_multiyear_sch.xlsx` |
 | Statistics Canada | 2021 Census, July 2025 Pop, CMHC 2BR (`\$1,908`), 2025 CMA CSI (`61.7`) | 2021–2025 | Statistics Canada Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | Shared StatCan ZIPs |
+| City of Calgary | Current Year Property Assessments (`4bsw-nn7w`, `v2.2` SoQL median aggregate; `215/223` communities) | 2026 | Open Government Licence – City of Calgary | [4bsw-nn7w](https://data.calgary.ca/Government/Current-Year-Property-Assessments-Parcel-/4bsw-nn7w) | `v22/assessments_calgary.json` |
 
 ---
 
@@ -119,6 +121,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | City of Edmonton | Official Neighbourhood Boundaries (`xu6q-xcmj`) & Parks Polygons (`gdd9-eqv9`) | 2025/2026 | City of Edmonton Open Data Terms | [data.edmonton.ca](https://data.edmonton.ca/) | `v20/edmonton_neighbourhoods.geojson`, `v20/edmonton_parks.geojson` |
 | Edmonton Transit Service (ETS) | Static GTFS (LRT & Bus — `297/304` downtown reachability) | 2026 | City of Edmonton Open Data Terms | [data.edmonton.ca](https://data.edmonton.ca/) | `v20/gtfs_edmonton.zip` |
 | CMHC & Statistics Canada | Oct 2026 RMR (`5` zones, `br2 \$1,400–\$1,694`), ODEF v3.0 (`40` HS, neutral `50/100`), 2025 CMA CSI (`95.5`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-edmonton-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
+| City of Edmonton | Property Assessment Data (`q7d6-ambg`, `v2.2` SoQL median aggregate; `275/304` neighbourhoods) | 2026 | City of Edmonton Open Data Terms | [q7d6-ambg](https://data.edmonton.ca/City-Administration/Property-Assessment-Data-Current-Calendar-Year-/q7d6-ambg) | `v22/assessments_edmonton.json` |
 
 ---
 
@@ -150,6 +153,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | City of Winnipeg | Neighbourhood Boundaries (`8k6x-xxsy`) & Parks/Open Space (`tx3d-pfxq`) | 2025/2026 | Open Government Licence – Winnipeg | [data.winnipeg.ca](https://data.winnipeg.ca/) | `v20/winnipeg_neighbourhoods.geojson`, `v20/winnipeg_parks.geojson` |
 | Winnipeg Transit | Static GTFS (BLUE Rapid Transit & Bus — `207/207` downtown reachability) | 2026 | Open Government Licence – Winnipeg | [data.winnipeg.ca](https://data.winnipeg.ca/) | `v20/gtfs_winnipeg.zip` |
 | CMHC & Statistics Canada | Oct 2026 RMR (`4` zones, `br2 \$1,484–\$1,645`), ODEF v3.0 (`77` HS, neutral `50/100`), 2025 CMA CSI (`113.4`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-winnipeg-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
+| City of Winnipeg | Assessment Parcels (`d4mq-wa44`, `v2.2` SoQL median aggregate; `186/207` neighbourhoods) | 2026 | Open Government Licence – Winnipeg | [d4mq-wa44](https://data.winnipeg.ca/Assessment-Taxation-Corporate/Assessment-Parcels/d4mq-wa44) | `v22/assessments_winnipeg.json` |
 
 ---
 
