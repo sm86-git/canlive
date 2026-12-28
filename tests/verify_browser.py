@@ -92,13 +92,22 @@ def hide_toast_if_visible(page):
         pass
 
 
+def set_overlays_popover(page, should_open=True):
+    pop = page.locator('#map-overlays-bar')
+    if pop.is_visible() != should_open:
+        page.locator('#btn-overlays-toggle').click()
+        page.wait_for_timeout(150)
+
+
 def click_overlay(page, key, should_be_active=True):
+    set_overlays_popover(page, True)
     btn = page.locator(f'#map-overlays-bar .overlay-pill[data-overlay="{key}"]')
     btn.wait_for(state='visible', timeout=5000)
     is_active = btn.get_attribute('aria-pressed') == 'true'
     if is_active != should_be_active:
         btn.click()
-        page.wait_for_timeout(600)
+        page.wait_for_timeout(500)
+    set_overlays_popover(page, False)
 
 
 def main():
@@ -147,7 +156,7 @@ def main():
             # 1. Boot on /canlive/ (GTA)
             print(f'Opening {base_url} ...')
             page.goto(base_url, wait_until='domcontentloaded', timeout=30000)
-            page.locator('#brand-region-count', has_text='GTA · 278').wait_for(timeout=15000)
+            page.locator('#map-summary-stat', has_text='278').wait_for(timeout=15000)
             page.locator('#neighbourhood-list .n-card').first.wait_for(timeout=15000)
             page.locator('#dossier-content').wait_for(state='visible', timeout=15000)
             wait_for_map_settle(page, 2200)
@@ -168,6 +177,42 @@ def main():
                 shot_gta = os.path.join(args.screenshots, 'gta-explorer.png')
                 page.screenshot(path=shot_gta)
                 print(f'  [shot] Saved {shot_gta}')
+
+            # 2b. Verify progressive disclosure: Filters drawer & Rent Unit conditional visibility
+            assert not page.locator('#filters-drawer').is_visible(), 'Filters drawer must start collapsed'
+            page.locator('#btn-filters-toggle').click()
+            page.locator('#filters-drawer').wait_for(state='visible', timeout=3000)
+            assert not page.locator('#rent-unit-row').is_visible(), 'Rent Unit row must stay hidden outside Renting mode'
+            page.locator('#housing-mode-bar [data-hmode="rent"]').click()
+            page.wait_for_timeout(200)
+            assert page.locator('#rent-unit-row').is_visible(), 'Rent Unit row must show in Renting mode'
+            page.locator('#housing-mode-bar [data-hmode="all"]').click()
+            page.wait_for_timeout(200)
+            assert not page.locator('#rent-unit-row').is_visible(), 'Rent Unit row must re-hide in Balanced mode'
+            page.locator('#btn-filters-toggle').click()
+            page.locator('#filters-drawer').wait_for(state='hidden', timeout=3000)
+            print('  [ok] Filters drawer & conditional Rent Unit row verified')
+
+            # 2c. Verify Expand Map toggle & Dossier tabs
+            page.locator('#btn-map-expand').click()
+            page.wait_for_timeout(250)
+            assert not page.locator('#dossier-panel').is_visible(), 'Expand map must hide dossier'
+            page.locator('#btn-map-expand').click()
+            page.wait_for_timeout(250)
+            assert page.locator('#dossier-panel').is_visible(), 'Show details must restore dossier'
+            assert page.locator('[data-dtab-panel="overview"]').is_visible()
+            page.locator('.dossier-tabs [data-dtab="scores"]').click()
+            page.wait_for_timeout(150)
+            assert page.locator('[data-dtab-panel="scores"]').is_visible()
+            page.locator('.dossier-tabs [data-dtab="local"]').click()
+            page.wait_for_timeout(150)
+            assert page.locator('[data-dtab-panel="local"]').is_visible()
+            page.locator('.dossier-tabs [data-dtab="overview"]').click()
+            page.wait_for_timeout(150)
+            dossier_all_txt = page.locator('#dossier-content').inner_text()
+            for raw_tok in ('neighbourhood_census_2021', 'census_tract_2021', 'neighbourhood_assessment_2026'):
+                assert raw_tok not in dossier_all_txt, f'Raw scope token leaked into dossier: {raw_tok}'
+            print('  [ok] Expand map toggle, dossier tabs, and plain-language scopes verified')
 
             # 3. Verify share link preserves subpath /canlive/
             share_url = page.evaluate('''() => {
@@ -217,6 +262,9 @@ def main():
             else:
                 page.wait_for_timeout(500)
             assert 'Side-by-Side' in page.locator('#compare-modal').inner_text()
+            cmp_modal_txt = page.locator('#compare-modal').inner_text()
+            for raw_tok in ('neighbourhood_census_2021', 'census_tract_2021', 'neighbourhood_assessment_2026'):
+                assert raw_tok not in cmp_modal_txt, f'Raw scope token leaked into compare modal: {raw_tok}'
             page.locator('#compare-modal .icon-close').click()
             page.locator('#compare-modal').wait_for(state='hidden', timeout=5000)
             print('  [ok] Compare modal verified (3 areas)')
@@ -234,20 +282,23 @@ def main():
                 ('winnipeg', 'Winnipeg · 207', False, None),
             ]
             for metro_id, expected_label, elem_visible, shot_pick in metro_specs:
-                page.locator(f'#metro-switcher .metro-btn[data-metro="{metro_id}"]').click()
-                page.locator('#brand-region-count', has_text=expected_label).wait_for(timeout=15000)
+                expected_count = expected_label.split('·')[1].strip()
+                page.locator('#metro-select').select_option(metro_id)
+                page.locator('#map-summary-stat', has_text=expected_count).wait_for(timeout=15000)
                 page.wait_for_timeout(600)
+                set_overlays_popover(page, True)
                 elem_pill = page.locator('#map-overlays-bar .overlay-pill[data-overlay="schools"]')
                 assert elem_pill.is_visible() == elem_visible, (
                     f'{metro_id}: Elementary pill visible={elem_pill.is_visible()}, expected {elem_visible}'
                 )
                 transit_pill = page.locator('#map-overlays-bar .overlay-pill[data-overlay="transit"]')
                 assert transit_pill.is_visible(), f'{metro_id}: Rapid Transit pill must be visible across all 10 metros'
-                if metro_id == 'vancouver':
-                    click_overlay(page, 'transit', True)
-                    page.wait_for_timeout(400)
                 hs_pill = page.locator('#map-overlays-bar .overlay-pill[data-overlay="highSchools"]')
                 assert hs_pill.is_visible(), f'{metro_id}: High Schools pill must be visible'
+                set_overlays_popover(page, False)
+                if metro_id == 'vancouver':
+                    click_overlay(page, 'transit', True)
+                    page.wait_for_timeout(300)
                 print(f'  [ok] Switched to {expected_label} (elem overlay visible={elem_visible}, rapid transit visible)')
 
                 if args.screenshots and metro_id in ('vancouver', 'calgary'):
@@ -272,27 +323,27 @@ def main():
             page.locator('#btn-lang').click()
             page.wait_for_timeout(300)
             assert page.locator('#btn-lang').inner_text().strip() == 'EN', 'Lang toggle must switch to EN label in FR mode'
-            assert 'Classés' in page.locator('#tab-list').inner_text(), 'Ranked tab must translate to Classés in FR mode'
-            assert 'Priorités' in page.locator('#tab-persona').inner_text(), 'Priorities tab must translate to Priorités'
-            assert 'Critères' in page.locator('#tab-vetoes').inner_text(), 'Guardrails tab must translate to Critères'
+            assert 'Explorer' in page.locator('#tab-list').inner_text(), 'Explore tab must translate to Explorer in FR mode'
+            assert 'Préférences' in page.locator('#tab-prefs').inner_text(), 'Preferences tab must translate to Préférences'
             sidebar_fr = page.locator('.sidebar-sticky').inner_text().upper()
-            for expected_fr in ('Logement', 'Trajet', 'Équilibré', 'Locatif', 'Transport', 'Plus rapide'):
+            for expected_fr in ('Équilibré', 'Locatif', 'Filtres'):
                 assert expected_fr.upper() in sidebar_fr, f'Sidebar missing FR label: {expected_fr}'
             layer_opt_fr = page.locator('#map-layer-select option[value="fit"]').text_content()
-            assert 'Couche : Indice' in layer_opt_fr, f'Map layer dropdown not FR: {layer_opt_fr}'
-            assert 'INDICE D’ADÉQUATION' in page.locator('#map-legend').inner_text().upper(), 'Map legend title not FR'
+            assert 'Couche : Correspondance' in layer_opt_fr, f'Map layer dropdown not FR: {layer_opt_fr}'
+            assert 'SCORE DE CORRESPONDANCE' in page.locator('#map-legend').inner_text().upper(), 'Map legend title not FR'
+            set_overlays_popover(page, True)
             ov_fr = page.locator('#map-overlays-bar').inner_text()
             assert 'Transport rapide' in ov_fr and 'Écoles secondaires' in ov_fr, f'Overlay pills not FR: {ov_fr}'
+            set_overlays_popover(page, False)
             list_fr = page.locator('#neighbourhood-list').inner_text().upper()
-            assert 'TAXE 2026' in list_fr and 'IGC 2025' in list_fr and '+ COMPARER' in list_fr, 'List cards not FR'
+            assert 'TAXE 2026' in list_fr and '+ COMPARER' in list_fr, 'List cards not FR'
             dossier_fr = page.locator('#dossier-content').inner_text().upper()
-            for expected_df in ('Coût mensuel du ménage', 'Facteurs du score et sensibilité', 'Ventilation sur 7 dimensions', 'Lieu de travail', 'Contexte non pondéré'):
+            for expected_df in ('Aperçu', 'Écoles et local', 'Facteurs du score et sensibilité', 'Coût mensuel du ménage', 'Lieu de travail'):
                 assert expected_df.upper() in dossier_fr, f'Dossier missing FR label: {expected_df}'
-            page.locator('#tab-persona').click()
-            persona_fr = page.locator('#panel-persona').inner_text().upper()
-            assert 'PROFILS DE DÉPART' in persona_fr and 'PONDÉRATION DES DIMENSIONS' in persona_fr, 'Priorities panel not FR'
-            page.locator('#tab-vetoes').click()
-            assert 'CRITÈRES ÉLIMINATOIRES STRICTS' in page.locator('#panel-vetoes').inner_text().upper(), 'Guardrails panel not FR'
+            page.locator('#tab-prefs').click()
+            prefs_fr = page.locator('#panel-prefs').inner_text().upper()
+            assert 'PROFILS DE DÉPART' in prefs_fr and 'CRITÈRES OBLIGATOIRES' in prefs_fr, 'Preferences panel not FR'
+            assert 'PONDÉRATION DES DIMENSIONS' in prefs_fr, 'Weights accordion header not FR'
             page.locator('#tab-budget').click()
             budget_fr = page.locator('#panel-budget').inner_text().upper()
             for expected_bf in ('Budget du ménage', 'Revenu brut du ménage', 'Salariés', 'Navetteurs'):
@@ -307,10 +358,10 @@ def main():
             page.locator('#btn-lang').click()
             page.wait_for_timeout(300)
             assert page.locator('#btn-lang').inner_text().strip() == 'FR', 'Lang toggle must switch back to FR label in EN mode'
-            assert 'Ranked' in page.locator('#tab-list').inner_text(), 'Ranked tab must revert to Ranked in EN mode'
-            assert 'ANCHORED FIT SCORE' in page.locator('#map-legend').inner_text().upper(), 'Map legend must revert to EN'
+            assert 'Explore' in page.locator('#tab-list').inner_text(), 'Explore tab must revert to Explore in EN mode'
+            assert 'MATCH SCORE' in page.locator('#map-legend').inner_text().upper(), 'Map legend must revert to EN'
             assert 'HOUSEHOLD MONTHLY COST' in page.locator('#dossier-content').inner_text().upper(), 'Dossier must revert to EN'
-            assert 'HOUSING' in page.locator('.sidebar-sticky').inner_text().upper(), 'Sidebar must revert to EN'
+            assert 'FILTERS' in page.locator('.sidebar-sticky').inner_text().upper(), 'Sidebar must revert to EN'
             print('  [ok] Full bilingual EN/FR toggle verified across sidebar, legend, list, dossier, tabs, and modals')
 
             page.locator('#tab-budget').click()
@@ -328,7 +379,7 @@ def main():
             page.locator('#btn-quick-afford').wait_for(state='visible', timeout=5000)
             page.locator('#btn-quick-afford').click()
             page.wait_for_timeout(300)
-            assert page.locator('#tab-list').get_attribute('aria-selected') == 'true', 'Quick afford must switch to Ranked tab'
+            assert page.locator('#tab-list').get_attribute('aria-selected') == 'true', 'Quick afford must switch to Explore tab'
             assert page.locator('#budget-cap-enable').is_checked(), 'Quick afford must enable hard monthly cost cap'
             print('  [ok] Hybrid office days, 2nd workplace, explain card, and quick affordability verified')
 
@@ -337,8 +388,8 @@ def main():
                 ('price', 'Purchase Benchmark'),
                 ('monthly_cost', 'Est. Monthly Cost'),
                 ('evidence', 'Housing Evidence'),
-                ('guardrails', 'Passes Guardrails'),
-                ('fit', 'Anchored Fit Score'),
+                ('guardrails', 'Meets Must-Haves'),
+                ('fit', 'Match Score'),
             ]:
                 page.locator('#map-layer-select').select_option(lval)
                 page.wait_for_timeout(200)
@@ -348,19 +399,19 @@ def main():
 
             # 7. Confirm direct subpath share URL loads Vancouver cleanly on fresh navigation
             page.goto(f'{base_url}?m=vancouver&p=family', wait_until='domcontentloaded', timeout=30000)
-            page.locator('#brand-region-count', has_text='Vancouver · 42').wait_for(timeout=15000)
+            page.locator('#map-summary-stat', has_text='42').wait_for(timeout=15000)
             page.wait_for_timeout(400)
             print('  [ok] Deep-link ?m=vancouver&p=family loaded cleanly under subpath')
 
             # 7b. Confirm direct French deep-link loads Québec City cleanly
             page.goto(f'{base_url}?m=quebec&lang=fr', wait_until='domcontentloaded', timeout=30000)
-            page.locator('#brand-region-count', has_text='Québec · 35').wait_for(timeout=15000)
-            assert 'Classés' in page.locator('#tab-list').inner_text(), '?lang=fr deep-link did not render French UI'
+            page.locator('#map-summary-stat', has_text='35').wait_for(timeout=15000)
+            assert 'Explorer' in page.locator('#tab-list').inner_text(), '?lang=fr deep-link did not render French UI'
             print('  [ok] Deep-link ?m=quebec&lang=fr loaded cleanly in French')
 
             # 7c. v2.1 analytical integrity UI checks (no-transit-route & suppressed bedroom rent)
             page.goto(f'{base_url}?m=ottawa&cm=transit', wait_until='domcontentloaded', timeout=30000)
-            page.locator('#brand-region-count', has_text='Ottawa · 115').wait_for(timeout=15000)
+            page.locator('#map-summary-stat', has_text='115').wait_for(timeout=15000)
             page.locator('#search-input').fill('Dunrobin')
             page.wait_for_timeout(300)
             page.locator('#neighbourhood-list .n-card', has_text='Dunrobin').first.click()
@@ -372,7 +423,7 @@ def main():
             print('  [ok] Ottawa Dunrobin strict transit mode rendered cleanly (No transit / Insufficient data)')
 
             page.goto(f'{base_url}?m=gta&h=rent&b=3br', wait_until='domcontentloaded', timeout=30000)
-            page.locator('#brand-region-count', has_text='GTA · 278').wait_for(timeout=15000)
+            page.locator('#map-summary-stat', has_text='278').wait_for(timeout=15000)
             page.wait_for_timeout(400)
             page.locator('#search-input').fill('Clarington')
             page.wait_for_timeout(300)
@@ -386,7 +437,7 @@ def main():
 
             # 8. Cross-metro comparison deep-link & live hydration check
             page.goto(f'{base_url}?m=gta&c=to-087,calgary:yyc-beltline', wait_until='domcontentloaded', timeout=30000)
-            page.locator('#brand-region-count', has_text='GTA · 278').wait_for(timeout=15000)
+            page.locator('#map-summary-stat', has_text='278').wait_for(timeout=15000)
             page.locator('#compare-count', has_text='2').wait_for(timeout=10000)
             page.locator('#btn-compare').click()
             page.locator('#compare-modal').wait_for(state='visible', timeout=5000)
@@ -404,10 +455,32 @@ def main():
             print('  [ok] Cross-metro compare deep-link (?m=gta&c=to-087,calgary:yyc-beltline) verified')
 
             # Also confirm pinning persists across metro switches
-            page.locator('#metro-switcher .metro-btn[data-metro="ottawa"]').click()
-            page.locator('#brand-region-count', has_text='Ottawa · 115').wait_for(timeout=15000)
+            page.locator('#metro-select').select_option('ottawa')
+            page.locator('#map-summary-stat', has_text='115').wait_for(timeout=15000)
             assert page.locator('#compare-count').inner_text() == '2', 'Compare count did not persist across metro switch'
             print('  [ok] Pinned compare items persist across metro switches')
+
+            # 9. Quick Start strip & Mobile 390x844 view switcher
+            page.locator('[data-quickstart="rent"]').click()
+            page.wait_for_timeout(250)
+            assert 'active' in (page.locator('#housing-mode-bar [data-hmode="rent"]').get_attribute('class') or '')
+            page.locator('#btn-dismiss-quickstart').click()
+            page.wait_for_timeout(150)
+            assert not page.locator('#quick-start-bar').is_visible(), 'Quick start dismiss must hide bar'
+
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.wait_for_timeout(250)
+            assert page.locator('#mobile-view-bar').is_visible(), 'Mobile view bar must appear at 390px width'
+            page.locator('#mobile-view-bar [data-mobile-view="list"]').click()
+            page.wait_for_timeout(150)
+            assert page.locator('.sidebar').is_visible()
+            page.locator('#mobile-view-bar [data-mobile-view="details"]').click()
+            page.wait_for_timeout(150)
+            assert page.locator('#dossier-panel').is_visible()
+            page.locator('#mobile-view-bar [data-mobile-view="map"]').click()
+            page.wait_for_timeout(250)
+            assert page.locator('.map-shell').is_visible()
+            print('  [ok] Quick Start strip & Mobile 390x844 view switcher verified')
 
             browser.close()
     finally:

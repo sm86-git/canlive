@@ -607,7 +607,7 @@
 
   const MAP_LAYER_LEGENDS = {
     fit: {
-      title: 'Anchored Fit Score',
+      title: 'Match Score',
       labels: ['<45', '55', '66+'],
       colors: ['#C84B31', '#D4842A', '#6C7C8C', '#247896', '#0F5C6E'],
       showVeto: true
@@ -643,10 +643,10 @@
       note: 'High = local price + zone rent'
     },
     guardrails: {
-      title: 'Passes Guardrails',
-      labels: ['Vetoed', '', 'Passing'],
+      title: 'Meets Must-Haves',
+      labels: ['Excluded', '', 'Matches'],
       colors: ['#C84B31', '#0F5C6E'],
-      note: 'All active deal-breakers'
+      note: 'All active must-haves'
     }
   };
 

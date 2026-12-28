@@ -10,60 +10,66 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261228b" />
+  <link rel="stylesheet" href="./styles.css?v=20261228c" />
 </head>
 <body>
   <header class="topbar" role="banner">
     <div class="topbar-brand">
       <a href="./" class="brand-mark" id="brand-home" aria-label="canlive Home">
         <span class="brand-compass" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <path d="M12 2L20 20L12 15.5L4 20L12 2Z" fill="currentColor"/>
           </svg>
         </span>
         <span class="brand-text">
           <strong>canlive</strong>
-          <span class="brand-region" id="brand-region-count">GTA · 278</span>
         </span>
       </a>
       <span class="brand-divider" aria-hidden="true"></span>
-      <nav class="metro-switcher" id="metro-switcher" aria-label="Switch Canadian metro">
-        <button type="button" class="metro-btn active" data-metro="gta">GTA</button>
-        <button type="button" class="metro-btn" data-metro="vancouver">Vancouver</button>
-        <button type="button" class="metro-btn" data-metro="montreal">Montréal</button>
-        <button type="button" class="metro-btn" data-metro="calgary">Calgary</button>
-        <button type="button" class="metro-btn" data-metro="ottawa">Ottawa</button>
-        <button type="button" class="metro-btn" data-metro="halifax">Halifax</button>
-        <button type="button" class="metro-btn" data-metro="edmonton">Edmonton</button>
-        <button type="button" class="metro-btn" data-metro="hamilton">Hamilton</button>
-        <button type="button" class="metro-btn" data-metro="quebec">Québec</button>
-        <button type="button" class="metro-btn" data-metro="winnipeg">Winnipeg</button>
-      </nav>
+      <label for="metro-select" class="sr-only" data-i18n="metroPickerLabel">Switch Canadian metro</label>
+      <select id="metro-select" class="metro-select" aria-label="Switch Canadian metro">
+        <option value="gta">GTA (278)</option>
+        <option value="vancouver">Vancouver (42)</option>
+        <option value="montreal">Montréal (34)</option>
+        <option value="calgary">Calgary (223)</option>
+        <option value="ottawa">Ottawa (115)</option>
+        <option value="halifax">Halifax (16)</option>
+        <option value="edmonton">Edmonton (304)</option>
+        <option value="hamilton">Hamilton (209)</option>
+        <option value="quebec">Québec (35)</option>
+        <option value="winnipeg">Winnipeg (207)</option>
+      </select>
     </div>
 
     <div class="topbar-actions">
-      <button type="button" class="btn btn-subtle" id="btn-lang" aria-label="Switch language EN/FR">
-        FR
-      </button>
-      <button type="button" class="btn btn-subtle" id="btn-method">
-        Sources &amp; method
-      </button>
-      <button type="button" class="btn btn-subtle" id="btn-share">
-        Copy share link
-      </button>
       <button type="button" class="btn btn-primary" id="btn-compare" disabled>
         Compare (<span id="compare-count">0</span>/3)
+      </button>
+      <button type="button" class="btn btn-subtle" id="btn-share" title="Copy share link">
+        Share
+      </button>
+      <button type="button" class="btn btn-subtle" id="btn-method">
+        Method
+      </button>
+      <button type="button" class="btn btn-subtle btn-lang" id="btn-lang" aria-label="Switch language EN/FR">
+        FR
       </button>
     </div>
   </header>
 
-  <main class="workspace" id="main-workspace">
+  <nav class="mobile-view-bar" id="mobile-view-bar" aria-label="Mobile view switcher">
+    <button type="button" class="mob-view-btn" data-mobile-view="list" data-i18n="mobList">List</button>
+    <button type="button" class="mob-view-btn active" data-mobile-view="map" data-i18n="mobMap">Map</button>
+    <button type="button" class="mob-view-btn" data-mobile-view="details" data-i18n="mobDetails">Details</button>
+  </nav>
+
+  <main class="workspace" id="main-workspace" data-mobile-view="map">
     <!-- Left Control & Results Column -->
-    <aside class="sidebar" aria-label="Filters and GTA rankings">
+    <aside class="sidebar" aria-label="Filters and area rankings">
       <div class="sidebar-sticky">
         <div class="search-wrap">
           <label for="search-input" class="sr-only">Search neighbourhood, ward, city, high school, GO/TTC station, or park</label>
-          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
           <input
@@ -75,112 +81,104 @@
           />
         </div>
 
-        <div class="region-bar" id="region-filters" role="group" aria-label="Filter by GTA region">
-          <button type="button" class="chip active" data-region="ALL">All GTA</button>
-          <button type="button" class="chip" data-region="Toronto">Toronto</button>
-          <button type="button" class="chip" data-region="Peel">Peel</button>
-          <button type="button" class="chip" data-region="York">York</button>
-          <button type="button" class="chip" data-region="Halton">Halton</button>
-          <button type="button" class="chip" data-region="Durham">Durham</button>
+        <div class="intent-row">
+          <div class="segmented-ctrl intent-ctrl" id="housing-mode-bar" role="group" aria-label="Housing mode">
+            <button type="button" class="seg-btn active" data-hmode="all" data-i18n="modeAll">Balanced</button>
+            <button type="button" class="seg-btn" data-hmode="rent" data-i18n="modeRent">Renting</button>
+            <button type="button" class="seg-btn" data-hmode="condo" data-i18n="modeCondo">Condo</button>
+            <button type="button" class="seg-btn" data-hmode="freehold" data-i18n="modeFreehold">Freehold</button>
+          </div>
+          <button type="button" class="filters-toggle-btn" id="btn-filters-toggle" aria-expanded="false" aria-controls="filters-drawer">
+            <span data-i18n="filtersBtn">Filters</span>
+            <span class="badge-count badge-pine" id="filters-badge" hidden>0</span>
+          </button>
         </div>
 
-        <div class="mode-anchor-bar">
-          <div class="mode-row">
-            <span class="mode-label" data-i18n="housing">Housing</span>
-            <div class="segmented-ctrl" id="housing-mode-bar" role="group" aria-label="Housing mode">
-              <button type="button" class="seg-btn active" data-hmode="all" data-i18n="modeAll">Balanced</button>
-              <button type="button" class="seg-btn" data-hmode="rent" data-i18n="modeRent">Renting</button>
-              <button type="button" class="seg-btn" data-hmode="condo" data-i18n="modeCondo">Condo</button>
-              <button type="button" class="seg-btn" data-hmode="freehold" data-i18n="modeFreehold">Freehold</button>
+        <button type="button" class="filter-summary-btn" id="filter-summary-btn" aria-expanded="false" aria-controls="filters-drawer">
+          All GTA · Union Stn · Transit
+        </button>
+
+        <div class="filters-drawer" id="filters-drawer" hidden>
+          <div class="region-bar" id="region-filters" role="group" aria-label="Filter by region">
+            <button type="button" class="chip active" data-region="ALL">All GTA</button>
+            <button type="button" class="chip" data-region="Toronto">Toronto</button>
+            <button type="button" class="chip" data-region="Peel">Peel</button>
+            <button type="button" class="chip" data-region="York">York</button>
+            <button type="button" class="chip" data-region="Halton">Halton</button>
+            <button type="button" class="chip" data-region="Durham">Durham</button>
+          </div>
+
+          <div class="mode-anchor-bar">
+            <div class="mode-row" id="rent-unit-row" hidden>
+              <span class="mode-label" data-i18n="rentUnit">Rent Unit</span>
+              <div class="segmented-ctrl" id="rent-bedrooms-bar" role="group" aria-label="CMHC bedroom category">
+                <button type="button" class="seg-btn" data-bedrooms="studio" data-i18n="bedStudio">Studio</button>
+                <button type="button" class="seg-btn" data-bedrooms="1br" data-i18n="bed1br">1BR</button>
+                <button type="button" class="seg-btn active" data-bedrooms="2br" data-i18n="bed2br">2BR</button>
+                <button type="button" class="seg-btn" data-bedrooms="3br" data-i18n="bed3br">3BR+</button>
+              </div>
             </div>
-          </div>
-          <div class="mode-row">
-            <span class="mode-label" data-i18n="rentUnit">Rent Unit</span>
-            <div class="segmented-ctrl" id="rent-bedrooms-bar" role="group" aria-label="CMHC bedroom category">
-              <button type="button" class="seg-btn" data-bedrooms="studio" data-i18n="bedStudio">Studio</button>
-              <button type="button" class="seg-btn" data-bedrooms="1br" data-i18n="bed1br">1BR</button>
-              <button type="button" class="seg-btn active" data-bedrooms="2br" data-i18n="bed2br">2BR</button>
-              <button type="button" class="seg-btn" data-bedrooms="3br" data-i18n="bed3br">3BR+</button>
+            <div class="mode-row">
+              <label for="commute-anchor-select" class="mode-label" data-i18n="commute">Commute</label>
+              <select id="commute-anchor-select" class="anchor-select" aria-label="Commute workplace anchor"></select>
             </div>
-          </div>
-          <div class="mode-row">
-            <label for="commute-anchor-select" class="mode-label" data-i18n="commute">Commute</label>
-            <select id="commute-anchor-select" class="anchor-select" aria-label="Commute workplace anchor"></select>
-          </div>
-          <div class="mode-row">
-            <span class="mode-label" data-i18n="travel">Travel</span>
-            <div class="segmented-ctrl" id="commute-mode-bar" role="group" aria-label="Commute travel mode">
-              <button type="button" class="seg-btn active" data-cmode="transit" data-i18n="cmodeTransit">Transit</button>
-              <button type="button" class="seg-btn" data-cmode="drive" data-i18n="cmodeDrive">Driving</button>
-              <button type="button" class="seg-btn" data-cmode="best" data-i18n="cmodeBest">Fastest</button>
+            <div class="mode-row">
+              <span class="mode-label" data-i18n="travel">Travel</span>
+              <div class="segmented-ctrl seg-3" id="commute-mode-bar" role="group" aria-label="Commute travel mode">
+                <button type="button" class="seg-btn active" data-cmode="transit" data-i18n="cmodeTransit">Transit</button>
+                <button type="button" class="seg-btn" data-cmode="drive" data-i18n="cmodeDrive">Driving</button>
+                <button type="button" class="seg-btn" data-cmode="best" data-i18n="cmodeBest">Fastest</button>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="controls-tabs" role="tablist" aria-label="Explorer controls">
+        <div class="controls-tabs controls-tabs-3" role="tablist" aria-label="Explorer controls">
           <button type="button" class="tab-btn active" role="tab" aria-selected="true" id="tab-list" data-panel="panel-list">
-            Ranked (<span id="match-count">0</span>)
-          </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-persona" data-panel="panel-persona">
-            Priorities
-          </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-vetoes" data-panel="panel-vetoes">
-            Guardrails <span class="badge-count" id="veto-badge" hidden>0</span>
+            Explore (<span id="match-count">0</span>)
           </button>
           <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-budget" data-panel="panel-budget">
             Budget
           </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-prefs" data-panel="panel-prefs">
+            Preferences <span class="badge-count" id="veto-badge" hidden>0</span>
+          </button>
         </div>
       </div>
 
-      <!-- Panel 1: Ranked Areas -->
+      <!-- Panel 1: Explore / Ranked Areas -->
       <section class="sidebar-panel active" id="panel-list" role="tabpanel" aria-labelledby="tab-list">
         <div class="list-toolbar">
-          <div class="active-profile-pill">
-            <span class="pill-label" data-i18n="profileLabel">Profile:</span>
-            <strong id="active-persona-label">Balanced</strong>
+          <div class="list-toolbar-meta">
+            <span class="area-count-stat" id="map-summary-stat">Loading 278 official GTA areas…</span>
+            <span class="active-profile-pill">
+              <span class="pill-label" data-i18n="profileLabel">Profile:</span>
+              <strong id="active-persona-label">Balanced</strong>
+            </span>
           </div>
           <label class="toggle-inline">
             <input type="checkbox" id="toggle-show-vetoed" checked />
-            <span data-i18n="showVetoed">Show vetoed</span>
+            <span data-i18n="showVetoed">Show excluded</span>
           </label>
         </div>
+
+        <div class="quick-start-bar" id="quick-start-bar" role="region" aria-label="Quick start presets">
+          <div class="qs-head">
+            <span class="qs-label" data-i18n="quickStartLabel">Start with:</span>
+            <button type="button" class="qs-dismiss" id="btn-dismiss-quickstart" aria-label="Dismiss quick start" title="Dismiss">&times;</button>
+          </div>
+          <div class="qs-chips">
+            <button type="button" class="qs-chip" data-quickstart="rent" data-i18n="qsRent">Renting · 2BR</button>
+            <button type="button" class="qs-chip" data-quickstart="cap4500" data-i18n="qsUnderCap">Under $4.5k/mo</button>
+            <button type="button" class="qs-chip" data-quickstart="family" data-i18n="qsFamily">Family &amp; Schools</button>
+            <button type="button" class="qs-chip" data-quickstart="transit" data-i18n="qsTransit">Fast Transit</button>
+          </div>
+        </div>
+
         <div class="neighbourhood-list" id="neighbourhood-list" role="list"></div>
       </section>
 
-      <!-- Panel 2: Persona Presets & Custom Weights -->
-      <section class="sidebar-panel" id="panel-persona" role="tabpanel" aria-labelledby="tab-persona">
-        <div class="control-section">
-          <div class="section-head">
-            <h2 data-i18n="starterProfiles">Starter Profiles</h2>
-            <button type="button" class="link-btn" id="btn-reset-weights">Reset</button>
-          </div>
-          <p class="helper-copy" data-i18n="starterProfilesHelp">Scores stay anchored to real Canadian public benchmarks rather than triple-ranked percentiles.</p>
-          <div class="persona-grid" id="persona-grid"></div>
-        </div>
-
-        <div class="control-section">
-          <div class="section-head">
-            <h2 data-i18n="dimWeights">Dimension Weights</h2>
-            <span class="mono-note" data-i18n="dimWeightsNote">0 = Ignore · 5 = Crucial</span>
-          </div>
-          <div class="sliders-stack" id="weights-stack"></div>
-        </div>
-      </section>
-
-      <!-- Panel 3: Hard Deal-Breaker Guardrails -->
-      <section class="sidebar-panel" id="panel-vetoes" role="tabpanel" aria-labelledby="tab-vetoes">
-        <div class="control-section">
-          <div class="section-head">
-            <h2 data-i18n="hardGuardrails">Hard Deal-Breaker Guardrails</h2>
-            <button type="button" class="link-btn" id="btn-clear-vetoes">Clear all</button>
-          </div>
-          <p class="helper-copy" data-i18n-html="hardGuardrailsHelp">Stop high averages from masking non-negotiable flaws. Any area breaching an enabled guardrail is visibly dimmed and marked <strong>Vetoed</strong>.</p>
-          <div class="veto-stack" id="veto-stack"></div>
-        </div>
-      </section>
-
-      <!-- Panel 4: Household Affordability Budget -->
+      <!-- Panel 2: Household Affordability Budget -->
       <section class="sidebar-panel" id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
         <div class="control-section">
           <div class="section-head">
@@ -223,13 +221,13 @@
             </div>
 
             <div class="mode-row" style="margin-top:4px">
-              <span class="mode-label" style="width:auto;margin-right:8px" data-i18n="earners">Earners</span>
-              <div class="segmented-ctrl" id="budget-earners" role="group" aria-label="Income earners">
+              <span class="mode-label" style="width:auto;min-width:0;margin-right:4px" data-i18n="earners">Earners</span>
+              <div class="segmented-ctrl seg-2" id="budget-earners" role="group" aria-label="Income earners">
                 <button type="button" class="seg-btn active" data-earners="1">1</button>
                 <button type="button" class="seg-btn" data-earners="2">2</button>
               </div>
-              <span class="mode-label" style="width:auto;margin:0 8px 0 12px" data-i18n="commuters">Commuters</span>
-              <div class="segmented-ctrl" id="budget-commuters" role="group" aria-label="Commuting household members">
+              <span class="mode-label" style="width:auto;min-width:0;margin:0 4px 0 10px" data-i18n="commuters">Commuters</span>
+              <div class="segmented-ctrl seg-3" id="budget-commuters" role="group" aria-label="Commuting household members">
                 <button type="button" class="seg-btn" data-commuters="0" title="Remote (no commute cost)">0</button>
                 <button type="button" class="seg-btn active" data-commuters="1">1</button>
                 <button type="button" class="seg-btn" data-commuters="2">2</button>
@@ -238,7 +236,7 @@
 
             <div class="mode-row" style="margin-top:6px">
               <span class="mode-label" style="width:auto;margin-right:8px" data-i18n="officeDays">Office days/wk</span>
-              <div class="segmented-ctrl" id="budget-office-days" role="group" aria-label="Office days per week">
+              <div class="segmented-ctrl seg-5" id="budget-office-days" role="group" aria-label="Office days per week">
                 <button type="button" class="seg-btn" data-odays="1">1</button>
                 <button type="button" class="seg-btn" data-odays="2">2</button>
                 <button type="button" class="seg-btn" data-odays="3">3</button>
@@ -270,15 +268,48 @@
           </button>
         </div>
       </section>
+
+      <!-- Panel 3: Preferences (Profiles, Guardrails & Weights) -->
+      <section class="sidebar-panel" id="panel-prefs" role="tabpanel" aria-labelledby="tab-prefs">
+        <div class="control-section">
+          <div class="section-head">
+            <h2 data-i18n="starterProfiles">Starter Profiles</h2>
+            <button type="button" class="link-btn" id="btn-reset-weights">Reset</button>
+          </div>
+          <p class="helper-copy" data-i18n="starterProfilesHelp">Scores stay anchored to real Canadian public benchmarks rather than triple-ranked percentiles.</p>
+          <div class="persona-grid" id="persona-grid"></div>
+        </div>
+
+        <details class="pref-accordion" id="acc-guardrails" open>
+          <summary class="pref-accordion-head">
+            <span data-i18n="hardGuardrails">Must-Haves</span>
+            <button type="button" class="link-btn" id="btn-clear-vetoes">Clear all</button>
+          </summary>
+          <div class="pref-accordion-body">
+            <p class="helper-copy" data-i18n-html="hardGuardrailsHelp">Exclude areas that miss your non-negotiable requirements. Excluded areas are dimmed and marked <strong>Excluded</strong>.</p>
+            <div class="veto-stack" id="veto-stack"></div>
+          </div>
+        </details>
+
+        <details class="pref-accordion" id="acc-weights">
+          <summary class="pref-accordion-head">
+            <span data-i18n="dimWeights">Dimension Weights</span>
+            <span class="mono-note" data-i18n="dimWeightsNote">0 = Ignore · 5 = Crucial</span>
+          </summary>
+          <div class="pref-accordion-body">
+            <div class="sliders-stack" id="weights-stack"></div>
+          </div>
+        </details>
+      </section>
     </aside>
 
     <!-- Right Map & Dossier Stage -->
-    <section class="stage" aria-label="Interactive choropleth map and area dossier">
+    <section class="stage" id="stage" aria-label="Interactive choropleth map and area dossier">
       <div class="map-shell">
         <div id="gta-map" class="gta-map" aria-label="Interactive choropleth map of official metro areas"></div>
 
         <div class="map-legend" id="map-legend" aria-label="Map choropleth legend">
-          <div class="legend-title">Anchored Fit Score</div>
+          <div class="legend-title">Match Score</div>
           <div class="legend-scale">
             <span class="swatch s-1" title="Under 45"></span>
             <span class="swatch s-2" title="45–51"></span>
@@ -293,42 +324,49 @@
           </div>
           <div class="legend-veto-row">
             <span class="swatch-veto"></span>
-            <span>Vetoed by guardrail</span>
+            <span>Excluded by must-haves</span>
           </div>
         </div>
 
         <div class="map-quickbar">
           <select id="map-layer-select" class="map-chip-select" aria-label="Map colour layer">
-            <option value="fit" data-i18n="layerFit">Layer: Fit Score</option>
+            <option value="fit" data-i18n="layerFit">Layer: Match Score</option>
             <option value="monthly_cost" data-i18n="layerMonthlyCost">Layer: Monthly Cost</option>
             <option value="leftover" data-i18n="layerLeftover">Layer: Monthly Leftover</option>
             <option value="price" data-i18n="layerPrice">Layer: Purchase Price</option>
             <option value="commute" data-i18n="layerCommute">Layer: Commute Time</option>
             <option value="evidence" data-i18n="layerEvidence">Layer: Housing Evidence</option>
-            <option value="guardrails" data-i18n="layerGuardrails">Layer: Passes Guardrails</option>
+            <option value="guardrails" data-i18n="layerGuardrails">Layer: Meets Must-Haves</option>
           </select>
-          <button type="button" class="map-chip" id="btn-fit-gta">Full GTA</button>
-          <button type="button" class="map-chip" id="btn-zoom-toronto" data-i18n="zoomToronto">Zoom Toronto</button>
-          <span class="map-stat" id="map-summary-stat">Loading 278 official GTA areas…</span>
-        </div>
 
-        <div class="map-overlays-bar" id="map-overlays-bar" role="group" aria-label="Toggle map overlays">
-          <button type="button" class="overlay-pill" data-overlay="transit" aria-pressed="false" title="Subway, LRT, commuter rail, streetcar &amp; ferry overlays across all 10 Canadian metros">
-            <span class="overlay-dot" style="background:#15803D"></span>
-            <span data-i18n="ovTransit">Rapid Transit</span>
-          </button>
-          <button type="button" class="overlay-pill" data-overlay="risk" data-gta-only="true" aria-pressed="false" title="Airport proximity radius zones (screening proxy) + TRCA/Provincial valley corridors">
-            <span class="overlay-dot" style="background:#C84B31"></span>
-            <span data-i18n="ovRisk">Airport &amp; Valleys</span>
-          </button>
-          <button type="button" class="overlay-pill" data-overlay="schools" data-scored-only="true" aria-pressed="false" title="Official provincial Elementary exam pins across GTA &amp; Ottawa (EQAO), Vancouver (BC FSA), and Calgary (Alberta PAT)">
-            <span class="overlay-dot" style="background:#0F5C6E"></span>
-            <span data-i18n="ovSchools">Elementary Schools</span>
-          </button>
-          <button type="button" class="overlay-pill" data-overlay="highSchools" aria-pressed="false" title="Public &amp; Catholic high schools across all 10 Canadian metros (Gr. 9 Math &amp; Gr. 10 OSSLT EQAO in Ontario)">
-            <span class="overlay-dot" style="background:#6D28D9"></span>
-            <span data-i18n="ovHighSchools">High Schools</span>
-          </button>
+          <div class="overlays-menu-wrap">
+            <button type="button" class="map-chip overlays-toggle-btn" id="btn-overlays-toggle" aria-expanded="false" aria-controls="map-overlays-bar">
+              <span data-i18n="overlaysBtn">Overlays</span>
+              <span class="badge-count badge-pine" id="overlays-count" hidden>0</span>
+            </button>
+            <div class="map-overlays-popover" id="map-overlays-bar" role="group" aria-label="Toggle map overlays" hidden>
+              <button type="button" class="overlay-pill" data-overlay="transit" aria-pressed="false" title="Subway, LRT, commuter rail, streetcar &amp; ferry overlays across all 10 Canadian metros">
+                <span class="overlay-dot" style="background:#15803D"></span>
+                <span data-i18n="ovTransit">Rapid Transit</span>
+              </button>
+              <button type="button" class="overlay-pill" data-overlay="risk" data-gta-only="true" aria-pressed="false" title="Airport proximity radius zones (screening proxy) + TRCA/Provincial valley corridors">
+                <span class="overlay-dot" style="background:#C84B31"></span>
+                <span data-i18n="ovRisk">Airport &amp; Valleys</span>
+              </button>
+              <button type="button" class="overlay-pill" data-overlay="schools" data-scored-only="true" aria-pressed="false" title="Official provincial Elementary exam pins across GTA &amp; Ottawa (EQAO), Vancouver (BC FSA), and Calgary (Alberta PAT)">
+                <span class="overlay-dot" style="background:#0F5C6E"></span>
+                <span data-i18n="ovSchools">Elementary Schools</span>
+              </button>
+              <button type="button" class="overlay-pill" data-overlay="highSchools" aria-pressed="false" title="Public &amp; Catholic high schools across all 10 Canadian metros (Gr. 9 Math &amp; Gr. 10 OSSLT EQAO in Ontario)">
+                <span class="overlay-dot" style="background:#6D28D9"></span>
+                <span data-i18n="ovHighSchools">High Schools</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" class="map-chip" id="btn-fit-gta">Reset view</button>
+          <button type="button" class="map-chip" id="btn-zoom-toronto" data-i18n="zoomToronto">Zoom Toronto</button>
+          <button type="button" class="map-chip map-expand-btn" id="btn-map-expand" aria-pressed="false">Expand map</button>
         </div>
       </div>
 
@@ -423,11 +461,11 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./i18n.js?v=20261228b"></script>
-  <script src="./affordability.js?v=20261228b"></script>
-  <script src="./scoring.js?v=20261228b"></script>
-  <script src="./url-state.js?v=20261228b"></script>
-  <script src="./renderers.js?v=20261228b"></script>
-  <script src="./app.js?v=20261228b"></script>
+  <script src="./i18n.js?v=20261228c"></script>
+  <script src="./affordability.js?v=20261228c"></script>
+  <script src="./scoring.js?v=20261228c"></script>
+  <script src="./url-state.js?v=20261228c"></script>
+  <script src="./renderers.js?v=20261228c"></script>
+  <script src="./app.js?v=20261228c"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
-  const DATA_V = '20261228b';
+  const DATA_V = '20261228c';
 
   const state = {
     metroId: 'gta',
@@ -41,6 +41,13 @@
     customAnchor: null,
     mapLayer: 'fit',
     lang: 'en',
+    dossierTab: 'overview',
+    filtersOpen: false,
+    overlaysOpen: false,
+    mapExpanded: false,
+    quickStartDismissed: false,
+    budgetCustomized: false,
+    mobileView: 'map',
     budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, officeDays: 5, enforceCap: false, maxMonthlyCost: null },
     overlays: { transit: false, risk: false, schools: false, highSchools: false },
     overlayData: {}
@@ -195,22 +202,28 @@
     if (langBtn) langBtn.textContent = isFr ? 'EN' : 'FR';
     const sIn = $('search-input');
     if (sIn) sIn.placeholder = tr('searchPlaceholder');
-    if ($('btn-method')) $('btn-method').textContent = tr('sourcesBtn');
-    if ($('btn-share')) $('btn-share').textContent = tr('shareBtn');
+    if ($('btn-method')) $('btn-method').textContent = tr('sourcesBtnShort');
+    if ($('btn-share')) {
+      $('btn-share').textContent = tr('shareBtnShort');
+      $('btn-share').title = tr('shareBtn');
+    }
     const cmpBtn = $('btn-compare');
     if (cmpBtn) cmpBtn.innerHTML = `${escapeHtml(tr('compareBtn'))} (<span id="compare-count">${state.compareIds.length}</span>/3)`;
     const tabList = $('tab-list');
     if (tabList) {
       const mCnt = $('match-count') ? $('match-count').textContent : '0';
-      tabList.innerHTML = `${escapeHtml(tr('tabRanked'))} (<span id="match-count">${mCnt}</span>)`;
-    }
-    if ($('tab-persona')) $('tab-persona').textContent = tr('tabPriorities');
-    const tabV = $('tab-vetoes');
-    if (tabV) {
-      const vc = Object.keys(state.vetoes).length;
-      tabV.innerHTML = `${escapeHtml(tr('tabGuardrails'))} <span class="badge-count" id="veto-badge"${vc === 0 ? ' hidden' : ''}>${vc}</span>`;
+      tabList.innerHTML = `${escapeHtml(tr('tabExplore'))} (<span id="match-count">${mCnt}</span>)`;
     }
     if ($('tab-budget')) $('tab-budget').textContent = tr('tabBudget');
+    const tabPrefs = $('tab-prefs');
+    if (tabPrefs) {
+      const vc = Object.keys(state.vetoes).length;
+      tabPrefs.innerHTML = `${escapeHtml(tr('tabPrefs'))} <span class="badge-count" id="veto-badge"${vc === 0 ? ' hidden' : ''}>${vc}</span>`;
+    }
+    const expBtn = $('btn-map-expand');
+    if (expBtn) expBtn.textContent = state.mapExpanded ? tr('splitView') : tr('expandMap');
+    const dismissQs = $('btn-dismiss-quickstart');
+    if (dismissQs) dismissQs.setAttribute('aria-label', tr('dismissQuickStart'));
     if ($('btn-quick-afford')) $('btn-quick-afford').textContent = tr('quickAfford');
     if ($('budget-cap-label')) $('budget-cap-label').textContent = tr('monthlyCap');
     if ($('btn-reset-budget')) $('btn-reset-budget').textContent = tr('reset');
@@ -227,15 +240,106 @@
     document.querySelectorAll('[data-lang-only]').forEach((el) => {
       el.hidden = el.dataset.langOnly !== state.lang;
     });
-    const metroObj = state.metros.find((m) => m.id === state.metroId);
-    const metroLabel = metroObj ? metroObj.label : 'GTA';
     const fitBtn = $('btn-fit-gta');
-    if (fitBtn) fitBtn.textContent = `${tr('fitPrefix')}${metroLabel}`;
+    if (fitBtn) fitBtn.textContent = tr('resetView');
     const lt = document.querySelector('.legend-title');
     if (lt) lt.textContent = tr('legendTitle');
     const lv = document.querySelector('.legend-veto-row span:last-child');
     if (lv) lv.textContent = tr('legendVeto');
+    updateFilterSummary();
+    updateOverlaysCount();
     renderMethodSources();
+  }
+
+  function updateOverlaysCount() {
+    const cnt = Object.values(state.overlays).filter(Boolean).length;
+    const badge = $('overlays-count');
+    if (badge) {
+      badge.textContent = String(cnt);
+      badge.hidden = cnt === 0;
+    }
+  }
+
+  function setFiltersOpen(open) {
+    state.filtersOpen = Boolean(open);
+    const drawer = $('filters-drawer');
+    if (drawer) drawer.hidden = !state.filtersOpen;
+    const tBtn = $('btn-filters-toggle');
+    if (tBtn) {
+      tBtn.setAttribute('aria-expanded', String(state.filtersOpen));
+      tBtn.classList.toggle('active', state.filtersOpen);
+    }
+    const sBtn = $('filter-summary-btn');
+    if (sBtn) sBtn.setAttribute('aria-expanded', String(state.filtersOpen));
+  }
+
+  function setOverlaysOpen(open) {
+    state.overlaysOpen = Boolean(open);
+    const pop = $('map-overlays-bar');
+    if (pop) pop.hidden = !state.overlaysOpen;
+    const btn = $('btn-overlays-toggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(state.overlaysOpen));
+      btn.classList.toggle('active', state.overlaysOpen);
+    }
+  }
+
+  function setMapExpanded(expanded) {
+    state.mapExpanded = Boolean(expanded);
+    const stageEl = $('stage');
+    if (stageEl) stageEl.classList.toggle('map-expanded', state.mapExpanded);
+    const btn = $('btn-map-expand');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(state.mapExpanded));
+      btn.classList.toggle('active', state.mapExpanded);
+      btn.textContent = state.mapExpanded ? tr('splitView') : tr('expandMap');
+    }
+    if (map) {
+      setTimeout(() => map.resize(), 80);
+    }
+  }
+
+  function setMobileView(view) {
+    const valid = ['list', 'map', 'details'].includes(view) ? view : 'map';
+    state.mobileView = valid;
+    const ws = $('main-workspace');
+    if (ws) ws.dataset.mobileView = valid;
+    document.querySelectorAll('#mobile-view-bar .mob-view-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mobileView === valid);
+    });
+    if (valid === 'map' && map) {
+      setTimeout(() => map.resize(), 80);
+    }
+  }
+
+  function updateFilterSummary() {
+    const rentRow = $('rent-unit-row');
+    if (rentRow) rentRow.hidden = state.housingMode !== 'rent';
+
+    const metroObj = state.metros.find((m) => m.id === state.metroId);
+    const allLabel = metroObj ? `${tr('allMetroPrefix')}${metroObj.label}` : `${tr('allMetroPrefix')}GTA`;
+    const regionTxt = state.region === 'ALL' ? allLabel : state.region;
+    const anc = getActiveCommuteAnchor();
+    const ancTxt = anc ? (anc.short || anc.label) : 'Downtown';
+    const modeTxt = state.commuteMode === 'drive'
+      ? tr('cmodeDrive')
+      : (state.commuteMode === 'best' ? tr('cmodeBest') : tr('cmodeTransit'));
+    const bedLabels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
+    const parts = [regionTxt, ancTxt, modeTxt];
+    if (state.housingMode === 'rent') parts.push(bedLabels[state.rentBedrooms] || '2BR');
+    const sumBtn = $('filter-summary-btn');
+    if (sumBtn) sumBtn.textContent = parts.join(' · ');
+
+    let nonDefault = 0;
+    if (state.region !== 'ALL') nonDefault++;
+    if (state.commuteMode !== 'transit') nonDefault++;
+    if (state.commuteAnchorId !== 'union') nonDefault++;
+    if (state.housingMode === 'rent' && state.rentBedrooms !== '2br') nonDefault++;
+    const badge = $('filters-badge');
+    if (badge) {
+      badge.textContent = String(nonDefault);
+      badge.hidden = nonDefault === 0;
+    }
   }
 
   function parseCompareKey(key, fallbackMetro = state.metroId) {
@@ -436,9 +540,10 @@
       } else if (state.mapLayer === 'evidence') {
         const ev = n.housing && n.housing.evidence;
         const conf = (n.housing && n.housing.confidence) || 'low';
+        const priceLbl = ev ? (I && typeof I.localizeScope === 'function' ? I.localizeScope(ev.price, state.lang) : ev.price) : '';
         layerLine = isFr
-          ? `Fiabilité : ${I ? I.localizeConfidence(conf, 'fr') : conf}${ev ? ` (${I ? I.localizeConfidence(ev.price, 'fr') : ev.price})` : ''}`
-          : `Evidence: ${conf}${ev ? ` (${ev.price})` : ''}`;
+          ? `Fiabilité : ${I ? I.localizeConfidence(conf, 'fr') : conf}${priceLbl ? ` (${priceLbl})` : ''}`
+          : `Evidence: ${conf}${priceLbl ? ` (${priceLbl})` : ''}`;
       }
       const vReason = I ? I.localizeVetoReason(n.vetoReasons[0], state.lang) : n.vetoReasons[0];
       const status = n.isVetoed && state.mapLayer === 'fit'
@@ -460,7 +565,11 @@
     map.on('click', 'areas-fill', (e) => {
       if (!e.features || !e.features.length) return;
       const id = e.features[0].properties.id;
-      if (id) selectNeighbourhood(id, false);
+      if (id) {
+        if (state.mapExpanded) setMapExpanded(false);
+        selectNeighbourhood(id, false);
+        if (window.innerWidth <= 768) setMobileView('details');
+      }
     });
   }
 
@@ -850,6 +959,7 @@
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', String(on));
     });
+    updateOverlaysCount();
     try {
       const sm = getSchoolMetrics();
       const isFr = state.lang === 'fr';
@@ -916,8 +1026,9 @@
     const foot = spec.showVeto
       ? `<div class="legend-veto-row"><span class="swatch-veto"></span><span>${escapeHtml(tr('legendVeto'))}</span></div>`
       : (spec.note ? `<div class="legend-veto-row" style="font-size:10.5px;opacity:0.85"><span>${escapeHtml(spec.note)}</span></div>` : '');
+    const titleTip = state.mapLayer === 'fit' ? ` title="${escapeHtml(tr('legendTitleTip'))}" style="cursor:help;text-decoration:underline dotted var(--border-strong)"` : '';
     legEl.innerHTML = `
-      <div class="legend-title">${escapeHtml(spec.title)}</div>
+      <div class="legend-title"${titleTip}>${escapeHtml(spec.title)}</div>
       <div class="legend-scale">${swatches}</div>
       <div class="legend-labels">${labels}</div>
       ${foot}
@@ -994,7 +1105,10 @@
       schoolMetrics: getSchoolMetrics(),
       compareIds: state.compareIds,
       selectedId: state.selectedId,
-      rentBedrooms: state.rentBedrooms
+      rentBedrooms: state.rentBedrooms,
+      housingMode: state.housingMode,
+      mapLayer: state.mapLayer,
+      budgetCustomized: state.budgetCustomized
     });
   }
 
@@ -1027,8 +1141,34 @@
       dimensions: state.dimensions,
       weights: state.weights,
       nearestAqhi,
+      dossierTab: state.dossierTab,
+      budgetCustomized: state.budgetCustomized,
       isCompared: state.compareIds.includes(makeCompareKey(state.metroId, n.id))
     });
+
+    contentEl.querySelectorAll('.dossier-tabs [data-dtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.dtab;
+        state.dossierTab = nextTab;
+        contentEl.querySelectorAll('.dossier-tabs [data-dtab]').forEach((t) => {
+          const on = t.dataset.dtab === nextTab;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', String(on));
+        });
+        contentEl.querySelectorAll('.dossier-tab-panel').forEach((p) => {
+          p.hidden = p.dataset.dtabPanel !== nextTab;
+        });
+      });
+    });
+
+    const dBudgetBtn = $('dossier-budget-btn');
+    if (dBudgetBtn) {
+      dBudgetBtn.addEventListener('click', () => {
+        const bTab = $('tab-budget');
+        if (bTab) bTab.click();
+        if (window.innerWidth <= 768) setMobileView('list');
+      });
+    }
 
     $('dossier-compare-btn').addEventListener('click', () => toggleCompare(n.id));
     $('dossier-workplace-btn').addEventListener('click', () => {
@@ -1186,6 +1326,7 @@
     }
 
     renderBudgetControls();
+    updateFilterSummary();
   }
 
   function renderBudgetControls() {
@@ -1471,6 +1612,9 @@
         });
       }
     }
+    if (window.innerWidth <= 768 && panMap) {
+      setMobileView('details');
+    }
   }
 
   function toggleCompare(idOrKey) {
@@ -1533,10 +1677,55 @@
       const visible = getFilteredScored();
       renderList(visible);
       updateMapData(visible);
+      updateFilterSummary();
       if (map && REGION_VIEWS[state.region]) {
         map.flyTo({ ...REGION_VIEWS[state.region], duration: 650 });
       }
     });
+
+    const fToggle = $('btn-filters-toggle');
+    if (fToggle) {
+      fToggle.addEventListener('click', () => setFiltersOpen(!state.filtersOpen));
+    }
+    const fSummary = $('filter-summary-btn');
+    if (fSummary) {
+      fSummary.addEventListener('click', () => setFiltersOpen(!state.filtersOpen));
+    }
+
+    const qsBar = $('quick-start-bar');
+    if (qsBar) {
+      qsBar.addEventListener('click', (e) => {
+        if (e.target.closest('#btn-dismiss-quickstart')) {
+          state.quickStartDismissed = true;
+          qsBar.hidden = true;
+          return;
+        }
+        const btn = e.target.closest('[data-quickstart]');
+        if (!btn) return;
+        const kind = btn.dataset.quickstart;
+        if (kind === 'rent') {
+          state.housingMode = 'rent';
+          state.rentBedrooms = '2br';
+          state.budgetCustomized = true;
+          renderControls();
+          recomputeAndRender();
+          showToast(state.lang === 'fr' ? 'Mode location (2 ch.) activé' : 'Switched to Renting (2BR CMHC)');
+        } else if (kind === 'cap4500') {
+          state.budget.enforceCap = true;
+          state.budget.maxMonthlyCost = 4500;
+          state.budgetCustomized = true;
+          renderControls();
+          recomputeAndRender();
+          showToast(state.lang === 'fr' ? 'Plafond mensuel fixé à 4 500 $' : 'Monthly cost cap set to $4,500/mo');
+        } else if (kind === 'family') {
+          applyPersona('family', true);
+          showToast(state.lang === 'fr' ? 'Profil « Famille » appliqué' : 'Applied "Growing Family" profile');
+        } else if (kind === 'transit') {
+          applyPersona('commuter', true);
+          showToast(state.lang === 'fr' ? 'Profil « Navetteur » appliqué' : 'Applied "Rail/Metro Commuter" profile');
+        }
+      });
+    }
 
     const hBar = $('housing-mode-bar');
     if (hBar) {
@@ -1643,7 +1832,7 @@
 
     $('btn-reset-weights').addEventListener('click', () => {
       applyPersona('balanced', true);
-      showToast(state.lang === 'fr' ? 'Pondérations et critères réinitialisés' : 'Reset weights & guardrails to Balanced');
+      showToast(state.lang === 'fr' ? 'Pondérations et critères réinitialisés' : 'Reset weights & must-haves to Balanced');
     });
 
     $('veto-stack').addEventListener('change', (e) => {
@@ -1683,7 +1872,9 @@
       recomputeAndRender();
     });
 
-    $('btn-clear-vetoes').addEventListener('click', () => {
+    $('btn-clear-vetoes').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       const personaObj = state.personas.find((p) => p.id === state.activePersona);
       const hadPersonaVetoes = personaObj && personaObj.vetoes && Object.keys(personaObj.vetoes).length > 0;
       if (Object.keys(state.vetoes).length > 0 || hadPersonaVetoes) {
@@ -1692,13 +1883,14 @@
       state.vetoes = {};
       renderControls();
       recomputeAndRender();
-      showToast(state.lang === 'fr' ? 'Tous les critères éliminatoires ont été effacés' : 'Cleared all deal-breaker guardrails');
+      showToast(state.lang === 'fr' ? 'Tous les critères obligatoires ont été effacés' : 'Cleared all must-haves');
     });
 
     const bInc = $('budget-income');
     if (bInc) {
       bInc.addEventListener('input', (e) => {
         state.budget.grossIncome = Number(e.target.value);
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1706,6 +1898,7 @@
     document.querySelectorAll('.budget-preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.budget.grossIncome = Number(btn.dataset.inc);
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1714,6 +1907,7 @@
     if (bDown) {
       bDown.addEventListener('input', (e) => {
         state.budget.downPayment = Number(e.target.value);
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1722,6 +1916,7 @@
     if (bRate) {
       bRate.addEventListener('input', (e) => {
         state.budget.interestRate = Number(e.target.value);
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1732,6 +1927,7 @@
         const btn = e.target.closest('[data-earners]');
         if (!btn) return;
         state.budget.earners = Number(btn.dataset.earners) === 2 ? 2 : 1;
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1744,6 +1940,7 @@
         const val = Number(btn.dataset.commuters);
         state.budget.commuters = [0, 1, 2].includes(val) ? val : 1;
         if (state.budget.commuters !== 2) state.commuteAnchor2Id = null;
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1757,6 +1954,7 @@
         if (Number.isInteger(days) && days >= 1 && days <= 5) {
           state.budget.officeDays = days;
           if (state.budget.commuters === 0) state.budget.commuters = 1;
+          state.budgetCustomized = true;
           renderBudgetControls();
           recomputeAndRender();
         }
@@ -1766,6 +1964,7 @@
     if (anc2Sel) {
       anc2Sel.addEventListener('change', (e) => {
         state.commuteAnchor2Id = e.target.value || null;
+        state.budgetCustomized = true;
         recomputeAndRender();
       });
     }
@@ -1776,6 +1975,7 @@
         if (state.budget.enforceCap && !state.budget.maxMonthlyCost) {
           state.budget.maxMonthlyCost = Number(($('budget-cap-range') && $('budget-cap-range').value) || 4500);
         }
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1784,6 +1984,7 @@
     if (bCapRng) {
       bCapRng.addEventListener('input', (e) => {
         state.budget.maxMonthlyCost = Number(e.target.value);
+        state.budgetCustomized = true;
         renderBudgetControls();
         recomputeAndRender();
       });
@@ -1795,6 +1996,7 @@
           ? { ...A.DEFAULT_BUDGET }
           : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, officeDays: 5, enforceCap: false, maxMonthlyCost: null };
         state.commuteAnchor2Id = null;
+        state.budgetCustomized = false;
         renderControls();
         recomputeAndRender();
         showToast(state.lang === 'fr' ? 'Budget réinitialisé' : 'Reset household budget to defaults');
@@ -1820,17 +2022,44 @@
       if (map) map.flyTo({ center: TORONTO_CENTER, zoom: TORONTO_ZOOM, duration: 600 });
     });
 
-    const metroBar = $('metro-switcher');
-    if (metroBar) {
-      metroBar.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-metro]');
-        if (!btn || btn.dataset.metro === state.metroId) return;
-        loadMetro(btn.dataset.metro, false).catch((err) => {
+    const metroSel = $('metro-select');
+    if (metroSel) {
+      metroSel.addEventListener('change', (e) => {
+        const nextMetro = e.target.value;
+        if (!nextMetro || nextMetro === state.metroId) return;
+        loadMetro(nextMetro, false).catch((err) => {
           console.error('Metro switch error:', err);
           showToast('Could not load metro dataset');
         });
       });
     }
+
+    const mobBar = $('mobile-view-bar');
+    if (mobBar) {
+      mobBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mobile-view]');
+        if (btn) setMobileView(btn.dataset.mobileView);
+      });
+    }
+
+    const ovToggle = $('btn-overlays-toggle');
+    if (ovToggle) {
+      ovToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOverlaysOpen(!state.overlaysOpen);
+      });
+    }
+
+    const expBtn = $('btn-map-expand');
+    if (expBtn) {
+      expBtn.addEventListener('click', () => setMapExpanded(!state.mapExpanded));
+    }
+
+    document.addEventListener('click', (e) => {
+      if (state.overlaysOpen && !e.target.closest('.overlays-menu-wrap')) {
+        setOverlaysOpen(false);
+      }
+    });
 
     const ovBar = $('map-overlays-bar');
     if (ovBar) {
@@ -1865,6 +2094,7 @@
           const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.earners);
           state.budget.enforceCap = true;
           state.budget.maxMonthlyCost = Math.max(1500, Math.min(12000, Math.round((netMo * 0.35) / 100) * 100));
+          state.budgetCustomized = true;
           renderBudgetControls();
           recomputeAndRender();
           const listTab = $('tab-list');
@@ -1907,7 +2137,7 @@
         await navigator.clipboard.writeText(url);
         showToast(state.lang === 'fr'
           ? 'Lien de partage copié (métropole, poids et critères inclus)'
-          : 'Shareable link copied (includes metro, weights & guardrails)');
+          : 'Shareable link copied (includes metro, weights & must-haves)');
       } catch (_err) {
         window.history.replaceState(null, '', url);
         showToast(state.lang === 'fr'
@@ -1932,6 +2162,7 @@
       if (e.key === 'Escape') {
         $('compare-modal').hidden = true;
         $('method-modal').hidden = true;
+        if (state.overlaysOpen) setOverlaysOpen(false);
       }
     });
 
@@ -1969,9 +2200,8 @@
     metroAbortController = new AbortController();
     const { signal } = metroAbortController;
 
-    document.querySelectorAll('#metro-switcher .metro-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.metro === metroId);
-    });
+    const metroSelEl = $('metro-select');
+    if (metroSelEl) metroSelEl.value = metroId;
 
     let cached = state.metroCache[metroId];
     if (!cached || !cached.geo) {
@@ -2078,11 +2308,11 @@
 
     const metroObj = state.metros.find((m) => m.id === metroId);
     const label = metroObj ? metroObj.label : 'GTA';
-    const brandCount = $('brand-region-count');
-    if (brandCount) brandCount.textContent = `${label} · ${state.rawNeighbourhoods.length}`;
+    const metroSelSync = $('metro-select');
+    if (metroSelSync) metroSelSync.value = metroId;
 
     const fitBtn = $('btn-fit-gta');
-    if (fitBtn) fitBtn.textContent = `${tr('fitPrefix')}${label}`;
+    if (fitBtn) fitBtn.textContent = tr('resetView');
     const toBtn = $('btn-zoom-toronto');
     if (toBtn) toBtn.hidden = metroId !== 'gta';
     document.querySelectorAll('#map-overlays-bar .overlay-pill[data-gta-only="true"]').forEach((btn) => {
@@ -2091,6 +2321,7 @@
     document.querySelectorAll('#map-overlays-bar .overlay-pill[data-scored-only="true"]').forEach((btn) => {
       btn.hidden = !isScoredMetro;
     });
+    updateOverlaysCount();
 
     if (isBoot) {
       applyPersona('balanced', false);

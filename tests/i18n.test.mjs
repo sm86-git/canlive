@@ -84,7 +84,6 @@ test('renderers output native French labels with zero undefined/NaN', () => {
 
   const listHtml = R.renderListHtml(scored, ctx);
   assert.match(listHtml, /Taxe 2026/);
-  assert.match(listHtml, /IGC 2025/);
   assert.match(listHtml, /\+ Comparer/);
   assert.doesNotMatch(listHtml, /\bundefined\b|\bNaN\b/);
 
@@ -94,13 +93,26 @@ test('renderers output native French labels with zero undefined/NaN', () => {
   assert.match(dossierHtml, /Ventilation sur 7 dimensions/);
   assert.match(dossierHtml, /Lieu de travail/);
   assert.match(dossierHtml, /Contexte non pondéré/);
+  assert.match(dossierHtml, /Aperçu/);
+  assert.match(dossierHtml, /Écoles et local/);
+  assert.doesNotMatch(dossierHtml, /neighbourhood_census_2021|census_tract_2021|neighbourhood_assessment_2026/);
   assert.doesNotMatch(dossierHtml, /\bundefined\b|\bNaN\b/);
 
   const cmpHtml = R.renderCompareTableHtml(scored.slice(0, 2), ctx);
   assert.match(cmpHtml, /Indicateur de données ouvertes/);
   assert.match(cmpHtml, /Retirer/);
   assert.match(cmpHtml, /Taux foncier 2026/);
+  assert.doesNotMatch(cmpHtml, /neighbourhood_census_2021|census_tract_2021|neighbourhood_assessment_2026/);
   assert.doesNotMatch(cmpHtml, /\bundefined\b|\bNaN\b/);
+});
+
+test('localizeScope maps internal scope tokens to plain EN/FR labels', () => {
+  assert.equal(I.localizeScope('neighbourhood_census_2021', 'en'), '2021 Census');
+  assert.equal(I.localizeScope('neighbourhood_census_2021', 'fr'), 'Recensement 2021');
+  assert.equal(I.localizeScope('neighbourhood_assessment_2026', 'en'), '2026 Municipal Roll');
+  assert.equal(I.localizeScope('neighbourhood_assessment_2026', 'fr'), 'Rôle municipal 2026');
+  assert.equal(I.localizeScope('census_tract_2021', 'en'), '2021 Census Tract');
+  assert.equal(I.localizeScope('census_tract_2021', 'fr'), 'Secteur de recensement 2021');
 });
 
 test('status, commute, and veto helper localizers return French phrases', () => {
