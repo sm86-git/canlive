@@ -339,7 +339,8 @@ def main():
             page.locator('#btn-lang').click()
             page.wait_for_timeout(250)
             assert page.locator('#btn-lang').inner_text().strip() == 'FR'
-            assert 'Compare monthly cost' in page.locator('.topbar-explainer').inner_text()
+            assert 'Compare cost, commute' in page.locator('.topbar-explainer').inner_text()
+            assert not page.evaluate('document.querySelector(".topbar-explainer").scrollWidth > document.querySelector(".topbar-explainer").clientWidth + 1')
             print('  [ok] Full bilingual EN/FR toggle verified')
 
             # 6c. Hybrid office days, 2nd workplace & map layers
