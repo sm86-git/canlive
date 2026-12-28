@@ -476,7 +476,9 @@
         n.affordability
           ? (() => {
               const af = n.affordability;
-              const statusLbl = af.status === 'comfortable' ? 'Comfortable' : af.status === 'stretched' ? 'Stretched' : 'Over Budget';
+              const statusLbl = (global.CanliveI18n && ctx.lang === 'fr')
+                ? (af.status === 'comfortable' ? 'Confortable' : af.status === 'stretched' ? 'Serré' : 'Hors budget')
+                : (af.status === 'comfortable' ? 'Comfortable' : af.status === 'stretched' ? 'Stretched' : 'Over Budget');
               const leftTxt = af.leftoverMonthly >= 0
                 ? `+$${af.leftoverMonthly.toLocaleString()}/mo left`
                 : `−$${Math.abs(af.leftoverMonthly).toLocaleString()}/mo shortfall`;

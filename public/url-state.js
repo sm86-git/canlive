@@ -8,7 +8,8 @@
  * persona deal-breakers being silently restored on reload.
  */
 (function (global) {
-  const VALID_METROS = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax']);
+  const VALID_METROS = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg']);
+  const VALID_LANGS = new Set(['en', 'fr']);
   const SAFE_AREA_ID_RE = /^[a-z0-9][a-z0-9_-]{1,80}$/i;
 
   function vetoesEqual(a, b) {
@@ -77,6 +78,7 @@
       customAnchor: null,
       selectedId: null,
       compareIds: [],
+      lang: 'en',
       budget: {
         grossIncome: 120000,
         downPayment: 100000,
@@ -239,6 +241,11 @@
       result.budget.commuters = Number(ncRaw);
     }
 
+    const langParam = params.get('lang');
+    if (langParam && VALID_LANGS.has(langParam.toLowerCase())) {
+      result.lang = langParam.toLowerCase();
+    }
+
     const mbRaw = params.get('mb');
     if (mbRaw != null && /^\d+$/.test(mbRaw)) {
       const mb = Number(mbRaw);
@@ -258,6 +265,7 @@
     const params = new URLSearchParams();
 
     if (state.metroId && state.metroId !== 'gta') params.set('m', state.metroId);
+    if (state.lang && state.lang === 'fr') params.set('lang', 'fr');
     if (state.activePersona && state.activePersona !== 'balanced') params.set('p', state.activePersona);
     params.set('w', dimensions.map((d) => state.weights[d.id]).join(','));
 

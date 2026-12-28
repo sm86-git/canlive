@@ -5,7 +5,8 @@
   const U = window.CanliveUrlState;
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
-  const DATA_V = '20261227r';
+  const I = window.CanliveI18n;
+  const DATA_V = '20261227s';
 
   const state = {
     metroId: 'gta',
@@ -36,6 +37,7 @@
     routingMatrix: null,
     commuteAnchorId: 'union',
     customAnchor: null,
+    lang: 'en',
     budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, commuters: 1, enforceCap: false, maxMonthlyCost: null },
     overlays: { transit: false, risk: false, schools: false, highSchools: false },
     overlayData: {}
@@ -166,6 +168,47 @@
       ? parsed.compareIds.map((tok) => (tok.includes(':') ? tok : `${state.metroId}:${tok}`))
       : [];
     if (parsed.budget) state.budget = { ...parsed.budget };
+    if (parsed.lang) state.lang = parsed.lang;
+  }
+
+  function tr(key) {
+    return I ? I.t(key, state.lang) : key;
+  }
+
+  function applyLanguage() {
+    if (!I) return;
+    document.documentElement.lang = state.lang === 'fr' ? 'fr-CA' : 'en-CA';
+    const langBtn = $('btn-lang');
+    if (langBtn) langBtn.textContent = state.lang === 'fr' ? 'EN' : 'FR';
+    const sIn = $('search-input');
+    if (sIn) sIn.placeholder = tr('searchPlaceholder');
+    if ($('btn-method')) $('btn-method').textContent = tr('sourcesBtn');
+    if ($('btn-share')) $('btn-share').textContent = tr('shareBtn');
+    const cmpBtn = $('btn-compare');
+    if (cmpBtn) cmpBtn.innerHTML = `${escapeHtml(tr('compareBtn'))} (<span id="compare-count">${state.compareIds.length}</span>/3)`;
+    const tabList = $('tab-list');
+    if (tabList) {
+      const mCnt = $('match-count') ? $('match-count').textContent : '0';
+      tabList.innerHTML = `${escapeHtml(tr('tabRanked'))} (<span id="match-count">${mCnt}</span>)`;
+    }
+    if ($('tab-persona')) $('tab-persona').textContent = tr('tabPriorities');
+    const tabV = $('tab-vetoes');
+    if (tabV) {
+      const vc = Object.keys(state.vetoes).length;
+      tabV.innerHTML = `${escapeHtml(tr('tabGuardrails'))} <span class="badge-count" id="veto-badge"${vc === 0 ? ' hidden' : ''}>${vc}</span>`;
+    }
+    if ($('tab-budget')) $('tab-budget').textContent = tr('tabBudget');
+    if ($('btn-quick-afford')) $('btn-quick-afford').textContent = tr('quickAfford');
+    if ($('budget-cap-label')) $('budget-cap-label').textContent = tr('monthlyCap');
+    if ($('btn-reset-budget')) $('btn-reset-budget').textContent = tr('reset');
+    if ($('btn-reset-weights')) $('btn-reset-weights').textContent = tr('reset');
+    if ($('btn-clear-vetoes')) $('btn-clear-vetoes').textContent = tr('clearAll');
+    if ($('compare-modal-title')) $('compare-modal-title').textContent = tr('compareTitle');
+    if ($('method-modal-title')) $('method-modal-title').textContent = tr('methodTitle');
+    const lt = document.querySelector('.legend-title');
+    if (lt) lt.textContent = tr('legendTitle');
+    const lv = document.querySelector('.legend-veto-row span:last-child');
+    if (lv) lv.textContent = tr('legendVeto');
   }
 
   function parseCompareKey(key, fallbackMetro = state.metroId) {
@@ -459,7 +502,7 @@
         id: 'ov-streetcar-line',
         type: 'line',
         source: 'ov-transit-lines',
-        filter: ['in', ['get', 'mode'], ['literal', ['TTC Streetcar', 'Corridor Bus']]],
+        filter: ['in', ['get', 'mode'], ['literal', ['TTC Streetcar', 'Corridor Bus', 'Métrobus']]],
         paint: {
           'line-color': '#C84B31',
           'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.9, 13, 2.0],
@@ -484,7 +527,7 @@
         id: 'ov-subway-line',
         type: 'line',
         source: 'ov-transit-lines',
-        filter: ['in', ['get', 'mode'], ['literal', ['TTC Subway', 'SkyTrain', 'STM Métro', 'CTrain', 'O-Train']]],
+        filter: ['in', ['get', 'mode'], ['literal', ['TTC Subway', 'SkyTrain', 'STM Métro', 'CTrain', 'O-Train', 'LRT', 'Rapid Transit']]],
         paint: {
           'line-color': ['coalesce', ['get', 'color'], '#D4A106'],
           'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.4, 13, 4.4],
@@ -597,8 +640,8 @@
   }
 
   async function ensureSchoolsOverlay() {
-    if (!map || !mapLoaded) return;
-    if (!['gta', 'ottawa', 'vancouver', 'calgary'].includes(state.metroId)) {
+    if (!map || !mapLoaded) return null;
+    if (!['gta', 'ottawa', 'vancouver', 'calgary', 'hamilton'].includes(state.metroId)) {
       setLayerVis(['ov-schools-dots'], false);
       return null;
     }
@@ -845,6 +888,7 @@
     const metroObj = state.metros.find((m) => m.id === state.metroId);
     listEl.innerHTML = R.renderListHtml(visibleItems, {
       metroId: state.metroId,
+      lang: state.lang,
       metroLabel: metroObj ? metroObj.label : 'Metro',
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
@@ -873,6 +917,7 @@
     const metroObj = state.metros.find((m) => m.id === state.metroId);
     contentEl.innerHTML = R.renderDossierHtml(n, {
       metroId: state.metroId,
+      lang: state.lang,
       metroLabel: metroObj ? metroObj.label : 'Metro',
       totalAreas: state.scored.length,
       housingMode: state.housingMode,
@@ -912,7 +957,7 @@
       .map(
         (p) => `
         <button type="button" class="persona-btn${state.activePersona === p.id ? ' active' : ''}" data-persona="${escapeHtml(p.id)}">
-          <strong>${escapeHtml(p.name)}</strong>
+          <strong>${escapeHtml(I ? I.localizePersonaName(p, state.lang) : p.name)}</strong>
           <span>${escapeHtml(p.tagline)}</span>
         </button>
       `
@@ -925,8 +970,8 @@
         return `
           <div class="slider-row">
             <div class="slider-head">
-              <label for="w-${d.id}">${escapeHtml(d.label)}</label>
-              <span class="slider-val" id="wval-${d.id}">${v === 0 ? 'Ignore' : `${v} / 5`}</span>
+              <label for="w-${d.id}">${escapeHtml(I ? I.localizeDimensionLabel(d, state.lang) : d.label)}</label>
+              <span class="slider-val" id="wval-${d.id}">${v === 0 ? tr('ignore') : `${v} / 5`}</span>
             </div>
             <input type="range" id="w-${d.id}" data-weight="${d.id}" min="0" max="5" step="1" value="${v}" />
           </div>
@@ -1196,6 +1241,7 @@
 
     bodyEl.innerHTML = R.renderCompareTableHtml(items, {
       metroId: state.metroId,
+      lang: state.lang,
       activeCommuteAnchor: getActiveCommuteAnchor(),
       schoolMetrics: getSchoolMetrics(),
       rentBedrooms: state.rentBedrooms
@@ -1592,6 +1638,35 @@
       $('method-modal').hidden = false;
     });
 
+    const langBtn = $('btn-lang');
+    if (langBtn) {
+      langBtn.addEventListener('click', () => {
+        state.lang = state.lang === 'fr' ? 'en' : 'fr';
+        applyLanguage();
+        renderControls();
+        recomputeAndRender();
+      });
+    }
+
+    const qAfford = $('btn-quick-afford');
+    if (qAfford) {
+      qAfford.addEventListener('click', () => {
+        if (A) {
+          const prov = A.PROVINCE_BY_METRO[state.metroId] || 'ON';
+          const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.commuters);
+          state.budget.enforceCap = true;
+          state.budget.maxMonthlyCost = Math.max(1500, Math.min(12000, Math.round((netMo * 0.35) / 100) * 100));
+          renderBudgetControls();
+          recomputeAndRender();
+          const listTab = $('tab-list');
+          if (listTab) listTab.click();
+          showToast(state.lang === 'fr'
+            ? `Plafond fixé à ${state.budget.maxMonthlyCost.toLocaleString()} $/mois (35 % net)`
+            : `Budget cap set to $${state.budget.maxMonthlyCost.toLocaleString()}/mo (35% of net)`);
+        }
+      });
+    }
+
     $('btn-compare').addEventListener('click', () => {
       $('compare-modal').hidden = false;
       renderCompareModal().catch((err) => {
@@ -1742,7 +1817,7 @@
     state.boundariesGeo = geo;
     state.aqhiStations = [];
 
-    const isScoredMetro = ['gta', 'ottawa', 'vancouver', 'calgary'].includes(metroId);
+    const isScoredMetro = ['gta', 'ottawa', 'vancouver', 'calgary', 'hamilton'].includes(metroId);
     if (!isBoot) {
       state.region = 'ALL';
       state.search = '';
@@ -1797,6 +1872,7 @@
     if (isBoot) {
       applyPersona('balanced', false);
       readUrlState();
+      applyLanguage();
     }
 
     renderControls();
@@ -1838,7 +1914,7 @@
 
     const params = new URLSearchParams(window.location.search);
     const initMetro = (params.get('m') || 'gta').toLowerCase();
-    const validMetros = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax']);
+    const validMetros = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg']);
     await loadMetro(validMetros.has(initMetro) ? initMetro : 'gta', true);
   }
 

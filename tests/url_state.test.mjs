@@ -198,3 +198,28 @@ test('v2.0 cross-metro compare URL tokens round-trip, deduplicate, cap at 3, and
   );
   assert.ok(ser.includes('c=to-087%2Ccalgary%3Ayyc-beltline%2Cvancouver%3Avan-kitsilano'), `unexpected cross-metro c=: ${ser}`);
 });
+
+test('v2.0 bilingual lang parameter and new metro cross-metro tokens round-trip cleanly', () => {
+  const ctx = gtaContext();
+  const baseWeights = config.personas[0].weights;
+
+  const enUrl = U.serializeUrlState(
+    { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, lang: 'en' },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(!enUrl.includes('lang='), `default en lang should be omitted: ${enUrl}`);
+
+  const frUrl = U.serializeUrlState(
+    { metroId: 'quebec', activePersona: 'balanced', weights: baseWeights, vetoes: {}, lang: 'fr' },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(frUrl.includes('lang=fr'), `expected lang=fr in ${frUrl}`);
+  assert.equal(U.parseUrlState(new URL(frUrl).search, ctx).lang, 'fr');
+  assert.equal(U.parseUrlState('?lang=de', ctx).lang, 'en');
+
+  const multi = U.parseUrlState(
+    '?c=edmonton:yeg-oliver,hamilton:yhm-durand,quebec:yqb-saint-roch,winnipeg:ywg-osborne-village',
+    ctx
+  );
+  assert.deepEqual(clonePlain(multi.compareIds), ['edmonton:yeg-oliver', 'hamilton:yhm-durand', 'quebec:yqb-saint-roch']);
+});

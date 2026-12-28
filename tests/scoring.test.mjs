@@ -217,8 +217,8 @@ test('schools score is strictly neutral 50 when both elementary and high school 
   assert.equal(S.computeDimensionScores(noExamNoFr).dimScores.schools, 50);
 });
 
-test('all 6 metros resolve their own downtown commute anchor (Calgary Cityscape regression)', () => {
-  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax'];
+test('all 10 metros resolve their own downtown commute anchor (Calgary Cityscape regression)', () => {
+  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg'];
   for (const metroId of metros) {
     const file = metroId === 'gta'
       ? path.join(ROOT, 'data', 'gta-real.json')
@@ -257,11 +257,11 @@ test('housing score uses consistent 2025 CMHC rent without mixing 2021 Census me
   }
 });
 
-test('missing parkland (null) does not trigger minParkPct veto while mapped parks < 2% are vetoed across all 6 metros', () => {
+test('missing parkland (null) does not trigger minParkPct veto while mapped parks < 2% are vetoed across all 10 metros', () => {
   const weights = { housing: 3, transit: 3, safety: 3, schools: 3, green: 3, winterClimate: 3, civic: 3 };
   let totalNull = 0;
   let totalLow = 0;
-  for (const metroId of ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax']) {
+  for (const metroId of ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg']) {
     const file = metroId === 'gta'
       ? path.join(ROOT, 'data', 'gta-real.json')
       : path.join(ROOT, 'data', 'metros', `${metroId}-real.json`);
@@ -374,7 +374,7 @@ test('v1.2 bedroom rent selector and tenure/condo separation behave accurately',
 });
 
 test('v1.3 routing bundles resolve preset anchors via GTFS/OSM and support transit/drive/best modes', () => {
-  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax'];
+  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg'];
   for (const metroId of metros) {
     const dataPath = metroId === 'gta'
       ? path.join(ROOT, 'data', 'gta-real.json')

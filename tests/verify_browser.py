@@ -221,13 +221,17 @@ def main():
             page.locator('#compare-modal').wait_for(state='hidden', timeout=5000)
             print('  [ok] Compare modal verified (3 areas)')
 
-            # 6. Switch across all 5 remaining metros and verify overlay visibility rules
+            # 6. Switch across all 9 remaining metros and verify overlay visibility rules
             metro_specs = [
                 ('vancouver', 'Vancouver · 42', True, 'Kitsilano'),
                 ('montreal', 'Montréal · 34', False, None),
                 ('calgary', 'Calgary · 223', True, 'Beltline'),
                 ('ottawa', 'Ottawa · 115', True, None),
                 ('halifax', 'Halifax · 16', False, None),
+                ('edmonton', 'Edmonton · 304', False, None),
+                ('hamilton', 'Hamilton · 209', True, None),
+                ('quebec', 'Québec · 35', False, None),
+                ('winnipeg', 'Winnipeg · 207', False, None),
             ]
             for metro_id, expected_label, elem_visible, shot_pick in metro_specs:
                 page.locator(f'#metro-switcher .metro-btn[data-metro="{metro_id}"]').click()
@@ -238,7 +242,7 @@ def main():
                     f'{metro_id}: Elementary pill visible={elem_pill.is_visible()}, expected {elem_visible}'
                 )
                 transit_pill = page.locator('#map-overlays-bar .overlay-pill[data-overlay="transit"]')
-                assert transit_pill.is_visible(), f'{metro_id}: Rapid Transit pill must be visible across all 6 metros'
+                assert transit_pill.is_visible(), f'{metro_id}: Rapid Transit pill must be visible across all 10 metros'
                 if metro_id == 'vancouver':
                     click_overlay(page, 'transit', True)
                     page.wait_for_timeout(400)
@@ -259,11 +263,36 @@ def main():
                     page.screenshot(path=shot_path)
                     print(f'  [shot] Saved {shot_path}')
 
+            # 6b. Test bilingual EN/FR toggle and quick affordability onboarding
+            page.locator('#btn-lang').click()
+            page.wait_for_timeout(200)
+            assert page.locator('#btn-lang').inner_text().strip() == 'EN', 'Lang toggle must switch to EN label in FR mode'
+            assert 'Classés' in page.locator('#tab-list').inner_text(), 'Ranked tab must translate to Classés in FR mode'
+            page.locator('#btn-lang').click()
+            page.wait_for_timeout(200)
+            assert page.locator('#btn-lang').inner_text().strip() == 'FR', 'Lang toggle must switch back to FR label in EN mode'
+            assert 'Ranked' in page.locator('#tab-list').inner_text(), 'Ranked tab must revert to Ranked in EN mode'
+            print('  [ok] Bilingual EN/FR toggle verified')
+
+            page.locator('#tab-budget').click()
+            page.locator('#btn-quick-afford').wait_for(state='visible', timeout=5000)
+            page.locator('#btn-quick-afford').click()
+            page.wait_for_timeout(300)
+            assert page.locator('#tab-list').get_attribute('aria-selected') == 'true', 'Quick afford must switch to Ranked tab'
+            assert page.locator('#budget-cap-enable').is_checked(), 'Quick afford must enable hard monthly cost cap'
+            print('  [ok] Quick affordability onboarding button verified')
+
             # 7. Confirm direct subpath share URL loads Vancouver cleanly on fresh navigation
             page.goto(f'{base_url}?m=vancouver&p=family', wait_until='domcontentloaded', timeout=30000)
             page.locator('#brand-region-count', has_text='Vancouver · 42').wait_for(timeout=15000)
             page.wait_for_timeout(400)
             print('  [ok] Deep-link ?m=vancouver&p=family loaded cleanly under subpath')
+
+            # 7b. Confirm direct French deep-link loads Québec City cleanly
+            page.goto(f'{base_url}?m=quebec&lang=fr', wait_until='domcontentloaded', timeout=30000)
+            page.locator('#brand-region-count', has_text='Québec · 35').wait_for(timeout=15000)
+            assert 'Classés' in page.locator('#tab-list').inner_text(), '?lang=fr deep-link did not render French UI'
+            print('  [ok] Deep-link ?m=quebec&lang=fr loaded cleanly in French')
 
             # 8. Cross-metro comparison deep-link & live hydration check
             page.goto(f'{base_url}?m=gta&c=to-087,calgary:yyc-beltline', wait_until='domcontentloaded', timeout=30000)

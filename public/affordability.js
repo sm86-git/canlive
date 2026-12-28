@@ -29,7 +29,11 @@
     montreal: 'QC',
     calgary: 'AB',
     ottawa: 'ON',
-    halifax: 'NS'
+    halifax: 'NS',
+    edmonton: 'AB',
+    hamilton: 'ON',
+    quebec: 'QC',
+    winnipeg: 'MB'
   });
 
   const TRANSIT_PASS_BY_METRO = Object.freeze({
@@ -38,7 +42,11 @@
     montreal: { local: 100, regional: 160 },
     calgary: { local: 118 },
     ottawa: { local: 135 },
-    halifax: { local: 90 }
+    halifax: { local: 90 },
+    edmonton: { local: 100 },
+    hamilton: { local: 121, regionalBase: 121, regionalPerKm: 5.5, regionalCap: 365 },
+    quebec: { local: 98 },
+    winnipeg: { local: 112 }
   });
 
   const CONDO_FEE_BY_BEDROOM = Object.freeze({
@@ -135,6 +143,15 @@
         [61015, 0.1667],
         [95883, 0.175],
         [154650, 0.21]
+      ]
+    },
+    MB: {
+      bpa: 15780,
+      bpaRate: 0.108,
+      brackets: [
+        [0, 0.108],
+        [47000, 0.1275],
+        [100000, 0.174]
       ]
     }
   };
@@ -264,7 +281,7 @@
     const distKm = Number.isFinite(cm.distKm) ? cm.distKm : 10;
     let singlePass = passCfg.local;
 
-    if (metroId === 'gta') {
+    if (metroId === 'gta' || metroId === 'hamilton') {
       if (agencies.includes('GO')) {
         singlePass = Math.min(passCfg.regionalCap, Math.round(passCfg.regionalBase + Math.max(0, distKm - 10) * passCfg.regionalPerKm));
       } else {

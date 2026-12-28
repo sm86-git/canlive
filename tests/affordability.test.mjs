@@ -46,12 +46,16 @@ test('2026 federal/provincial net take-home reflects progressive brackets, dual-
   const bc1 = A.estimateMonthlyNetIncome(120000, 'BC', 1);
   const qc1 = A.estimateMonthlyNetIncome(120000, 'QC', 1);
   const ns1 = A.estimateMonthlyNetIncome(120000, 'NS', 1);
+  const mb1 = A.estimateMonthlyNetIncome(120000, 'MB', 1);
+  const mb2 = A.estimateMonthlyNetIncome(120000, 'MB', 2);
 
   assert.ok(on2 > on1, 'Dual-earner household must keep more net income than single-earner');
+  assert.ok(mb2 > mb1, 'Dual-earner MB household must keep more net income than single-earner');
   assert.ok(ab1 > on1, 'AB must yield higher net income than ON at $120k');
+  assert.ok(ab1 > mb1, 'AB must yield higher net income than MB at $120k');
   assert.ok(ab1 > ns1 && bc1 > ns1 && on1 > ns1, 'NS must be lower than AB/BC/ON at $120k');
   assert.ok(ab1 > qc1 && on1 > qc1 && bc1 > qc1, 'QC must be lower than AB/ON/BC at $120k');
-  for (const val of [on1, on2, ab1, bc1, qc1, ns1]) {
+  for (const val of [on1, on2, ab1, bc1, qc1, ns1, mb1, mb2]) {
     assert.ok(Number.isFinite(val) && val > 5000 && val < 9500, `Unexpected monthly net income ${val}`);
   }
 });
@@ -73,6 +77,14 @@ test('transit vs driving monthly commute cost scales properly across all 6 metro
   const mtlLocal = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['STM'], distKm: 6 }, 'montreal', 1);
   const mtlExo = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['STM', 'exo'], distKm: 22 }, 'montreal', 1);
   assert.ok(mtlExo.monthly > mtlLocal.monthly, 'exo commuter rail must exceed STM Zone A');
+
+  const edmTr = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['ETS'], distKm: 8 }, 'edmonton', 1);
+  const hamHsr = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['HSR'], distKm: 6 }, 'hamilton', 1);
+  const hamGo = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['HSR', 'GO'], distKm: 18 }, 'hamilton', 1);
+  const qcTr = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['RTC'], distKm: 6 }, 'quebec', 1);
+  const wpgTr = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['WinnipegTransit'], distKm: 7 }, 'winnipeg', 1);
+  assert.ok(edmTr.monthly > 0 && qcTr.monthly > 0 && wpgTr.monthly > 0, 'v2.0 metro transit passes must be positive');
+  assert.ok(hamGo.monthly > hamHsr.monthly, 'Hamilton GO commuter option must exceed local HSR pass');
 });
 
 test('hard monthly budget cap veto fires when enabled and skips when enforceCap is false', () => {
@@ -96,8 +108,8 @@ test('hard monthly budget cap veto fires when enabled and skips when enforceCap 
   assert.ok(capped[0].vetoReasons.some((r) => r.includes('exceeds $1,500/mo budget')));
 });
 
-test('all 708 areas x 4 housing modes yield finite affordability outputs and valid statuses', () => {
-  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax'];
+test('all 1463 areas x 4 housing modes yield finite affordability outputs and valid statuses', () => {
+  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg'];
   const validStatuses = new Set(['comfortable', 'stretched', 'over_budget']);
   const weights = { housing: 3, transit: 3, safety: 3, schools: 3, green: 3, winterClimate: 3, civic: 3 };
   let total = 0;
@@ -130,5 +142,5 @@ test('all 708 areas x 4 housing modes yield finite affordability outputs and val
       }
     }
   }
-  assert.equal(total, 708);
+  assert.equal(total, 1463);
 });
