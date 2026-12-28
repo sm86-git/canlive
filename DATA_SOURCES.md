@@ -23,8 +23,9 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | Statistics Canada | Table `98-10-0256-01` — Dwelling Value by Condominium Status & Structure, CMAs | 2021 Census | Statistics Canada Open Licence | [Table 98-10-0256-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810025601) | `v12/statcan_98100256.zip` |
 | Statistics Canada | Table `98-10-0257-01` — Dwelling Value by Structure, CSDs ≥5,000 | 2021 Census | Statistics Canada Open Licence | [Table 98-10-0257-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810025701) | `v12/statcan_98100257.zip` |
 | Statistics Canada | ArcGIS REST MapServer Layer 11 — 2021 CT Boundaries / Centroids | 2021 Census | Statistics Canada Open Licence | [StatCan CT MapServer](https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/11) | `v12/ct_centroids_2021.json` |
-| CMHC | October 2026 Rental Market Report Data Tables — 8 CMAs (`toronto`, `hamilton`, `oshawa`, `vancouver`, `montreal`, `calgary`, `ottawa`, `halifax`) | Oct 2026 (Oct 2025 fallback on `**`) | Open Government Licence – Canada / CMHC | [CMHC RMR Data Tables](https://www.cmhc-schl.gc.ca/professionals/housing-markets-data-and-research/housing-data/data-tables/rental-market/rental-market-report-data-tables) | `v12/rmr-*-2026-en.xlsx` |
-| 11 Canadian Transit Agencies | Static GTFS Feeds (`GO`, `TTC`, `MiWay`, `Brampton`, `Oakville`, `TransLink`, `STM`, `exo`, `Calgary Transit`, `OC Transpo`, `Halifax Transit`) | Weekday AM Peak (2026) | Agency Open Data Licences / CC BY 4.0 | See `scripts/fetch_open_data.py` (`--only routing_v13`) | `v13/gtfs_*.zip` |
+| CMHC | October 2026 Rental Market Report Data Tables — 11 CMAs (`toronto`, `hamilton`, `oshawa`, `vancouver`, `montreal`, `calgary`, `ottawa`, `halifax`, `edmonton`, `quebec-cma`, `winnipeg`) | Oct 2026 (Oct 2025 fallback on `**`) | Open Government Licence – Canada / CMHC | [CMHC RMR Data Tables](https://www.cmhc-schl.gc.ca/professionals/housing-markets-data-and-research/housing-data/data-tables/rental-market/rental-market-report-data-tables) | `v12/rmr-*-2026-en.xlsx`, `v20/rmr-*-2026-en.xlsx` |
+| 15 Canadian Transit Agencies | Static GTFS Feeds (`GO`, `TTC`, `MiWay`, `Brampton`, `Oakville`, `TransLink`, `STM`, `exo`, `Calgary Transit`, `OC Transpo`, `Halifax Transit`, `ETS`, `HSR`, `RTC Québec`, `Winnipeg Transit`) | Weekday AM Peak (2026) | Agency Open Data Licences / CC BY 4.0 | See `scripts/fetch_open_data.py` (`--only routing_v13` / `v20_national`) | `v13/gtfs_*.zip`, `v20/gtfs_*.zip` |
+| Statistics Canada | Open Database of Educational Facilities (ODEF v3.0 — Edmonton, Québec City & Winnipeg public secondary directories; neutral `50/100`) | 2022–2025 | Open Government Licence – Canada | [statcan.gc.ca/en/lode/databases/odef](https://www.statcan.gc.ca/en/lode/databases/odef) | `v20/ODEF_v3.0.zip` |
 | OpenStreetMap / OSRM | Driving Table API Road-Network Durations & Distances (+22% peak calibration) | Live build-time query | OpenStreetMap (ODbL) | [router.project-osrm.org](https://router.project-osrm.org/table/v1/driving/) | `scripts/raw/v13/osrm_*.json` |
 | Statistics Canada | Proximity Measures Database (`17-26-0002`) — Dissemination Block Amenities (8 CMAs) | 2020 | Statistics Canada Open Licence | [Cat. 17-26-0002](https://www150.statcan.gc.ca/n1/pub/17-26-0002/172600022023001-eng.htm) | `v14/pmd-eng.zip` |
 | Municipal & Regional GIS (Non-GTA Parks) | Vancouver Parks, Metro Vancouver Regional Parks (Layer 11), BC Parks WFS, Montréal `espace_vert.json`, Calgary `kami-qbfh`, Ottawa `Parks_Inventory/24`, Halifax `HRM_Parks_2` | 2025/2026 | Municipal / Provincial Open Licences / CC BY 4.0 | See `scripts/fetch_open_data.py` (`--only geo_v14`) | `v14/parks_*.geojson` |
@@ -63,6 +64,7 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | BC Ministry of Education | Graduation Assessments (Num 10 & Lit 10/12, 72/77 public secondary scored) | 2024/2025 | Open Government Licence – BC | [open.canada.ca — BC Grad Assessments](https://open.canada.ca/data/en/dataset/1f27036d-51eb-4730-bc20-b1869da41cf6) | `canada/bc_grad_assessments.csv` |
 | BC Ministry of Education | K-12 School Locations (`MINCODE` directory) | 2025/2026 | Open Government Licence – BC | [catalogue.data.gov.bc.ca](https://catalogue.data.gov.bc.ca/) | `canada/bc_k12_schools.csv` |
 | Statistics Canada | 2021 Census CSDs, July 2025 Pop, CMHC 2BR (`\$2,364`), 2025 CMA CSI (`83.5`) | 2021–2025 | Statistics Canada Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | Shared StatCan ZIPs |
+| City of North Vancouver & City of Langley | Municipal Parks Polygon Layers (`v2.0` gap fill → `40/42` Metro Vancouver areas) | 2025/2026 | OGL – City of North Vancouver / OGL – City of Langley | [cnv.org/City-Hall/Open-Data](https://www.cnv.org/City-Hall/Open-Data), [data-langleycity.opendata.arcgis.com](https://data-langleycity.opendata.arcgis.com/) | `v20/parks_cnv.geojson`, `v20/parks_langley_city.geojson` |
 
 ---
 
@@ -105,6 +107,49 @@ Use `python3 scripts/fetch_open_data.py --list` or `--check` to inspect the mach
 | Halifax Regional Municipality | 16 Official District Boundaries | 2025/2026 | Open Government Licence – Halifax | [catalogue-hrm.opendata.arcgis.com](https://catalogue-hrm.opendata.arcgis.com/) | `canada/halifax_districts.geojson` |
 | HRCE | English High School Catchments (17 high schools; directory only, neutral `50/100`) | 2025/2026 | Open Government Licence – Halifax | [catalogue-hrm.opendata.arcgis.com](https://catalogue-hrm.opendata.arcgis.com/) | `canada/halifax_hrce_high.geojson` |
 | Statistics Canada | 2021 Census, July 2025 Pop, CMHC 2BR (`\$1,828`), 2025 CMA CSI (`68.6`) | 2021–2025 | Statistics Canada Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | Shared StatCan ZIPs |
+
+---
+
+## Edmonton (AB — 304 Areas)
+
+*Built by [`scripts/build_v20_expansion.py`](scripts/build_v20_expansion.py).*
+
+| Agency | Dataset | Period | Licence | Official URL | Raw Target |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| City of Edmonton | Official Neighbourhood Boundaries (`xu6q-xcmj`) & Parks Polygons (`gdd9-eqv9`) | 2025/2026 | City of Edmonton Open Data Terms | [data.edmonton.ca](https://data.edmonton.ca/) | `v20/edmonton_neighbourhoods.geojson`, `v20/edmonton_parks.geojson` |
+| Edmonton Transit Service (ETS) | Static GTFS (LRT & Bus — `297/304` downtown reachability) | 2026 | City of Edmonton Open Data Terms | [data.edmonton.ca](https://data.edmonton.ca/) | `v20/gtfs_edmonton.zip` |
+| CMHC & Statistics Canada | Oct 2026 RMR (`5` zones, `br2 \$1,400–\$1,694`), ODEF v3.0 (`40` HS, neutral `50/100`), 2025 CMA CSI (`95.5`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-edmonton-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
+
+---
+
+## Hamilton (ON — 209 Areas)
+
+| Agency | Dataset | Period | Licence | Official URL | Raw Target |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| City of Hamilton | Neighbourhood Planning Units (`Neighborhoods/Layer 8`) & Parks (`Parks_OD/Layer 6`) | 2025/2026 | Open Government Licence – Hamilton | [open.hamilton.ca](https://open.hamilton.ca/) | `v20/hamilton_neighbourhoods.geojson`, `v20/hamilton_parks.geojson` |
+| HSR & Metrolinx GO | Static GTFS (`208/209` downtown reachability) | 2026 | OGL – Hamilton / OGL – Ontario | [open.hamilton.ca](https://open.hamilton.ca/) | `v20/gtfs_hamilton.zip`, `v13/gtfs_go.zip` |
+| Ontario Ministry of Education | Final EQAO & Demographics (`136` elem + `26` HS, separate OLS value-add) | 2024–2025 (Nov 2026) | Open Government Licence – Ontario | [data.ontario.ca](https://data.ontario.ca/) | `ontario_schools_2024_25.xlsx` |
+| CMHC & Statistics Canada | Oct 2026 RMR (`6` zones, `br2 \$1,396–\$1,728`), 2025 CMA CSI (`54.8`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v12/rmr-hamilton-2026-en.xlsx` |
+
+---
+
+## Québec City (QC — 35 Areas)
+
+| Agency | Dataset | Period | Licence | Official URL | Raw Target |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Ville de Québec | 35 Official Quartiers Boundaries (`vque_9`) | 2025/2026 | CC BY 4.0 (Ville de Québec) | [donneesquebec.ca](https://www.donneesquebec.ca/recherche/dataset/vque_9) | `v20/quebec_quartiers.geojson` |
+| RTC Québec | Static GTFS (Métrobus & Bus — `35/35` downtown reachability) | 2026 | CC BY 4.0 (RTC Québec) | [rtcquebec.ca/donnees-ouvertes](https://www.rtcquebec.ca/donnees-ouvertes) | `v20/gtfs_quebec.zip` |
+| CMHC & Statistics Canada | Oct 2026 RMR (`9` zones, `br2 \$1,104–\$1,674`), ODEF v3.0 (`30` HS, neutral `50/100`), 2025 CMA CSI (`55.0`); park GIS pending (`null`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-quebec-cma-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
+
+---
+
+## Winnipeg (MB — 207 Areas)
+
+| Agency | Dataset | Period | Licence | Official URL | Raw Target |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| City of Winnipeg | Neighbourhood Boundaries (`8k6x-xxsy`) & Parks/Open Space (`tx3d-pfxq`) | 2025/2026 | Open Government Licence – Winnipeg | [data.winnipeg.ca](https://data.winnipeg.ca/) | `v20/winnipeg_neighbourhoods.geojson`, `v20/winnipeg_parks.geojson` |
+| Winnipeg Transit | Static GTFS (BLUE Rapid Transit & Bus — `207/207` downtown reachability) | 2026 | Open Government Licence – Winnipeg | [data.winnipeg.ca](https://data.winnipeg.ca/) | `v20/gtfs_winnipeg.zip` |
+| CMHC & Statistics Canada | Oct 2026 RMR (`4` zones, `br2 \$1,484–\$1,645`), ODEF v3.0 (`77` HS, neutral `50/100`), 2025 CMA CSI (`113.4`) | 2021–2026 | OGL – Canada / StatCan Open Licence | [Table 35-10-0026-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510002601) | `v20/rmr-winnipeg-2026-en.xlsx`, `v20/ODEF_v3.0.zip` |
 
 ---
 

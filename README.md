@@ -7,7 +7,7 @@
 
 [**Open the live explorer**](https://sm86-git.github.io/canlive/)
 
-Compare **708 official neighbourhoods, boroughs, wards, communities, and municipalities** across 6 major Canadian metros using official open government data — zero backend servers, zero API keys, and live hourly Environment and Climate Change Canada (ECCC) Air Quality Health Index (AQHI) observations directly in the browser.
+Compare **1,463 official neighbourhoods, boroughs, quartiers, wards, communities, and municipalities** across 10 major Canadian metros using official open government data — zero backend servers, zero API keys, bilingual English/French (`EN`/`FR`) interface, and live hourly Environment and Climate Change Canada (ECCC) Air Quality Health Index (AQHI) observations directly in the browser.
 
 > **Follow-on to [`canpop`](https://github.com/sm86-git/canpop):** While `canpop` tracks **macro** provincial population flows, housing starts, shelter inflation, real GDP per capita, and healthcare access across 13 provinces and territories, **`canlive`** zooms down to the **micro** urban level — turning federal, provincial, and municipal open data into a transparent, non-compensatory neighbourhood trade-off explorer.
 
@@ -25,7 +25,11 @@ Shareable URLs encode metro, profile, custom weights, active deal-breaker guardr
 - **[Calgary (223 areas)](https://sm86-git.github.io/canlive/?m=calgary)** — 223 official residential communities with Alberta Provincial Achievement Tests (PAT, Gr. 6/9), Diploma Exams (32/32 regular senior high schools), CTrain overlays, and municipal parks GIS.
 - **[Ottawa (115 areas)](https://sm86-git.github.io/canlive/?m=ottawa)** — Ottawa Neighbourhood Study (ONS Gen 3) neighbourhoods with Ontario EQAO elementary + secondary OLS value-add models, O-Train overlays, and municipal parks GIS.
 - **[Halifax (16 areas)](https://sm86-git.github.io/canlive/?m=halifax)** — Halifax Regional Municipality (HRM) districts with 17 Halifax Regional Centre for Education (HRCE) English high school catchments (neutral `50/100` scoring), ferry/corridor bus overlays, and municipal parks GIS.
-- **[Growing Family preset](https://sm86-git.github.io/canlive/?m=gta&p=family)** · **[Rail & Subway Commuter](https://sm86-git.github.io/canlive/?m=gta&p=commuter)** · **[Tax & Shelter Value](https://sm86-git.github.io/canlive/?m=gta&p=value)** · **[Parks, Safety & Quiet](https://sm86-git.github.io/canlive/?m=gta&p=quietgreen)**
+- **[Edmonton (304 areas)](https://sm86-git.github.io/canlive/?m=edmonton)** — Official City of Edmonton neighbourhoods with 40 Open Database of Educational Facilities (ODEF v3.0) public secondary schools (neutral `50/100` scoring), Edmonton Transit Service (ETS) LRT overlays, and municipal parks GIS (`304/304`).
+- **[Hamilton (209 areas)](https://sm86-git.github.io/canlive/?m=hamilton)** — City of Hamilton neighbourhood planning units with Ontario EQAO elementary + secondary OLS value-add models (`136` elem / `26` HS pins), Hamilton Street Railway (HSR) + GO Transit overlays, and municipal parks GIS (`209/209`).
+- **[Québec City (35 areas)](https://sm86-git.github.io/canlive/?m=quebec)** — Official Ville de Québec quartiers with 30 ODEF v3.0 public secondary schools (neutral `50/100` scoring), RTC Métrobus overlays, and CMHC Oct 2026 zone rents (park GIS pending, neutral `50/100`).
+- **[Winnipeg (207 areas)](https://sm86-git.github.io/canlive/?m=winnipeg)** — Official City of Winnipeg neighbourhoods with 77 ODEF v3.0 public secondary schools (neutral `50/100` scoring), Winnipeg Transit BLUE/FX rapid transit overlays, Manitoba 2026 tax brackets, and municipal parks GIS (`207/207`).
+- **[Growing Family preset](https://sm86-git.github.io/canlive/?m=gta&p=family)** · **[Rail & Subway Commuter](https://sm86-git.github.io/canlive/?m=gta&p=commuter)** · **[Tax & Shelter Value](https://sm86-git.github.io/canlive/?m=gta&p=value)** · **[Parks, Safety & Quiet](https://sm86-git.github.io/canlive/?m=gta&p=quietgreen)** · **[Cross-metro compare](https://sm86-git.github.io/canlive/?m=gta&c=to-087,calgary:yyc-beltline)** · **[French UI (`?lang=fr`)](https://sm86-git.github.io/canlive/?m=quebec&lang=fr)**
 
 ---
 
@@ -45,15 +49,15 @@ Canadian neighbourhood guides typically either hide scores behind black-box "A+"
 
 **`canlive`** takes the same verification-first approach as `canpop`:
 
-- **Anchored 0–100 benchmarks** across 7 dimensions (`housing`, `transit`, `safety`, `schools`, `green`, `winterClimate`, `civic`), adapting to `Balanced`, `Renting`, `Condo`, and `Freehold` housing modes, Canada Mortgage and Housing Corporation (CMHC) October 2026 bedroom unit selector (`Studio`, `1BR`, `2BR`, `3BR+`), multi-agency GTFS / OpenStreetMap (OSM) road-network commute mode (`Transit`, `Driving`, `Fastest`), custom workplace anchors, and an interactive **`Budget`** calculator modeling Canadian semi-annual mortgage compounding, CMHC insured-mortgage rules, Office of the Superintendent of Financial Institutions (OSFI) B-20 stress testing, 2026 federal/provincial net take-home estimates, monthly transit/driving commute costs, and an optional hard monthly cost cap.
+- **Anchored 0–100 benchmarks** across 7 dimensions (`housing`, `transit`, `safety`, `schools`, `green`, `winterClimate`, `civic`), adapting to `Balanced`, `Renting`, `Condo`, and `Freehold` housing modes, Canada Mortgage and Housing Corporation (CMHC) October 2026 bedroom unit selector (`Studio`, `1BR`, `2BR`, `3BR+`), multi-agency GTFS / OpenStreetMap (OSM) road-network commute mode (`Transit`, `Driving`, `Fastest`), custom workplace anchors, and an interactive **`Budget`** calculator modeling Canadian semi-annual mortgage compounding, CMHC insured-mortgage rules, Office of the Superintendent of Financial Institutions (OSFI) B-20 stress testing, 2026 federal/provincial net take-home estimates (`ON`, `BC`, `QC`, `AB`, `NS`, `MB`), monthly transit/driving commute costs, an optional hard monthly cost cap, and a one-click **`Where can I afford?`** onboarding button.
 - **11 non-compensatory hard deal-breakers** (plus the optional monthly cost cap) so strong averages never mask non-negotiable flaws (max 2026 tax rate, max commute mins, max 2025 Crime Severity Index (CSI), min Elementary/High School exam %, min ground-oriented structural %, min parkland %, max hospital km, station inside, exclude airport proximity zone, French school).
-- **Compact zero-server payload:** all 6 metros (708 polygons), 6 on-demand routing bundles, and 23 GeoJSON overlays total **4.7 MB raw / 528 KB gzipped**, served straight from GitHub Pages with SHA-256 verification in `site/data/manifest.json`.
-- **Cross-metro side-by-side comparison:** Pin up to 3 areas across different metros (e.g., `GTA` vs. `Calgary` vs. `Montréal`) with on-demand data hydration, provincial 2026 net take-home figures, and neutral cross-province exam rows (`c=to-087,calgary:yyc-beltline`).
+- **Compact zero-server payload:** all 10 metros (1,463 polygons), 10 on-demand routing bundles, and 36 GeoJSON overlays total **8.0 MB raw / 809.5 KB gzipped**, loaded on demand per metro from GitHub Pages with SHA-256 verification in `site/data/manifest.json`.
+- **Cross-metro side-by-side comparison & bilingual UI:** Pin up to 3 areas across different metros (e.g., `GTA` vs. `Calgary` vs. `Montréal`) with on-demand data hydration, provincial 2026 net take-home figures, and neutral cross-province exam rows (`c=to-087,calgary:yyc-beltline`), plus an instant **EN/FR** toggle (`?lang=fr`, `public/i18n.js`).
 - **Live hourly ECCC AQHI** fetched straight from `api.weather.gc.ca` (`Access-Control-Allow-Origin: *`) — zero proxy or API key needed.
 
 ---
 
-## 6-Metro Open-Data Coverage
+## 10-Metro Open-Data Coverage
 
 | Metro | Province | Official Areas | Elementary Overlay | High School Overlay | School Exam System | 2025 CSI Reference |
 | :--- | :---: | ---: | ---: | ---: | :--- | :--- |
@@ -63,9 +67,13 @@ Canadian neighbourhood guides typically either hide scores behind black-box "A+"
 | **Calgary** | AB | 223 | 319 pins (`223/223` areas) | 32 pins (`223/223` areas) | AB PAT (`2025/26`) & Diploma (`2024/25`), OGL-AB | StatCan CMA `35-10-0026` (`61.7`) |
 | **Ottawa** | ON | 115 | 284 pins (`115/115` areas) | 66 pins (`115/115` areas) | Ontario EQAO + separate OLS value-add | StatCan CMA `35-10-0026` (`50.6`) |
 | **Halifax** | NS | 16 | — | 17 pins (directory) | HRCE English catchments · neutral `50/100` | StatCan CMA `35-10-0026` (`68.6`) |
-| **Total** | **5 provinces** | **708** | **2,663 pins** | **654 pins** | **Open-Government-Licensed only** | **Unified 2025 CSI scale** |
+| **Edmonton** | AB | 304 | — | 40 pins (directory) | ODEF v3.0 public secondary · neutral `50/100` | StatCan CMA `35-10-0026` (`95.5`) |
+| **Hamilton** | ON | 209 | 136 pins (`207/209` areas) | 26 pins (`199/209` areas) | Ontario EQAO + separate OLS value-add | StatCan CMA `35-10-0026` (`54.8`) |
+| **Québec City** | QC | 35 | — | 30 pins (directory) | ODEF v3.0 public secondary · neutral `50/100` | StatCan CMA `35-10-0026` (`55.0`) |
+| **Winnipeg** | MB | 207 | — | 77 pins (directory) | ODEF v3.0 public secondary · neutral `50/100` | StatCan CMA `35-10-0026` (`113.4`) |
+| **Total** | **6 provinces** | **1,463** | **2,799 pins** | **827 pins** | **Open-Government-Licensed only** | **Unified 2025 CSI scale** |
 
-*(All 6 metros now include Rapid Transit GTFS line and station overlays — `23` GeoJSON overlays total, including GTA `risk-corridors`.)*
+*(All 10 metros include Rapid Transit GTFS line and station overlays — `36` GeoJSON overlays total, including GTA `risk-corridors`.)*
 
 ---
 
@@ -74,10 +82,10 @@ Canadian neighbourhood guides typically either hide scores behind black-box "A+"
 - **Full technical notes:** See [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) for exact benchmark anchor ranges, all 11 deal-breaker predicates, Ontario OLS value-add equations, BC `Msk` complementary-suppression handling, Alberta Diploma year selection, CSI calibration, and the household affordability model.
 - **Complete source & licence ledger:** See [`DATA_SOURCES.md`](DATA_SOURCES.md).
 - **Roadmap & non-goals:** See [`docs/roadmap.md`](docs/roadmap.md).
-- **Scale & housing precision:** Sub-city household income and population are spatially joined from 3,814 Statistics Canada 2021 Census Tracts (`98-10-0014`, `98-10-0058`). CMHC October 2026 zone-level rents and vacancy rates cover all 708 areas (falling back to Oct 2025 only where cells are suppressed `**`). Legal tenure and condominium status are tracked separately from structural dwelling type with explicit `High / Medium / Low` confidence badges; municipal property tax rates and shelter stress reflect citywide totals where tract-level tables are not published.
-- **Routing & commute estimates:** Preset workplace anchors use morning-peak Reverse Connection Scan Algorithm (RCSA) transit routing across 11 official GTFS agencies paired with OpenStreetMap/OSRM driving matrices (`+22%` peak calibration) loaded on demand per metro (`data/routing/<metro>-routing.json`). User-picked custom workplace areas fall back to straight-line heuristics labelled explicitly in the interface.
-- **Parks GIS & local amenities:** Municipal and regional park polygon GIS covers Calgary (`223/223`), Ottawa (`115/115`), Halifax (`16/16`), Vancouver (`38/42`), Montréal (`27/34`), and GTA (`278/278`); the 11 unmatched suburban/demerged municipalities remain `null` and neutrally scored (`50/100`) so they are never coerced to zero. Population-weighted local amenity scores join Statistics Canada's Proximity Measures Database (PMD, Cat. `17-26-0002`, 2020: `118,837` Census Metropolitan Area dissemination blocks read, `83,336` matched inside polygons, `6` five-nearest-block fallbacks).
-- **Proxies, publication lags & cross-province exams:** Airport proximity flags are distance-radius screening proxies (not official noise exposure forecast contours). Cross-province school exam percentages measure different provincial standards and should primarily be compared within the same metro. Household budget figures are planning estimates from public benchmarks — not lender pre-approval, mortgage quotes, or tax advice.
+- **Scale & housing precision:** Sub-city household income and population are spatially joined from Statistics Canada 2021 Census Tracts (`98-10-0014`, `98-10-0058`). CMHC October 2026 zone-level rents and vacancy rates cover all 1,463 areas across 10 metros (falling back to Oct 2025 only where cells are suppressed `**`). Legal tenure and condominium status are tracked separately from structural dwelling type with explicit `High / Medium / Low` confidence badges; municipal property tax rates and shelter stress reflect citywide totals where tract-level tables are not published.
+- **Routing & commute estimates:** Preset workplace anchors use morning-peak Reverse Connection Scan Algorithm (RCSA) transit routing across 15 official GTFS agencies paired with OpenStreetMap/OSRM driving matrices (`+22%` peak calibration) loaded on demand per metro (`data/routing/<metro>-routing.json`). User-picked custom workplace areas fall back to straight-line heuristics labelled explicitly in the interface.
+- **Parks GIS & local amenities:** Municipal and regional park polygon GIS covers GTA (`278/278`), Calgary (`223/223`), Ottawa (`115/115`), Halifax (`16/16`), Edmonton (`304/304`), Hamilton (`209/209`), Winnipeg (`207/207`), Vancouver (`40/42`, adding City of North Vancouver & Langley City), and Montréal (`27/34`); the 44 unmatched areas (White Rock, Lions Bay, 7 demerged Montréal cities, and 35 Québec City quartiers) remain `null` and neutrally scored (`50/100`) so they are never coerced to zero. Population-weighted local amenity scores join Statistics Canada's Proximity Measures Database (PMD, Cat. `17-26-0002`, 2020: `105,421` matched dissemination blocks across all 10 metros).
+- **Proxies, publication lags & cross-province exams:** Airport proximity flags are distance-radius screening proxies (not official noise exposure forecast contours). School exams are scored only where open-government school-level provincial assessments are published (GTA, Ottawa, Hamilton, Vancouver, Calgary); Montréal, Halifax, Edmonton, Québec City, and Winnipeg show public secondary directories with neutral `50/100` scoring. Cross-province school exam percentages measure different provincial standards and should primarily be compared within the same metro. Household budget figures are planning estimates from public benchmarks — not lender pre-approval, mortgage quotes, or tax advice.
 
 ---
 
@@ -114,7 +122,7 @@ python3 tests/verify_browser.py --screenshots docs/screenshots
 Pre-built outputs are already committed under `data/`, so raw downloads (~250 MB) are only needed to regenerate from upstream portals:
 
 ```bash
-python3 scripts/fetch_open_data.py --list           # Inspect all 89 registered sources & licences
+python3 scripts/fetch_open_data.py --list           # Inspect all 106 registered sources & licences
 python3 scripts/fetch_open_data.py --check          # Audit local scripts/raw/ cache with SHA-256 digests
 python3 scripts/fetch_open_data.py --download --only statcan
 python3 scripts/build_gta_open_data.py
@@ -123,6 +131,7 @@ python3 scripts/build_overlays.py
 python3 scripts/enrich_v12_housing.py
 python3 scripts/enrich_v13_routing.py
 python3 scripts/enrich_v14_geo_amenities.py
+python3 scripts/build_v20_expansion.py
 npm run build:site && npm run check
 ```
 
@@ -136,25 +145,26 @@ npm run build:site && npm run check
 │   ├── config.json                     # Shared metros, dimensions, starter profiles & deal-breakers
 │   ├── gta-real.json                   # 278 official GTA areas
 │   ├── gta-boundaries.geojson          # 278 simplified GTA polygons
-│   ├── metros/                         # 5 additional metro JSON + GeoJSON pairs (430 areas)
-│   ├── overlays/                       # 23 GeoJSON overlays (schools, rapid transit, flight/valley corridors)
-│   └── routing/                        # 6 on-demand GTFS + OSM routing bundles
+│   ├── metros/                         # 9 additional metro JSON + GeoJSON pairs (1,185 areas)
+│   ├── overlays/                       # 36 GeoJSON overlays (schools, rapid transit, flight/valley corridors)
+│   └── routing/                        # 10 on-demand GTFS + OSM routing bundles
 ├── docs/
 │   ├── METHODOLOGY.md                  # Scoring formulas, OLS models, BC Msk, CSI & affordability model
 │   ├── roadmap.md                      # Release roadmap (v1.1–v2.0)
 │   └── screenshots/                    # Verified 1440×900 static-build captures
-├── public/                             # Zero-build HTML/CSS/JS frontend (affordability, scoring, url-state, renderers, app)
+├── public/                             # Zero-build HTML/CSS/JS frontend (i18n, affordability, scoring, url-state, renderers, app)
 ├── scripts/
 │   ├── build_site.mjs                  # Zero-dependency static bundler + SHA-256 manifest generator
-│   ├── fetch_open_data.py              # Source registry (89 sources), cache auditor & StatCan/CMHC/GTFS downloader
+│   ├── fetch_open_data.py              # Source registry (106 sources), cache auditor & StatCan/CMHC/GTFS downloader
 │   ├── enrich_v12_housing.py           # CT spatial join, tenure/condo/values & CMHC Oct 2026 zone enricher
 │   ├── enrich_v13_routing.py           # Reverse CSA multi-agency GTFS & OSRM OSM road-network router
 │   ├── enrich_v14_geo_amenities.py     # Rapid transit overlays, non-GTA parks GIS & StatCan PMD enricher
+│   ├── build_v20_expansion.py          # Edmonton, Hamilton, Québec City, Winnipeg & CNV/Langley park fill
 │   ├── build_gta_open_data.py          # GTA ETL pipeline (Toronto + 10 sub-city 905 + 14 towns)
 │   ├── build_canada_metros.py          # Vancouver, Montréal, Calgary, Ottawa & Halifax ETL
 │   └── build_overlays.py               # GTFS, corridor & multi-province school overlay generator
 ├── tests/
-│   ├── affordability.test.mjs          # Canadian mortgage, CMHC, OSFI, tax & 708×4 sweep tests
+│   ├── affordability.test.mjs          # Canadian mortgage, CMHC, OSFI, tax & 1,463×4 sweep tests
 │   ├── scoring.test.mjs                # Unit & regression tests for scoring, anchors, rent vintage & vetoes
 │   ├── url_state.test.mjs              # URL state round-trip, cleared-vetoes & strict validation tests
 │   ├── data_integrity.test.mjs         # Schema, registry, hygiene, static-path & manifest SHA-256 checks
