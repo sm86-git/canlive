@@ -1,0 +1,275 @@
+{
+  "dimensions": [
+    {
+      "id": "housing",
+      "label": "Housing, Taxes & Stress",
+      "shortLabel": "Housing & Tax",
+      "description": "2026 property tax rates, 2021 Census Tract income & shelter stress, CMHC Oct 2026 zone-level bedroom rents & vacancy, separated tenure/condo/structural shares, and owner-estimated dwelling values with confidence indicators.",
+      "resolution": "CT + CMHC 2026"
+    },
+    {
+      "id": "transit",
+      "label": "Rapid Transit & Commute",
+      "shortLabel": "Transit",
+      "description": "Morning-peak multi-agency GTFS timetable routing (11 agencies via Reverse CSA) and OpenStreetMap/OSRM road-network driving times loaded on demand per metro, plus station proximity and Census transit share.",
+      "resolution": "GTFS + OSM Road"
+    },
+    {
+      "id": "safety",
+      "label": "Safety (2025 Crime Severity)",
+      "shortLabel": "Safety",
+      "description": "2025 Toronto Police neighbourhood rates (158 hoods), York Regional Police 2024 municipal occurrences calibrated to York’s 2025 CSI, Peel/Halton/Durham Police Service CSI, and official 2025 StatCan CMA CSI across Vancouver, Montréal, Calgary, Ottawa & Halifax.",
+      "resolution": "Police / StatCan"
+    },
+    {
+      "id": "schools",
+      "label": "Schools (Elementary & High)",
+      "shortLabel": "Schools",
+      "description": "Official Open-Government-Licensed provincial exam data: Ontario EQAO (+ OLS value-add), BC FSA & Graduation Assessments, and Alberta PAT & Diploma Exams. Neutral scoring in Montréal & Halifax.",
+      "resolution": "ON · BC · AB"
+    },
+    {
+      "id": "green",
+      "label": "Public Parks & Protected Land",
+      "shortLabel": "Parks & Green",
+      "description": "Municipal and regional park polygon GIS across GTA, Vancouver, Montréal, Calgary, Ottawa & Halifax (neutral where local GIS is absent), paired with StatCan PMD walkable park proximity.",
+      "resolution": "Park GIS + PMD"
+    },
+    {
+      "id": "winterClimate",
+      "label": "Winter Climate & Walkability",
+      "shortLabel": "Climate & Walk",
+      "description": "Environment Canada Climate Normals (Jan mean temp & days below -10°C), live hourly ECCC AQHI, walk/bike mode share where published, and StatCan PMD walkable daily amenities.",
+      "resolution": "ECCC + PMD"
+    },
+    {
+      "id": "civic",
+      "label": "Hospitals & Civic Access",
+      "shortLabel": "Health & Civic",
+      "description": "Acute-care hospital distance, library proximity, StatCan PMD daily amenities (grocery, pharmacy, healthcare, childcare), and official bilingual share.",
+      "resolution": "Civic + PMD"
+    }
+  ],
+  "personas": [
+    {
+      "id": "balanced",
+      "name": "Balanced",
+      "tagline": "Even weight across all 7 real open-data dimensions, no hard vetoes.",
+      "weights": {
+        "housing": 3,
+        "transit": 3,
+        "safety": 3,
+        "schools": 3,
+        "green": 3,
+        "winterClimate": 3,
+        "civic": 3
+      },
+      "vetoes": {}
+    },
+    {
+      "id": "commuter",
+      "name": "Rail & Subway Commuter",
+      "tagline": "Fast rapid transit access to the downtown core, low winter stress, and walkable daily amenities.",
+      "weights": {
+        "housing": 2,
+        "transit": 5,
+        "safety": 3,
+        "schools": 1,
+        "green": 2,
+        "winterClimate": 4,
+        "civic": 3
+      },
+      "vetoes": {
+        "maxUnionMins": 40,
+        "requireStationInside": true
+      }
+    },
+    {
+      "id": "family",
+      "name": "Growing Family",
+      "tagline": "Strong provincial schools, low 2025 CSI, ground-oriented housing stock, parks, and hospitals.",
+      "weights": {
+        "housing": 3,
+        "transit": 2,
+        "safety": 5,
+        "schools": 5,
+        "green": 4,
+        "winterClimate": 2,
+        "civic": 4
+      },
+      "vetoes": {
+        "maxCsi2025": 55,
+        "minFreeholdPct": 45
+      }
+    },
+    {
+      "id": "value",
+      "name": "Tax & Shelter Value",
+      "tagline": "Lower shelter-cost stress, lower 2026 property tax rates, and strong transit-commute value.",
+      "weights": {
+        "housing": 5,
+        "transit": 4,
+        "safety": 3,
+        "schools": 2,
+        "green": 2,
+        "winterClimate": 2,
+        "civic": 2
+      },
+      "vetoes": {
+        "maxTaxRate": 1.15,
+        "maxUnionMins": 55
+      }
+    },
+    {
+      "id": "quietgreen",
+      "name": "Parks, Safety & Quiet",
+      "tagline": "Protected parks & ravines, low crime severity, clean air, and outside airport proximity zones.",
+      "weights": {
+        "housing": 2,
+        "transit": 2,
+        "safety": 5,
+        "schools": 2,
+        "green": 5,
+        "winterClimate": 3,
+        "civic": 3
+      },
+      "vetoes": {
+        "maxCsi2025": 52,
+        "noFlightPath": true
+      }
+    }
+  ],
+  "dealBreakers": [
+    {
+      "id": "maxTaxRate",
+      "label": "Max 2026 Property Tax Rate",
+      "type": "range",
+      "min": 0.75,
+      "max": 1.55,
+      "step": 0.05,
+      "unit": "%"
+    },
+    {
+      "id": "maxUnionMins",
+      "label": "Max Door-to-Union Rail/Subway",
+      "type": "range",
+      "min": 15,
+      "max": 85,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "id": "maxCsi2025",
+      "label": "Max 2025 Crime Severity (CSI)",
+      "type": "range",
+      "min": 25,
+      "max": 95,
+      "step": 5,
+      "unit": "CSI"
+    },
+    {
+      "id": "minEqaoPct",
+      "label": "Min Elementary Exam Score (EQAO / FSA / PAT)",
+      "type": "range",
+      "min": 52,
+      "max": 88,
+      "step": 2,
+      "unit": "%"
+    },
+    {
+      "id": "minHsEqaoPct",
+      "label": "Min High School Exam Score (EQAO / Grad / Diploma)",
+      "type": "range",
+      "min": 45,
+      "max": 92,
+      "step": 2,
+      "unit": "%"
+    },
+    {
+      "id": "minFreeholdPct",
+      "label": "Min Ground-Oriented Share (Detached/Semi/Row)",
+      "type": "range",
+      "min": 10,
+      "max": 85,
+      "step": 5,
+      "unit": "%"
+    },
+    {
+      "id": "minParkPct",
+      "label": "Min Public Park / Reserve Share",
+      "type": "range",
+      "min": 2,
+      "max": 30,
+      "step": 2,
+      "unit": "%"
+    },
+    {
+      "id": "maxHospitalKm",
+      "label": "Max Distance to Acute Hospital",
+      "type": "range",
+      "min": 2,
+      "max": 20,
+      "step": 1,
+      "unit": "km"
+    },
+    {
+      "id": "requireStationInside",
+      "label": "Rapid Transit Station Inside Area",
+      "type": "toggle"
+    },
+    {
+      "id": "noFlightPath",
+      "label": "Exclude Airport Proximity Zone",
+      "type": "toggle"
+    },
+    {
+      "id": "requireFrenchSchool",
+      "label": "Local French-Language School",
+      "type": "toggle"
+    }
+  ],
+  "metros": [
+    {
+      "id": "gta",
+      "label": "GTA",
+      "full": "Greater Toronto Area",
+      "province": "ON",
+      "aqhiBbox": "-80.15,43.2,-78.4,44.45"
+    },
+    {
+      "id": "vancouver",
+      "label": "Vancouver",
+      "full": "Metro Vancouver",
+      "province": "BC",
+      "aqhiBbox": "-123.4,48.95,-122.3,49.45"
+    },
+    {
+      "id": "montreal",
+      "label": "Montréal",
+      "full": "Greater Montreal",
+      "province": "QC",
+      "aqhiBbox": "-74.1,45.3,-73.2,45.75"
+    },
+    {
+      "id": "calgary",
+      "label": "Calgary",
+      "full": "Calgary",
+      "province": "AB",
+      "aqhiBbox": "-114.4,50.8,-113.8,51.25"
+    },
+    {
+      "id": "ottawa",
+      "label": "Ottawa",
+      "full": "Ottawa",
+      "province": "ON",
+      "aqhiBbox": "-76.3,45.0,-75.2,45.6"
+    },
+    {
+      "id": "halifax",
+      "label": "Halifax",
+      "full": "Halifax Regional",
+      "province": "NS",
+      "aqhiBbox": "-64.0,44.4,-63.1,44.95"
+    }
+  ]
+}

@@ -1,0 +1,1724 @@
+'use strict';
+
+(function () {
+  const S = window.CanliveScoring;
+  const U = window.CanliveUrlState;
+  const R = window.CanliveRenderers;
+  const A = window.CanliveAffordability;
+  const DATA_V = '20261227q';
+
+  const state = {
+    metroId: 'gta',
+    config: null,
+    metros: [],
+    metroCache: {},
+    meta: null,
+    dimensions: [],
+    personas: [],
+    dealBreakers: [],
+    rawNeighbourhoods: [],
+    scored: [],
+    aqhiCache: {},
+    aqhiStations: [],
+    aqhiFetchedAt: null,
+    boundariesGeo: null,
+    region: 'ALL',
+    search: '',
+    activePersona: 'balanced',
+    weights: {},
+    vetoes: {},
+    showVetoed: true,
+    selectedId: null,
+    compareIds: [],
+    housingMode: 'all',
+    rentBedrooms: '2br',
+    commuteMode: 'transit',
+    routingMatrix: null,
+    commuteAnchorId: 'union',
+    customAnchor: null,
+    budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, commuters: 1, enforceCap: false, maxMonthlyCost: null },
+    overlays: { transit: false, risk: false, schools: false, highSchools: false },
+    overlayData: {}
+  };
+
+  let map = null;
+  let mapLoaded = false;
+  let hoverPopup = null;
+  let anchorMarker = null;
+  let activePointHover = false;
+  let metroRequestSeq = 0;
+  let metroAbortController = null;
+
+  const GTA_CENTER = [-79.36, 43.76];
+  const GTA_ZOOM = 8.35;
+  const TORONTO_CENTER = [-79.3832, 43.702];
+  const TORONTO_ZOOM = 10.35;
+
+  const REGION_VIEWS = {
+    ALL: { center: GTA_CENTER, zoom: GTA_ZOOM },
+    Toronto: { center: TORONTO_CENTER, zoom: TORONTO_ZOOM },
+    Peel: { center: [-79.74, 43.74], zoom: 9.7 },
+    York: { center: [-79.42, 44.02], zoom: 9.4 },
+    Halton: { center: [-79.82, 43.49], zoom: 9.8 },
+    Durham: { center: [-78.90, 44.04], zoom: 9.2 }
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+      el.hidden = true;
+    }, 2600);
+  }
+
+  const escapeHtml = R.escapeHtml;
+
+  function getMetroAnchors() {
+    return (state.meta && Array.isArray(state.meta.commuteAnchors) && state.meta.commuteAnchors.length > 0)
+      ? state.meta.commuteAnchors
+      : S.COMMUTE_ANCHORS;
+  }
+
+  function getSchoolMetrics() {
+    if (state.meta && state.meta.schoolMetrics) return state.meta.schoolMetrics;
+    return {
+      hasScores: true,
+      province: 'ON',
+      elemLabel: 'Elementary EQAO (Gr. 3/6)',
+      hsLabel: 'High School EQAO (Gr. 9 Math & OSSLT)',
+      hsCol1: 'G9 Math',
+      hsCol2: 'OSSLT',
+      hsCol3: 'Avg',
+      hsCol4: 'VA pts',
+      hasValueAdd: true
+    };
+  }
+
+  function getActiveCommuteAnchor() {
+    if (state.commuteAnchorId === 'custom' && state.customAnchor) {
+      return state.customAnchor;
+    }
+    const anchors = getMetroAnchors();
+    return anchors.find((a) => a.id === state.commuteAnchorId) || anchors[0];
+  }
+
+  function getMetroView() {
+    if (state.meta && Array.isArray(state.meta.center)) {
+      return { center: state.meta.center, zoom: state.meta.zoom || 10.0 };
+    }
+    return { center: GTA_CENTER, zoom: GTA_ZOOM };
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
+  }
+
+  function nearestAqhi(lat, lng) {
+    if (!state.aqhiStations || state.aqhiStations.length === 0) return null;
+    let best = null;
+    let bestD = Infinity;
+    for (const st of state.aqhiStations) {
+      const d = haversineKm(lat, lng, st.lat, st.lng);
+      if (d < bestD) {
+        bestD = d;
+        best = st;
+      }
+    }
+    return best;
+  }
+
+  function readUrlState() {
+    const regions = (state.meta && Array.isArray(state.meta.regions) && state.meta.regions.length > 0)
+      ? state.meta.regions
+      : ['Toronto', 'Peel', 'York', 'Halton', 'Durham'];
+    const parsed = U.parseUrlState(window.location.search, {
+      metroId: state.metroId,
+      personas: state.personas,
+      dimensions: state.dimensions,
+      dealBreakers: state.dealBreakers,
+      regions,
+      commuteAnchors: getMetroAnchors(),
+      neighbourhoods: state.rawNeighbourhoods
+    });
+    state.activePersona = parsed.activePersona;
+    state.weights = parsed.weights;
+    state.vetoes = parsed.vetoes;
+    state.region = parsed.region;
+    state.housingMode = parsed.housingMode;
+    state.rentBedrooms = parsed.rentBedrooms || '2br';
+    state.commuteMode = parsed.commuteMode || 'transit';
+    state.commuteAnchorId = parsed.commuteAnchorId;
+    state.customAnchor = parsed.customAnchor;
+    state.selectedId = parsed.selectedId;
+    state.compareIds = parsed.compareIds;
+    if (parsed.budget) state.budget = { ...parsed.budget };
+  }
+
+  function buildShareUrl() {
+    return U.serializeUrlState(state, {
+      origin: window.location.origin,
+      pathname: window.location.pathname,
+      personas: state.personas,
+      dimensions: state.dimensions
+    });
+  }
+
+  function applyPersona(personaId, triggerRender = true) {
+    const p = state.personas.find((x) => x.id === personaId);
+    if (!p) return;
+    state.activePersona = p.id;
+    state.weights = { ...p.weights };
+    state.vetoes = { ...p.vetoes };
+    if (triggerRender) {
+      renderControls();
+      recomputeAndRender();
+    }
+  }
+
+  function getFilteredScored() {
+    const q = state.search.trim().toLowerCase();
+    return state.scored.filter((n) => {
+      if (state.region !== 'ALL' && n.region !== state.region) return false;
+      if (!state.showVetoed && n.isVetoed) return false;
+      if (!q) return true;
+      const hay = [
+        n.name,
+        n.region,
+        n.municipality,
+        n.subArea,
+        n.geoLevel,
+        n.transit.nearestStation,
+        n.transit.nearestLine,
+        ...(n.transit.stationsInside || []),
+        ...(n.green.majorParks || []),
+        ...(n.schools.topSchools || []),
+        ...(n.highSchools && Array.isArray(n.highSchools.list) ? n.highSchools.list.map((h) => h.name) : [])
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  // MapLibre GL JS + OpenFreeMap Positron (100% free vector tiles, ZERO API key)
+  function initMap() {
+    map = new maplibregl.Map({
+      container: 'gta-map',
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      center: GTA_CENTER,
+      zoom: GTA_ZOOM,
+      minZoom: 7.8,
+      maxZoom: 15.5,
+      attributionControl: true
+    });
+
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+
+    hoverPopup = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 10,
+      className: 'nl-map-popup'
+    });
+
+    map.on('load', () => {
+      mapLoaded = true;
+      if (state.boundariesGeo && state.scored.length > 0) {
+        setupMapLayers();
+        updateMapData(getFilteredScored());
+      }
+    });
+  }
+
+  function setupMapLayers() {
+    if (!mapLoaded || !state.boundariesGeo || map.getSource('gta-areas')) return;
+
+    const firstSymbol = (map.getStyle().layers || []).find((l) => l.type === 'symbol');
+    const beforeId = firstSymbol ? firstSymbol.id : undefined;
+
+    map.addSource('gta-areas', {
+      type: 'geojson',
+      data: state.boundariesGeo,
+      promoteId: 'featureId'
+    });
+
+    map.addLayer(
+      {
+        id: 'areas-fill',
+        type: 'fill',
+        source: 'gta-areas',
+        paint: {
+          'fill-color': ['coalesce', ['get', 'fillColor'], '#CBD5E1'],
+          'fill-opacity': [
+            'case',
+            ['==', ['get', 'hidden'], true], 0.04,
+            ['==', ['get', 'isSelected'], true], 0.82,
+            ['==', ['get', 'isVetoed'], true], 0.22,
+            ['==', ['get', 'geoLevel'], 'Municipality'], 0.56,
+            0.70
+          ]
+        }
+      },
+      beforeId
+    );
+
+    map.addLayer(
+      {
+        id: 'areas-outline',
+        type: 'line',
+        source: 'gta-areas',
+        paint: {
+          'line-color': [
+            'case',
+            ['==', ['get', 'isSelected'], true], '#141B22',
+            ['==', ['get', 'isVetoed'], true], '#B8422B',
+            ['==', ['get', 'geoLevel'], 'Municipality'], '#334155',
+            '#FFFFFF'
+          ],
+          'line-width': [
+            'case',
+            ['==', ['get', 'isSelected'], true], 2.8,
+            ['==', ['get', 'geoLevel'], 'Municipality'], 1.35,
+            0.75
+          ],
+          'line-opacity': [
+            'case',
+            ['==', ['get', 'hidden'], true], 0.12,
+            0.95
+          ]
+        }
+      },
+      beforeId
+    );
+
+    map.addLayer({
+      id: 'areas-hover',
+      type: 'line',
+      source: 'gta-areas',
+      paint: {
+        'line-color': '#141B22',
+        'line-width': 2.3
+      },
+      filter: ['==', ['get', 'featureId'], -1]
+    });
+
+    map.on('mousemove', 'areas-fill', (e) => {
+      if (activePointHover || !e.features || !e.features.length) return;
+      const ft = e.features[0];
+      const fid = ft.properties.featureId;
+      map.getCanvas().style.cursor = 'pointer';
+      map.setFilter('areas-hover', ['==', ['get', 'featureId'], fid]);
+
+      const n = state.scored.find((x) => x.featureId === fid);
+      if (!n) return;
+      const cMins = n.commute ? n.commute.mins : n.transit.doorToUnionMins;
+      const cLbl = n.commute ? n.commute.anchorShort : 'Union';
+      const status = n.isVetoed
+        ? `<div style="color:#FFB4A2;margin-top:2px">Vetoed: ${escapeHtml(n.vetoReasons[0])}</div>`
+        : `<div style="opacity:0.88;margin-top:2px">${escapeHtml(n.region)} · ${cMins}m ${escapeHtml(cLbl)} · CSI ${n.crime.csi2025} · Tax ${n.taxRate2026.toFixed(2)}%</div>`;
+
+      hoverPopup
+        .setLngLat(e.lngLat)
+        .setHTML(`<strong>${escapeHtml(n.name)}</strong> (${escapeHtml(n.geoLevel)}) · <strong>${n.fitScore}/100</strong>${status}`)
+        .addTo(map);
+    });
+
+    map.on('mouseleave', 'areas-fill', () => {
+      map.getCanvas().style.cursor = '';
+      map.setFilter('areas-hover', ['==', ['get', 'featureId'], -1]);
+      if (!activePointHover) hoverPopup.remove();
+    });
+
+    map.on('click', 'areas-fill', (e) => {
+      if (!e.features || !e.features.length) return;
+      const id = e.features[0].properties.id;
+      if (id) selectNeighbourhood(id, false);
+    });
+  }
+
+  async function loadConfig() {
+    if (state.config) return state.config;
+    const resp = await fetch(`./data/config.json?v=${DATA_V}`);
+    if (!resp.ok) throw new Error(`Config HTTP ${resp.status}`);
+    const cfg = await resp.json();
+    state.config = cfg;
+    return cfg;
+  }
+
+  async function fetchLiveAqhiDirect(metroId) {
+    const now = Date.now();
+    const prev = state.aqhiCache[metroId];
+    if (prev && now - prev.fetchedAtMs < 30 * 60 * 1000 && prev.stations.length > 0) {
+      return prev;
+    }
+    const metroEntry = state.config && Array.isArray(state.config.metros)
+      ? state.config.metros.find((m) => m.id === metroId)
+      : null;
+    const bbox = (metroEntry && metroEntry.aqhiBbox) || (state.meta && state.meta.aqhiBbox);
+    if (!bbox) return prev || { fetchedAtMs: 0, fetchedAt: null, stations: [] };
+
+    try {
+      // Plain GET with no custom headers so browser avoids CORS preflight (ECCC returns ACAO: *)
+      const url = `https://api.weather.gc.ca/collections/aqhi-observations-realtime/items?f=json&bbox=${encodeURIComponent(bbox)}&limit=250`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`AQHI HTTP ${resp.status}`);
+      const json = await resp.json();
+      const latestByName = new Map();
+      for (const ft of json.features || []) {
+        const p = ft.properties || {};
+        const coords = ft.geometry && ft.geometry.coordinates;
+        if (!coords || p.aqhi == null) continue;
+        const name = p.location_name_en || p.location_id;
+        const dt = p.observation_datetime || '';
+        const existing = latestByName.get(name);
+        if (!existing || dt > existing.observedAt) {
+          latestByName.set(name, {
+            name,
+            aqhi: Number(Number(p.aqhi).toFixed(1)),
+            observedAt: dt,
+            lng: coords[0],
+            lat: coords[1]
+          });
+        }
+      }
+      const stations = Array.from(latestByName.values());
+      if (stations.length > 0) {
+        const entry = {
+          metroId,
+          fetchedAtMs: now,
+          fetchedAt: new Date(now).toISOString(),
+          stations
+        };
+        state.aqhiCache[metroId] = entry;
+        return entry;
+      }
+    } catch (_err) {
+      // Degrade cleanly when offline or ECCC endpoint is temporarily unreachable
+    }
+    return prev || { metroId, fetchedAtMs: 0, fetchedAt: null, stations: [] };
+  }
+
+  async function fetchOverlay(name) {
+    if (state.overlayData[name]) return state.overlayData[name];
+    const resp = await fetch(`./data/overlays/${name}.geojson?v=${DATA_V}`);
+    if (!resp.ok) throw new Error(`Overlay ${name} HTTP ${resp.status}`);
+    const geo = await resp.json();
+    state.overlayData[name] = geo;
+    return geo;
+  }
+
+  function setLayerVis(ids, visible) {
+    if (!map || !mapLoaded) return;
+    const vis = visible ? 'visible' : 'none';
+    ids.forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+    });
+  }
+
+  async function ensureTransitOverlay() {
+    if (!map || !mapLoaded) return;
+    const reqMetro = state.metroId;
+    const linesName = reqMetro === 'gta' ? 'transit-lines' : `transit-lines-${reqMetro}`;
+    const stationsName = reqMetro === 'gta' ? 'transit-stations' : `transit-stations-${reqMetro}`;
+    const [lines, stations] = await Promise.all([
+      fetchOverlay(linesName),
+      fetchOverlay(stationsName)
+    ]);
+    if (state.metroId !== reqMetro) return;
+    if (!map.getSource('ov-transit-lines')) {
+      map.addSource('ov-transit-lines', { type: 'geojson', data: lines });
+      map.addSource('ov-transit-stations', { type: 'geojson', data: stations });
+
+      map.addLayer({
+        id: 'ov-streetcar-line',
+        type: 'line',
+        source: 'ov-transit-lines',
+        filter: ['in', ['get', 'mode'], ['literal', ['TTC Streetcar', 'Corridor Bus']]],
+        paint: {
+          'line-color': '#C84B31',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.9, 13, 2.0],
+          'line-opacity': 0.72,
+          'line-dasharray': [2, 1.5]
+        }
+      });
+
+      map.addLayer({
+        id: 'ov-go-line',
+        type: 'line',
+        source: 'ov-transit-lines',
+        filter: ['in', ['get', 'mode'], ['literal', ['GO Rail', 'Commuter Rail', 'exo Rail', 'Ferry', 'SeaBus']]],
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#15803D'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.0, 13, 3.6],
+          'line-opacity': 0.9
+        }
+      });
+
+      map.addLayer({
+        id: 'ov-subway-line',
+        type: 'line',
+        source: 'ov-transit-lines',
+        filter: ['in', ['get', 'mode'], ['literal', ['TTC Subway', 'SkyTrain', 'STM Métro', 'CTrain', 'O-Train']]],
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#D4A106'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.4, 13, 4.4],
+          'line-opacity': 0.95
+        }
+      });
+
+      map.addLayer({
+        id: 'ov-station-dots',
+        type: 'circle',
+        source: 'ov-transit-stations',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3.2, 12, 5.8],
+          'circle-color': '#FFFFFF',
+          'circle-stroke-width': 2.2,
+          'circle-stroke-color': ['coalesce', ['get', 'color'], '#15803D']
+        }
+      });
+
+      map.on('mouseenter', 'ov-station-dots', (e) => {
+        if (!e.features || !e.features.length) return;
+        activePointHover = true;
+        map.getCanvas().style.cursor = 'pointer';
+        const p = e.features[0].properties;
+        const unionLine = p.unionMins != null ? `<br/>Scheduled to Union: <strong>${p.unionMins} min</strong>` : '';
+        hoverPopup
+          .setLngLat(e.features[0].geometry.coordinates)
+          .setHTML(`<strong>${escapeHtml(p.name)}</strong><div style="opacity:0.9;margin-top:2px">${escapeHtml(p.mode)} · ${escapeHtml(p.line)}${unionLine}</div>`)
+          .addTo(map);
+      });
+      map.on('mouseleave', 'ov-station-dots', () => {
+        activePointHover = false;
+        map.getCanvas().style.cursor = '';
+        hoverPopup.remove();
+      });
+    } else {
+      map.getSource('ov-transit-lines').setData(lines);
+      map.getSource('ov-transit-stations').setData(stations);
+    }
+    setLayerVis(['ov-streetcar-line', 'ov-go-line', 'ov-subway-line', 'ov-station-dots'], state.metroId === reqMetro && state.overlays.transit);
+  }
+
+  async function ensureRiskOverlay() {
+    if (!map || !mapLoaded) return;
+    if (state.metroId !== 'gta') {
+      setLayerVis(['ov-valley-fill', 'ov-valley-line', 'ov-flight-zone', 'ov-flight-zone-line', 'ov-flight-runway'], false);
+      return;
+    }
+    if (!map.getSource('ov-risk')) {
+      const geo = await fetchOverlay('risk-corridors');
+      if (!map.getSource('ov-risk')) {
+      map.addSource('ov-risk', { type: 'geojson', data: geo });
+
+      map.addLayer({
+        id: 'ov-valley-fill',
+        type: 'fill',
+        source: 'ov-risk',
+        filter: ['==', ['get', 'kind'], 'valley'],
+        paint: {
+          'fill-color': '#15803D',
+          'fill-opacity': 0.22
+        }
+      });
+      map.addLayer({
+        id: 'ov-valley-line',
+        type: 'line',
+        source: 'ov-risk',
+        filter: ['==', ['get', 'kind'], 'valley'],
+        paint: {
+          'line-color': '#166534',
+          'line-width': 1.1,
+          'line-opacity': 0.65
+        }
+      });
+      map.addLayer({
+        id: 'ov-flight-zone',
+        type: 'fill',
+        source: 'ov-risk',
+        filter: ['==', ['get', 'kind'], 'flight-zone'],
+        paint: {
+          'fill-color': '#C84B31',
+          'fill-opacity': 0.12
+        }
+      });
+      map.addLayer({
+        id: 'ov-flight-zone-line',
+        type: 'line',
+        source: 'ov-risk',
+        filter: ['==', ['get', 'kind'], 'flight-zone'],
+        paint: {
+          'line-color': '#C84B31',
+          'line-width': 1.6,
+          'line-dasharray': [4, 3],
+          'line-opacity': 0.85
+        }
+      });
+      map.addLayer({
+        id: 'ov-flight-runway',
+        type: 'fill',
+        source: 'ov-risk',
+        filter: ['==', ['get', 'kind'], 'flight-runway'],
+        paint: {
+          'fill-color': '#B91C1C',
+          'fill-opacity': 0.16
+        }
+      });
+      }
+    }
+    setLayerVis(['ov-valley-fill', 'ov-valley-line', 'ov-flight-zone', 'ov-flight-zone-line', 'ov-flight-runway'], state.metroId === 'gta' && state.overlays.risk);
+  }
+
+  async function ensureSchoolsOverlay() {
+    if (!map || !mapLoaded) return;
+    if (!['gta', 'ottawa', 'vancouver', 'calgary'].includes(state.metroId)) {
+      setLayerVis(['ov-schools-dots'], false);
+      return null;
+    }
+    const reqMetro = state.metroId;
+    const name = `schools-${reqMetro}`;
+    const geo = await fetchOverlay(name);
+    if (state.metroId !== reqMetro) return null;
+    if (!map.getSource('ov-schools')) {
+      map.addSource('ov-schools', { type: 'geojson', data: geo });
+
+      map.addLayer({
+        id: 'ov-schools-dots',
+        type: 'circle',
+        source: 'ov-schools',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 2.2, 11, 4.2, 14, 6.2],
+          'circle-color': [
+            'case',
+            ['!=', ['typeof', ['get', 'e']], 'number'], '#6C7C8C',
+            ['==', ['get', 'sys'], 'BC'],
+            ['step', ['to-number', ['get', 'e'], 0], '#C84B31', 58, '#D4842A', 68, '#247896', 78, '#0F5C6E'],
+            ['step', ['to-number', ['get', 'e'], 0], '#C84B31', 65, '#D4842A', 75, '#247896', 83, '#0F5C6E']
+          ],
+          'circle-stroke-color': '#FFFFFF',
+          'circle-stroke-width': 1.1,
+          'circle-opacity': 0.92
+        }
+      });
+
+      map.on('mouseenter', 'ov-schools-dots', (e) => {
+        if (!e.features || !e.features.length) return;
+        activePointHover = true;
+        map.getCanvas().style.cursor = 'pointer';
+        const p = e.features[0].properties;
+        const frBadge = p.f ? ' <span style="color:#93C5FD">(French)</span>' : '';
+        let detail = '';
+        if (p.sys === 'BC') {
+          const scoreTxt = typeof p.e === 'number' ? `<strong>${p.e}%</strong> On-Track+` : 'Masked / N/A';
+          const scTxt = typeof p.sc === 'number' ? ` · Avg Scale: <strong>${p.sc}</strong>` : '';
+          detail = `Elementary · ${escapeHtml(p.m)}<br/>BC FSA (Gr. 4/7): ${scoreTxt}${scTxt}`;
+        } else if (p.sys === 'AB') {
+          const scoreTxt = typeof p.e === 'number' ? `<strong>${p.e}%</strong> Acceptable` : 'N/A';
+          const exTxt = typeof p.ex === 'number' ? ` · Excellence: <strong>${p.ex}%</strong>` : '';
+          detail = `Elementary/JH · Calgary<br/>Alberta PAT (Gr. 6/9): ${scoreTxt}${exTxt}`;
+        } else {
+          const vaTxt = typeof p.v === 'number' ? `${p.v > 0 ? '+' : ''}${p.v} pts value-add` : 'N/A';
+          detail = `Elementary · ${escapeHtml(p.m)} · EQAO: <strong>${typeof p.e === 'number' ? p.e + '%' : 'N/A'}</strong><br/>OLS Value-Add: <strong>${vaTxt}</strong>`;
+        }
+        hoverPopup
+          .setLngLat(e.features[0].geometry.coordinates)
+          .setHTML(`<strong>${escapeHtml(p.n)}</strong>${frBadge}<div style="opacity:0.9;margin-top:2px">${detail}</div>`)
+          .addTo(map);
+      });
+      map.on('mouseleave', 'ov-schools-dots', () => {
+        activePointHover = false;
+        map.getCanvas().style.cursor = '';
+        hoverPopup.remove();
+      });
+    } else {
+      map.getSource('ov-schools').setData(geo);
+    }
+    setLayerVis(['ov-schools-dots'], state.metroId === reqMetro && state.overlays.schools);
+    return geo;
+  }
+
+  async function ensureHighSchoolsOverlay() {
+    if (!map || !mapLoaded) return null;
+    const reqMetro = state.metroId;
+    const name = `high-schools-${reqMetro}`;
+    const geo = await fetchOverlay(name);
+    if (state.metroId !== reqMetro) return null;
+    if (!map.getSource('ov-high-schools')) {
+      map.addSource('ov-high-schools', { type: 'geojson', data: geo });
+
+      map.addLayer({
+        id: 'ov-high-schools-dots',
+        type: 'circle',
+        source: 'ov-high-schools',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 4.5, 11, 6, 14, 8],
+          'circle-color': [
+            'case',
+            ['!=', ['typeof', ['get', 'e']], 'number'], '#7C3AED',
+            ['==', ['get', 'sys'], 'BC'],
+            ['step', ['to-number', ['get', 'e'], 0], '#C84B31', 50, '#D4842A', 62, '#247896', 74, '#0F5C6E'],
+            ['step', ['to-number', ['get', 'e'], 0], '#C84B31', 65, '#D4842A', 75, '#247896', 83, '#0F5C6E']
+          ],
+          'circle-stroke-color': '#6D28D9',
+          'circle-stroke-width': 2,
+          'circle-opacity': 0.95
+        }
+      });
+
+      map.on('mouseenter', 'ov-high-schools-dots', (e) => {
+        if (!e.features || !e.features.length) return;
+        activePointHover = true;
+        map.getCanvas().style.cursor = 'pointer';
+        const p = e.features[0].properties;
+        const frBadge = p.f ? ' <span style="color:#C4B5FD">(French)</span>' : '';
+        const enrTxt = p.enr ? ` · ${Number(p.enr).toLocaleString()} students` : '';
+        let detail = `<div style="opacity:0.9;margin-top:2px">${escapeHtml(p.b || 'Public')} · ${escapeHtml(p.m || '')}${enrTxt}`;
+        if (p.sys === 'BC' && typeof p.e === 'number') {
+          const n10 = typeof p.c1 === 'number' ? `${p.c1}%` : '—';
+          const lit = typeof p.c2 === 'number' ? `${p.c2}%` : '—';
+          const wTxt = p.w ? ` · ${Number(p.w).toLocaleString()} writers` : '';
+          detail += `<br/>Numeracy 10: <strong>${n10}</strong> · Literacy 10/12: <strong>${lit}</strong><br/>BC Grad Prof.+: <strong>${p.e}%</strong>${wTxt}`;
+        } else if (p.sys === 'AB' && typeof p.e === 'number') {
+          const avgTxt = typeof p.c1 === 'number' ? `${p.c1}%` : '—';
+          const excTxt = typeof p.c2 === 'number' ? `${p.c2}%` : '—';
+          const wTxt = p.w ? ` · ${Number(p.w).toLocaleString()} writers` : '';
+          detail += `<br/>Exam Avg: <strong>${avgTxt}</strong> · Excellence: <strong>${excTxt}</strong><br/>Diploma Pass: <strong>${p.e}%</strong>${wTxt}`;
+        } else if (typeof p.e === 'number') {
+          const g9Txt = typeof p.g9 === 'number' ? `${p.g9}%` : '—';
+          const osTxt = typeof p.os === 'number' ? `${p.os}%` : '—';
+          const vaTxt = typeof p.v === 'number' ? `${p.v > 0 ? '+' : ''}${p.v} pts` : 'N/A';
+          detail += `<br/>Gr. 9 Math: <strong>${g9Txt}</strong> · Gr. 10 OSSLT: <strong>${osTxt}</strong><br/>Avg: <strong>${p.e}%</strong> · Secondary VA: <strong>${vaTxt}</strong>`;
+        } else {
+          detail += `<br/>Public secondary directory (no open provincial exam CSV)`;
+        }
+        detail += '</div>';
+        hoverPopup
+          .setLngLat(e.features[0].geometry.coordinates)
+          .setHTML(`<strong>${escapeHtml(p.n)}</strong>${frBadge}${detail}`)
+          .addTo(map);
+      });
+      map.on('mouseleave', 'ov-high-schools-dots', () => {
+        activePointHover = false;
+        map.getCanvas().style.cursor = '';
+        hoverPopup.remove();
+      });
+    } else {
+      map.getSource('ov-high-schools').setData(geo);
+    }
+    setLayerVis(['ov-high-schools-dots'], state.metroId === reqMetro && state.overlays.highSchools);
+    return geo;
+  }
+
+  async function toggleOverlay(key) {
+    state.overlays[key] = !state.overlays[key];
+    document.querySelectorAll('#map-overlays-bar .overlay-pill').forEach((btn) => {
+      const on = !!state.overlays[btn.dataset.overlay];
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    try {
+      const sm = getSchoolMetrics();
+      let label = '';
+      if (key === 'transit') {
+        await ensureTransitOverlay();
+        label = state.metroId === 'gta' ? 'GO Rail, TTC Subway & Streetcar' : 'Rapid Transit lines & stations';
+      } else if (key === 'risk') {
+        await ensureRiskOverlay();
+        label = 'Airport Proximity Zones & Valleys';
+      } else if (key === 'schools') {
+        const geo = await ensureSchoolsOverlay();
+        const cnt = geo?.features?.length;
+        const sysName = sm.province === 'BC' ? 'BC FSA' : sm.province === 'AB' ? 'Alberta PAT' : 'EQAO';
+        label = cnt ? `${cnt.toLocaleString()} Elementary ${sysName} Schools` : `Elementary ${sysName} Schools`;
+      } else if (key === 'highSchools') {
+        const geo = await ensureHighSchoolsOverlay();
+        const cnt = geo?.features?.length;
+        label = cnt ? `${cnt.toLocaleString()} High Schools` : 'High Schools';
+      }
+      showToast(`${state.overlays[key] ? 'Showing' : 'Hid'} ${label}`);
+    } catch (err) {
+      console.warn('Overlay toggle error:', err);
+      showToast('Could not load map overlay');
+    }
+  }
+
+  function updateAnchorMarker() {
+    if (!map || !mapLoaded) return;
+    const anc = getActiveCommuteAnchor();
+    if (!anc || anc.id === 'union') {
+      if (anchorMarker) {
+        anchorMarker.remove();
+        anchorMarker = null;
+      }
+      return;
+    }
+    if (!anchorMarker) {
+      const el = document.createElement('div');
+      el.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#141B22;border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.35);cursor:pointer;';
+      el.title = `Workplace Anchor: ${anc.label}`;
+      anchorMarker = new maplibregl.Marker({ element: el }).setLngLat([anc.lng, anc.lat]).addTo(map);
+    } else {
+      anchorMarker.setLngLat([anc.lng, anc.lat]);
+      anchorMarker.getElement().title = `Workplace Anchor: ${anc.label}`;
+    }
+  }
+
+  function updateMapData(visibleItems) {
+    const activeCount = visibleItems.filter((n) => !n.isVetoed).length;
+    const vetoedCount = visibleItems.filter((n) => n.isVetoed).length;
+    $('map-summary-stat').textContent =
+      vetoedCount > 0
+        ? `${activeCount} matching · ${vetoedCount} vetoed`
+        : `${visibleItems.length} official ${(state.metros.find((m) => m.id === state.metroId) || { label: 'GTA' }).label} areas`;
+
+    if (!mapLoaded || !state.boundariesGeo) return;
+    if (!map.getSource('gta-areas')) setupMapLayers();
+
+    const visibleIds = new Set(visibleItems.map((n) => n.id));
+    const byId = new Map(state.scored.map((n) => [n.id, n]));
+
+    const enriched = {
+      type: 'FeatureCollection',
+      features: state.boundariesGeo.features.map((ft) => {
+        const id = ft.properties.id;
+        const n = byId.get(id);
+        const hidden = !visibleIds.has(id);
+        const isSelected = id === state.selectedId;
+        const isVetoed = n ? n.isVetoed : false;
+        const fillColor = !n ? '#CBD5E1' : isVetoed ? '#B8422B' : S.scoreColor(n.fitScore);
+        return {
+          ...ft,
+          properties: {
+            ...ft.properties,
+            fillColor,
+            isSelected,
+            isVetoed,
+            hidden
+          }
+        };
+      })
+    };
+
+    map.getSource('gta-areas').setData(enriched);
+    updateAnchorMarker();
+  }
+
+  function renderList(visibleItems) {
+    const listEl = $('neighbourhood-list');
+    const matchCount = visibleItems.filter((n) => !n.isVetoed).length;
+    $('match-count').textContent = String(matchCount);
+
+    const personaObj = state.personas.find((p) => p.id === state.activePersona);
+    const modeLabels = { rent: 'Renting', condo: 'Condo', freehold: 'Freehold' };
+    const modeTag = state.housingMode !== 'all' ? ` · ${modeLabels[state.housingMode] || state.housingMode}` : '';
+    const bedTag = state.rentBedrooms !== '2br' ? ` · ${state.rentBedrooms.toUpperCase()}` : '';
+    const trTag = state.commuteMode !== 'transit' ? ` · ${state.commuteMode === 'drive' ? 'Drive' : 'Fastest'}` : '';
+    $('active-persona-label').textContent = (personaObj ? personaObj.name : 'Custom') + modeTag + bedTag + trTag;
+
+    const metroObj = state.metros.find((m) => m.id === state.metroId);
+    listEl.innerHTML = R.renderListHtml(visibleItems, {
+      metroLabel: metroObj ? metroObj.label : 'Metro',
+      activeCommuteAnchor: getActiveCommuteAnchor(),
+      schoolMetrics: getSchoolMetrics(),
+      compareIds: state.compareIds,
+      selectedId: state.selectedId,
+      rentBedrooms: state.rentBedrooms
+    });
+  }
+
+  function renderDossier() {
+    const emptyEl = $('dossier-empty');
+    const contentEl = $('dossier-content');
+
+    if (!state.selectedId) {
+      emptyEl.hidden = false;
+      contentEl.hidden = true;
+      return;
+    }
+
+    const n = state.scored.find((x) => x.id === state.selectedId);
+    if (!n) return;
+
+    emptyEl.hidden = true;
+    contentEl.hidden = false;
+
+    const metroObj = state.metros.find((m) => m.id === state.metroId);
+    contentEl.innerHTML = R.renderDossierHtml(n, {
+      metroId: state.metroId,
+      metroLabel: metroObj ? metroObj.label : 'Metro',
+      totalAreas: state.scored.length,
+      housingMode: state.housingMode,
+      rentBedrooms: state.rentBedrooms,
+      activeCommuteAnchor: getActiveCommuteAnchor(),
+      schoolMetrics: getSchoolMetrics(),
+      dimensions: state.dimensions,
+      weights: state.weights,
+      nearestAqhi,
+      isCompared: state.compareIds.includes(n.id)
+    });
+
+    $('dossier-compare-btn').addEventListener('click', () => toggleCompare(n.id));
+    $('dossier-workplace-btn').addEventListener('click', () => {
+      state.commuteAnchorId = 'custom';
+      state.customAnchor = {
+        id: `area:${n.id}`,
+        label: `${n.name} (Workplace)`,
+        short: n.name.length > 18 ? n.name.slice(0, 17) + '…' : n.name,
+        lat: n.lat,
+        lng: n.lng,
+        railHub: n.transit.stationsInsideCount > 0
+      };
+      renderControls();
+      recomputeAndRender();
+      showToast(`Commute anchor set to ${n.name}`);
+    });
+    $('dossier-zoom-btn').addEventListener('click', () => {
+      if (map) {
+        map.flyTo({ center: [n.lng, n.lat], zoom: n.geoLevel === 'Municipality' ? 10.6 : 13.0, duration: 700 });
+      }
+    });
+  }
+
+  function renderControls() {
+    $('persona-grid').innerHTML = state.personas
+      .map(
+        (p) => `
+        <button type="button" class="persona-btn${state.activePersona === p.id ? ' active' : ''}" data-persona="${escapeHtml(p.id)}">
+          <strong>${escapeHtml(p.name)}</strong>
+          <span>${escapeHtml(p.tagline)}</span>
+        </button>
+      `
+      )
+      .join('');
+
+    $('weights-stack').innerHTML = state.dimensions
+      .map((d) => {
+        const v = state.weights[d.id] ?? 3;
+        return `
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="w-${d.id}">${escapeHtml(d.label)}</label>
+              <span class="slider-val" id="wval-${d.id}">${v === 0 ? 'Ignore' : `${v} / 5`}</span>
+            </div>
+            <input type="range" id="w-${d.id}" data-weight="${d.id}" min="0" max="5" step="1" value="${v}" />
+          </div>
+        `;
+      })
+      .join('');
+
+    const activeVetoCount = Object.keys(state.vetoes).length;
+    const badge = $('veto-badge');
+    badge.textContent = String(activeVetoCount);
+    badge.hidden = activeVetoCount === 0;
+
+    const activeAnc = getActiveCommuteAnchor();
+    const parksPendingAll = state.rawNeighbourhoods.length > 0 && state.rawNeighbourhoods.every((n) => n.green && n.green.publicParkPct == null);
+    $('veto-stack').innerHTML = state.dealBreakers
+      .map((db) => {
+        const isEnabled = Object.prototype.hasOwnProperty.call(state.vetoes, db.id);
+        let dbLabel = db.label;
+        if (db.id === 'maxUnionMins' && !(state.metroId === 'gta' && activeAnc.id === 'union')) {
+          dbLabel = `Max Commute to ${activeAnc.short}`;
+        } else if (db.id === 'minParkPct' && parksPendingAll) {
+          dbLabel = `${db.label} (pending GIS — inactive here)`;
+        }
+        if (db.type === 'toggle') {
+          return `
+            <div class="veto-card${isEnabled ? ' enabled' : ''}">
+              <div class="veto-header">
+                <label class="veto-check">
+                  <input type="checkbox" data-veto-toggle="${db.id}" ${isEnabled ? 'checked' : ''} />
+                  <span>${escapeHtml(dbLabel)}</span>
+                </label>
+                <span class="veto-readout">${isEnabled ? 'Active' : 'Off'}</span>
+              </div>
+            </div>
+          `;
+        }
+        const defaultMid = Number((Math.round(((db.min + db.max) / 2) / db.step) * db.step).toFixed(2));
+        const currentVal = isEnabled ? state.vetoes[db.id] : defaultMid;
+        const fmtVal = db.unit === '%' ? `${currentVal}%` : `${currentVal} ${db.unit}`;
+        return `
+          <div class="veto-card${isEnabled ? ' enabled' : ''}">
+            <div class="veto-header">
+              <label class="veto-check">
+                <input type="checkbox" data-veto-range-enable="${db.id}" data-default="${currentVal}" ${isEnabled ? 'checked' : ''} />
+                <span>${escapeHtml(dbLabel)}</span>
+              </label>
+              <span class="veto-readout" id="vread-${db.id}">${isEnabled ? fmtVal : 'Off'}</span>
+            </div>
+            <div class="veto-slider-wrap">
+              <input
+                type="range"
+                data-veto-range="${db.id}"
+                min="${db.min}"
+                max="${db.max}"
+                step="${db.step}"
+                value="${currentVal}"
+                ${isEnabled ? '' : 'disabled'}
+              />
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const regBar = $('region-filters');
+    if (regBar) {
+      const regions = (state.meta && Array.isArray(state.meta.regions) && state.meta.regions.length > 0)
+        ? state.meta.regions
+        : ['Toronto', 'Peel', 'York', 'Halton', 'Durham'];
+      const metroObj = state.metros.find((m) => m.id === state.metroId);
+      const allLabel = metroObj ? `All ${metroObj.label}` : 'All GTA';
+      regBar.innerHTML = [
+        `<button type="button" class="chip${state.region === 'ALL' ? ' active' : ''}" data-region="ALL">${escapeHtml(allLabel)}</button>`,
+        ...regions.map(
+          (r) => `<button type="button" class="chip${state.region === r ? ' active' : ''}" data-region="${escapeHtml(r)}">${escapeHtml(r)}</button>`
+        )
+      ].join('');
+    }
+
+    document.querySelectorAll('#housing-mode-bar .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.hmode === state.housingMode);
+    });
+    document.querySelectorAll('#rent-bedrooms-bar .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bedrooms === state.rentBedrooms);
+    });
+    document.querySelectorAll('#commute-mode-bar .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cmode === state.commuteMode);
+    });
+
+    const ancSelect = $('commute-anchor-select');
+    if (ancSelect) {
+      const opts = getMetroAnchors().map(
+        (a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.label)}</option>`
+      );
+      if (state.customAnchor) {
+        opts.push(`<option value="custom">${escapeHtml(state.customAnchor.label)}</option>`);
+      }
+      ancSelect.innerHTML = opts.join('');
+      ancSelect.value = state.commuteAnchorId;
+    }
+
+    renderBudgetControls();
+  }
+
+  function renderBudgetControls() {
+    const b = state.budget;
+    if (!b) return;
+    const incEl = $('budget-income');
+    if (incEl) incEl.value = String(b.grossIncome);
+    const incVal = $('budget-income-val');
+    if (incVal) incVal.textContent = `$${b.grossIncome.toLocaleString()}/yr`;
+    document.querySelectorAll('.budget-preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.inc) === b.grossIncome);
+    });
+    const dpEl = $('budget-down');
+    if (dpEl) dpEl.value = String(b.downPayment);
+    const dpVal = $('budget-down-val');
+    if (dpVal) dpVal.textContent = `$${b.downPayment.toLocaleString()}`;
+    const rateEl = $('budget-rate');
+    if (rateEl) rateEl.value = String(b.interestRate);
+    const rateVal = $('budget-rate-val');
+    if (rateVal) rateVal.textContent = `${b.interestRate.toFixed(1)}%`;
+    document.querySelectorAll('#budget-commuters .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.commuters) === b.commuters);
+    });
+    const capEn = $('budget-cap-enable');
+    const capRng = $('budget-cap-range');
+    const capOut = $('budget-cap-readout');
+    const capCard = $('budget-cap-card');
+    if (capEn) capEn.checked = Boolean(b.enforceCap);
+    if (capRng) {
+      capRng.disabled = !b.enforceCap;
+      if (b.maxMonthlyCost) capRng.value = String(b.maxMonthlyCost);
+    }
+    if (capOut) capOut.textContent = b.enforceCap && b.maxMonthlyCost ? `$${b.maxMonthlyCost.toLocaleString()}/mo` : 'Off';
+    if (capCard) capCard.classList.toggle('enabled', Boolean(b.enforceCap));
+  }
+
+  function renderBudgetSummary() {
+    const el = $('budget-summary-card');
+    if (!el || !A) return;
+    const prov = A.PROVINCE_BY_METRO[state.metroId] || 'ON';
+    const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.commuters);
+    const avgTax = state.rawNeighbourhoods.length > 0
+      ? state.rawNeighbourhoods.reduce((s, n) => s + (n.taxRate2026 || 1.0), 0) / state.rawNeighbourhoods.length
+      : 1.0;
+    const maxPrice = A.estimateMaxAffordablePrice(state.budget, prov, avgTax);
+    const comfy = state.scored.filter((n) => n.affordability && n.affordability.status === 'comfortable').length;
+    const stretched = state.scored.filter((n) => n.affordability && n.affordability.status === 'stretched').length;
+    const modeLabel = state.housingMode === 'rent' ? 'Renting' : state.housingMode === 'condo' ? 'Buying Condo' : state.housingMode === 'freehold' ? 'Buying House' : 'Buying Benchmark';
+    el.innerHTML = `
+      <div class="budget-summary-item">
+        <span>Est. Net Take-Home (${escapeHtml(prov)})</span>
+        <strong>$${netMo.toLocaleString()}/mo</strong>
+      </div>
+      <div class="budget-summary-item">
+        <span>OSFI Max Purchase</span>
+        <strong>${maxPrice > 0 ? '$' + Math.round(maxPrice / 1000).toLocaleString() + 'k' : 'Down-pmt limited'}</strong>
+      </div>
+      <div class="budget-summary-wide">
+        ${escapeHtml(modeLabel)}: <strong>${comfy}</strong> comfortable · <strong>${stretched}</strong> stretched (of ${state.scored.length})
+      </div>
+    `;
+  }
+
+  function renderCompareButton() {
+    $('compare-count').textContent = String(state.compareIds.length);
+    $('btn-compare').disabled = state.compareIds.length < 2;
+  }
+
+  function renderCompareModal() {
+    const items = state.compareIds
+      .map((id) => state.scored.find((x) => x.id === id))
+      .filter(Boolean);
+    $('compare-modal-body').innerHTML = R.renderCompareTableHtml(items, {
+      activeCommuteAnchor: getActiveCommuteAnchor(),
+      schoolMetrics: getSchoolMetrics(),
+      rentBedrooms: state.rentBedrooms
+    });
+  }
+
+  function renderMethodSources() {
+    if (!state.meta) return;
+    const sm = getSchoolMetrics();
+    const elemEl = $('method-ols-eq');
+    if (elemEl) {
+      if (state.meta.schoolOlsModel) {
+        const m = state.meta.schoolOlsModel;
+        elemEl.textContent = `expected = ${m.olsIntercept}% ${m.olsSlope >= 0 ? '+' : '−'} ${Math.abs(m.olsSlope)} × low-income %, n = ${m.sampleSchools.toLocaleString()} schools`;
+      } else if (sm.province === 'BC') {
+        elemEl.textContent = 'BC FSA Gr. 4/7 (Open Government Licence – BC)';
+      } else if (sm.province === 'AB') {
+        elemEl.textContent = 'Alberta PAT Gr. 6/9 (Open Government Licence – AB)';
+      } else {
+        elemEl.textContent = 'open provincial exam CSV not published';
+      }
+    }
+    const hsEl = $('method-hs-ols-eq');
+    if (hsEl) {
+      if (state.meta.highSchoolOlsModel) {
+        const hm = state.meta.highSchoolOlsModel;
+        hsEl.textContent = `expected = ${hm.olsIntercept}% ${hm.olsSlope >= 0 ? '+' : '−'} ${Math.abs(hm.olsSlope)} × low-income %, n = ${hm.sampleSchools.toLocaleString()} high schools`;
+      } else if (sm.province === 'BC') {
+        hsEl.textContent = 'BC Grad Assessments Gr. 10/12 (Open Government Licence – BC)';
+      } else if (sm.province === 'AB') {
+        hsEl.textContent = 'Alberta Diploma Exams (Open Government Licence – AB)';
+      } else {
+        hsEl.textContent = 'directory only (no open provincial exam CSV)';
+      }
+    }
+    if (state.meta.sources) {
+      $('method-sources-table').innerHTML = `
+        <table class="compare-table" style="margin-bottom:16px">
+          <thead><tr><th>Category</th><th>Official Source</th><th>Period</th></tr></thead>
+          <tbody>
+            ${state.meta.sources
+              .map(
+                (s) => `
+                <tr>
+                  <th>${escapeHtml(s.category)}</th>
+                  <td><a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.name)}</a></td>
+                  <td style="font-family:var(--font-mono);font-size:12px">${escapeHtml(s.period)}</td>
+                </tr>
+              `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  function selectNeighbourhood(id, panMap = true) {
+    state.selectedId = id;
+    const visible = getFilteredScored();
+    renderList(visible);
+    updateMapData(visible);
+    renderDossier();
+    if (panMap) {
+      const n = state.scored.find((x) => x.id === id);
+      if (n && map) {
+        map.easeTo({
+          center: [n.lng, n.lat],
+          zoom: n.geoLevel === 'Municipality' ? Math.max(map.getZoom(), 9.8) : Math.max(map.getZoom(), 11.8),
+          duration: 550
+        });
+      }
+    }
+  }
+
+  function toggleCompare(id) {
+    const idx = state.compareIds.indexOf(id);
+    if (idx >= 0) {
+      state.compareIds.splice(idx, 1);
+      showToast('Removed from comparison');
+    } else {
+      if (state.compareIds.length >= 3) {
+        showToast('Comparison holds up to 3 areas — remove one first');
+        return;
+      }
+      state.compareIds.push(id);
+      showToast('Added to comparison');
+    }
+    renderCompareButton();
+    renderList(getFilteredScored());
+    renderDossier();
+  }
+
+  function recomputeAndRender() {
+    state.scored = S.scoreAll(state.rawNeighbourhoods, state.weights, state.vetoes, {
+      metroId: state.metroId,
+      housingMode: state.housingMode,
+      rentBedrooms: state.rentBedrooms,
+      commuteMode: state.commuteMode,
+      routingMatrix: state.routingMatrix,
+      commuteAnchor: getActiveCommuteAnchor(),
+      budget: state.budget
+    });
+    const visible = getFilteredScored();
+    renderList(visible);
+    updateMapData(visible);
+    renderDossier();
+    renderCompareButton();
+    renderBudgetSummary();
+  }
+
+  function bindEvents() {
+    $('search-input').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      const visible = getFilteredScored();
+      renderList(visible);
+      updateMapData(visible);
+    });
+
+    $('region-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.chip');
+      if (!btn) return;
+      state.region = btn.dataset.region;
+      document.querySelectorAll('#region-filters .chip').forEach((c) => c.classList.toggle('active', c === btn));
+      const visible = getFilteredScored();
+      renderList(visible);
+      updateMapData(visible);
+      if (map && REGION_VIEWS[state.region]) {
+        map.flyTo({ ...REGION_VIEWS[state.region], duration: 650 });
+      }
+    });
+
+    const hBar = $('housing-mode-bar');
+    if (hBar) {
+      hBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-hmode]');
+        if (!btn) return;
+        state.housingMode = btn.dataset.hmode;
+        renderControls();
+        recomputeAndRender();
+        const names = { all: 'Balanced', rent: 'Renting', condo: 'Condo', freehold: 'Freehold' };
+        showToast(`Housing mode: ${names[state.housingMode]}`);
+      });
+    }
+
+    const bBar = $('rent-bedrooms-bar');
+    if (bBar) {
+      bBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-bedrooms]');
+        if (!btn) return;
+        state.rentBedrooms = btn.dataset.bedrooms;
+        renderControls();
+        recomputeAndRender();
+        const labels = { studio: 'Studio', '1br': '1-Bedroom', '2br': '2-Bedroom', '3br': '3+ Bedroom' };
+        showToast(`CMHC rent unit: ${labels[state.rentBedrooms] || state.rentBedrooms}`);
+      });
+    }
+
+    const ancSel = $('commute-anchor-select');
+    if (ancSel) {
+      ancSel.addEventListener('change', (e) => {
+        state.commuteAnchorId = e.target.value;
+        renderControls();
+        recomputeAndRender();
+        const anc = getActiveCommuteAnchor();
+        showToast(`Commute anchor: ${anc.label}`);
+      });
+    }
+
+    const cmBar = $('commute-mode-bar');
+    if (cmBar) {
+      cmBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cmode]');
+        if (!btn) return;
+        state.commuteMode = btn.dataset.cmode;
+        renderControls();
+        recomputeAndRender();
+        const labels = { transit: 'Transit (GTFS)', drive: 'Driving (OSM)', best: 'Fastest Mode' };
+        showToast(`Commute travel mode: ${labels[state.commuteMode] || state.commuteMode}`);
+      });
+    }
+
+    document.querySelectorAll('.controls-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.controls-tabs .tab-btn').forEach((t) => {
+          const on = t === btn;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', String(on));
+        });
+        document.querySelectorAll('.sidebar-panel').forEach((p) => {
+          p.classList.toggle('active', p.id === btn.dataset.panel);
+        });
+      });
+    });
+
+    $('toggle-show-vetoed').addEventListener('change', (e) => {
+      state.showVetoed = e.target.checked;
+      const visible = getFilteredScored();
+      renderList(visible);
+      updateMapData(visible);
+    });
+
+    $('neighbourhood-list').addEventListener('click', (e) => {
+      const cmpBtn = e.target.closest('[data-compare]');
+      if (cmpBtn) {
+        e.stopPropagation();
+        toggleCompare(cmpBtn.dataset.compare);
+        return;
+      }
+      const card = e.target.closest('.n-card');
+      if (card) selectNeighbourhood(card.dataset.id, true);
+    });
+
+    $('persona-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-persona]');
+      if (!btn) return;
+      applyPersona(btn.dataset.persona, true);
+      showToast(`Applied "${btn.querySelector('strong').textContent}" profile`);
+    });
+
+    $('weights-stack').addEventListener('input', (e) => {
+      const input = e.target.closest('[data-weight]');
+      if (!input) return;
+      const id = input.dataset.weight;
+      const val = Number(input.value);
+      state.weights[id] = val;
+      state.activePersona = 'custom';
+      const readout = $(`wval-${id}`);
+      if (readout) readout.textContent = val === 0 ? 'Ignore' : `${val} / 5`;
+      document.querySelectorAll('.persona-btn').forEach((b) => b.classList.remove('active'));
+      recomputeAndRender();
+    });
+
+    $('btn-reset-weights').addEventListener('click', () => {
+      applyPersona('balanced', true);
+      showToast('Reset weights & guardrails to Balanced');
+    });
+
+    $('veto-stack').addEventListener('change', (e) => {
+      const tog = e.target.closest('[data-veto-toggle]');
+      if (tog) {
+        const id = tog.dataset.vetoToggle;
+        if (tog.checked) state.vetoes[id] = true;
+        else delete state.vetoes[id];
+        state.activePersona = 'custom';
+        renderControls();
+        recomputeAndRender();
+        return;
+      }
+      const en = e.target.closest('[data-veto-range-enable]');
+      if (en) {
+        const id = en.dataset.vetoRangeEnable;
+        if (en.checked) state.vetoes[id] = Number(en.dataset.default);
+        else delete state.vetoes[id];
+        state.activePersona = 'custom';
+        renderControls();
+        recomputeAndRender();
+      }
+    });
+
+    $('veto-stack').addEventListener('input', (e) => {
+      const rng = e.target.closest('[data-veto-range]');
+      if (!rng) return;
+      const id = rng.dataset.vetoRange;
+      const val = Number(rng.value);
+      state.vetoes[id] = val;
+      state.activePersona = 'custom';
+      const db = state.dealBreakers.find((x) => x.id === id);
+      const readout = $(`vread-${id}`);
+      if (readout && db) {
+        readout.textContent = db.unit === '%' ? `${val}%` : `${val} ${db.unit}`;
+      }
+      recomputeAndRender();
+    });
+
+    $('btn-clear-vetoes').addEventListener('click', () => {
+      const personaObj = state.personas.find((p) => p.id === state.activePersona);
+      const hadPersonaVetoes = personaObj && personaObj.vetoes && Object.keys(personaObj.vetoes).length > 0;
+      if (Object.keys(state.vetoes).length > 0 || hadPersonaVetoes) {
+        state.activePersona = 'custom';
+      }
+      state.vetoes = {};
+      renderControls();
+      recomputeAndRender();
+      showToast('Cleared all deal-breaker guardrails');
+    });
+
+    const bInc = $('budget-income');
+    if (bInc) {
+      bInc.addEventListener('input', (e) => {
+        state.budget.grossIncome = Number(e.target.value);
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    document.querySelectorAll('.budget-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.budget.grossIncome = Number(btn.dataset.inc);
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    });
+    const bDown = $('budget-down');
+    if (bDown) {
+      bDown.addEventListener('input', (e) => {
+        state.budget.downPayment = Number(e.target.value);
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    const bRate = $('budget-rate');
+    if (bRate) {
+      bRate.addEventListener('input', (e) => {
+        state.budget.interestRate = Number(e.target.value);
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    const bComm = $('budget-commuters');
+    if (bComm) {
+      bComm.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-commuters]');
+        if (!btn) return;
+        state.budget.commuters = Number(btn.dataset.commuters) === 2 ? 2 : 1;
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    const bCapEn = $('budget-cap-enable');
+    if (bCapEn) {
+      bCapEn.addEventListener('change', (e) => {
+        state.budget.enforceCap = e.target.checked;
+        if (state.budget.enforceCap && !state.budget.maxMonthlyCost) {
+          state.budget.maxMonthlyCost = Number(($('budget-cap-range') && $('budget-cap-range').value) || 4500);
+        }
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    const bCapRng = $('budget-cap-range');
+    if (bCapRng) {
+      bCapRng.addEventListener('input', (e) => {
+        state.budget.maxMonthlyCost = Number(e.target.value);
+        renderBudgetControls();
+        recomputeAndRender();
+      });
+    }
+    const bReset = $('btn-reset-budget');
+    if (bReset) {
+      bReset.addEventListener('click', () => {
+        state.budget = A
+          ? { ...A.DEFAULT_BUDGET }
+          : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, commuters: 1, enforceCap: false, maxMonthlyCost: null };
+        renderBudgetControls();
+        recomputeAndRender();
+        showToast('Reset household budget to defaults');
+      });
+    }
+
+    $('btn-fit-gta').addEventListener('click', () => {
+      if (map) map.flyTo({ ...getMetroView(), duration: 600 });
+    });
+
+    $('btn-zoom-toronto').addEventListener('click', () => {
+      if (map) map.flyTo({ center: TORONTO_CENTER, zoom: TORONTO_ZOOM, duration: 600 });
+    });
+
+    const metroBar = $('metro-switcher');
+    if (metroBar) {
+      metroBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-metro]');
+        if (!btn || btn.dataset.metro === state.metroId) return;
+        loadMetro(btn.dataset.metro, false).catch((err) => {
+          console.error('Metro switch error:', err);
+          showToast('Could not load metro dataset');
+        });
+      });
+    }
+
+    const ovBar = $('map-overlays-bar');
+    if (ovBar) {
+      ovBar.addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-overlay]');
+        if (pill) toggleOverlay(pill.dataset.overlay);
+      });
+    }
+
+    $('btn-method').addEventListener('click', () => {
+      $('method-modal').hidden = false;
+    });
+
+    $('btn-compare').addEventListener('click', () => {
+      renderCompareModal();
+      $('compare-modal').hidden = false;
+    });
+
+    $('compare-modal-body').addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-remove-compare]');
+      if (!rm) return;
+      toggleCompare(rm.dataset.removeCompare);
+      if (state.compareIds.length < 2) $('compare-modal').hidden = true;
+      else renderCompareModal();
+    });
+
+    $('btn-share').addEventListener('click', async () => {
+      const url = buildShareUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Shareable link copied (includes metro, weights & guardrails)');
+      } catch (_err) {
+        window.history.replaceState(null, '', url);
+        showToast('Updated address bar with shareable link');
+      }
+    });
+
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $(btn.dataset.close).hidden = true;
+      });
+    });
+
+    document.querySelectorAll('.modal-backdrop').forEach((bg) => {
+      bg.addEventListener('click', (e) => {
+        if (e.target === bg) bg.hidden = true;
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        $('compare-modal').hidden = true;
+        $('method-modal').hidden = true;
+      }
+    });
+
+    $('quick-picks').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick]');
+      if (btn) selectNeighbourhood(btn.dataset.pick, true);
+    });
+  }
+
+  function renderQuickPicks() {
+    const targets = (state.meta && Array.isArray(state.meta.quickPicks) && state.meta.quickPicks.length > 0)
+      ? state.meta.quickPicks
+      : [
+          'Mississauga · Port Credit',
+          'Oakville · W3 · Old Oakville & Eastlake',
+          'Markham · W3 · Unionville',
+          'Burlington · Roseland',
+          'Vaughan · Concord, VMC & Thornhill N',
+          'High Park-Swansea'
+        ];
+    $('quick-picks').innerHTML = targets
+      .map((name) => {
+        const n = state.rawNeighbourhoods.find((x) => x.name === name);
+        if (!n) return '';
+        return `<button type="button" class="quick-pick-btn" data-pick="${escapeHtml(n.id)}">${escapeHtml(n.name)}</button>`;
+      })
+      .join('');
+  }
+
+  async function loadMetro(metroId, isBoot = false) {
+    const reqSeq = ++metroRequestSeq;
+    if (metroAbortController) {
+      metroAbortController.abort();
+    }
+    metroAbortController = new AbortController();
+    const { signal } = metroAbortController;
+
+    document.querySelectorAll('#metro-switcher .metro-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.metro === metroId);
+    });
+
+    let cached = state.metroCache[metroId];
+    if (!cached) {
+      $('map-summary-stat').textContent = `Loading ${metroId.toUpperCase()} open data…`;
+      try {
+        const config = await loadConfig();
+        if (reqSeq !== metroRequestSeq) return;
+        const dataUrl = metroId === 'gta'
+          ? `./data/gta-real.json?v=${DATA_V}`
+          : `./data/metros/${encodeURIComponent(metroId)}-real.json?v=${DATA_V}`;
+        const geoUrl = metroId === 'gta'
+          ? `./data/gta-boundaries.geojson?v=${DATA_V}`
+          : `./data/metros/${encodeURIComponent(metroId)}-boundaries.geojson?v=${DATA_V}`;
+        const routingUrl = `./data/routing/${encodeURIComponent(metroId)}-routing.json?v=${DATA_V}`;
+        const [dataResp, geoResp, routingResp] = await Promise.all([
+          fetch(dataUrl, { signal }),
+          fetch(geoUrl, { signal }),
+          fetch(routingUrl, { signal }).catch(() => null)
+        ]);
+        if (!dataResp.ok) throw new Error(`Data HTTP ${dataResp.status} for ${metroId}`);
+        if (!geoResp.ok) throw new Error(`Boundaries HTTP ${geoResp.status} for ${metroId}`);
+        const [raw, geo, routing] = await Promise.all([
+          dataResp.json(),
+          geoResp.json(),
+          routingResp && routingResp.ok ? routingResp.json().catch(() => null) : Promise.resolve(null)
+        ]);
+        if (reqSeq !== metroRequestSeq) return;
+        const data = {
+          metroId,
+          metros: config.metros.map(({ id, label, full, province }) => ({ id, label, full, province })),
+          meta: raw.meta,
+          dimensions: config.dimensions,
+          personas: config.personas,
+          dealBreakers: config.dealBreakers,
+          neighbourhoods: raw.neighbourhoods
+        };
+        cached = { data, geo, routing };
+        state.metroCache[metroId] = cached;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        throw err;
+      }
+    }
+
+    if (reqSeq !== metroRequestSeq) return;
+
+    const { data, geo, routing } = cached;
+    state.metroId = metroId;
+    state.routingMatrix = routing || null;
+    state.metros = data.metros || state.metros;
+    state.meta = data.meta;
+    state.dimensions = data.dimensions;
+    state.personas = data.personas;
+    state.dealBreakers = data.dealBreakers;
+    state.rawNeighbourhoods = data.neighbourhoods;
+    state.boundariesGeo = geo;
+    state.aqhiStations = [];
+
+    const isScoredMetro = ['gta', 'ottawa', 'vancouver', 'calgary'].includes(metroId);
+    if (!isBoot) {
+      state.region = 'ALL';
+      state.search = '';
+      $('search-input').value = '';
+      state.selectedId = null;
+      state.compareIds = [];
+      state.commuteAnchorId = 'union';
+      state.customAnchor = null;
+      // Hide GTA-only risk overlay when leaving GTA; refresh rapid transit across all 6 metros
+      if (metroId !== 'gta') {
+        state.overlays.risk = false;
+        setLayerVis(['ov-valley-fill', 'ov-valley-line', 'ov-flight-zone', 'ov-flight-zone-line', 'ov-flight-runway'], false);
+        document.querySelectorAll('#map-overlays-bar .overlay-pill[data-gta-only="true"]').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
+        });
+      }
+      if (state.overlays.transit) {
+        ensureTransitOverlay().catch((err) => console.warn('Transit overlay refresh error:', err));
+      }
+      // Refresh or hide Elementary overlay depending on whether metro has open provincial exam scores
+      if (!isScoredMetro) {
+        state.overlays.schools = false;
+        setLayerVis(['ov-schools-dots'], false);
+        document.querySelectorAll('#map-overlays-bar .overlay-pill[data-scored-only="true"]').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
+        });
+      } else if (state.overlays.schools) {
+        ensureSchoolsOverlay().catch((err) => console.warn('Elem overlay refresh error:', err));
+      }
+      if (state.overlays.highSchools) {
+        ensureHighSchoolsOverlay().catch((err) => console.warn('HS overlay refresh error:', err));
+      }
+    }
+
+    const metroObj = state.metros.find((m) => m.id === metroId);
+    const label = metroObj ? metroObj.label : 'GTA';
+    const brandCount = $('brand-region-count');
+    if (brandCount) brandCount.textContent = `${label} · ${state.rawNeighbourhoods.length}`;
+
+    const fitBtn = $('btn-fit-gta');
+    if (fitBtn) fitBtn.textContent = `Fit ${label}`;
+    const toBtn = $('btn-zoom-toronto');
+    if (toBtn) toBtn.hidden = metroId !== 'gta';
+    document.querySelectorAll('#map-overlays-bar .overlay-pill[data-gta-only="true"]').forEach((btn) => {
+      btn.hidden = metroId !== 'gta';
+    });
+    document.querySelectorAll('#map-overlays-bar .overlay-pill[data-scored-only="true"]').forEach((btn) => {
+      btn.hidden = !isScoredMetro;
+    });
+
+    if (isBoot) {
+      applyPersona('balanced', false);
+      readUrlState();
+    }
+
+    renderControls();
+    renderMethodSources();
+    renderQuickPicks();
+    recomputeAndRender();
+
+    if (map) {
+      const view = getMetroView();
+      map.flyTo({ center: view.center, zoom: view.zoom, duration: isBoot ? 0 : 850 });
+    }
+
+    if (!state.selectedId && state.scored.length > 0 && window.innerWidth > 960) {
+      selectNeighbourhood(state.scored[0].id, false);
+    }
+
+    if (!isBoot) {
+      showToast(`Switched to ${metroObj ? metroObj.full : label} (${state.rawNeighbourhoods.length} areas)`);
+    }
+
+    fetchLiveAqhiDirect(metroId)
+      .then((aq) => {
+        if (reqSeq === metroRequestSeq && aq && aq.metroId === state.metroId && Array.isArray(aq.stations) && aq.stations.length > 0) {
+          state.aqhiStations = aq.stations;
+          state.aqhiFetchedAt = aq.fetchedAt;
+          renderDossier();
+        }
+      })
+      .catch(() => {});
+  }
+
+  async function boot() {
+    try {
+      initMap();
+    } catch (mapErr) {
+      console.warn('Map initialization warning:', mapErr);
+    }
+    bindEvents();
+
+    const params = new URLSearchParams(window.location.search);
+    const initMetro = (params.get('m') || 'gta').toLowerCase();
+    const validMetros = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax']);
+    await loadMetro(validMetros.has(initMetro) ? initMetro : 'gta', true);
+  }
+
+  boot().catch((err) => {
+    console.error('canlive boot error:', err);
+    $('map-summary-stat').textContent = 'Could not load Canadian metro dataset';
+  });
+})();

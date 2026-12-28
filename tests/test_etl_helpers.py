@@ -1,0 +1,149 @@
+import importlib.util
+import os
+import unittest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+MOD_PATH = os.path.join(ROOT, 'scripts', 'build_gta_open_data.py')
+spec = importlib.util.spec_from_file_location('build_gta_open_data', MOD_PATH)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+class TestGoInboundUnionMins(unittest.TestCase):
+    def test_inbound_trip_not_overwritten_by_faster_outbound_express(self):
+        stops = {
+            'UN': ('Union Station GO', 43.6452, -79.3806),
+            'STA': ('Station A GO', 43.5500, -79.6000),
+            'STB': ('Station B GO', 43.5000, -79.7000),
+        }
+        rail_trips = {
+            'trip_inbound': 'Lakeshore West',
+            'trip_outbound_express': 'Lakeshore West',
+        }
+        trip_stops = {
+            # Inbound: Station A dep 08:00 (480) -> Union arr 08:42 (522) => 42 min
+            'trip_inbound': [
+                (1, 'STA', 479.0, 480.0),
+                (5, 'UN', 522.0, 523.0),
+            ],
+            # Faster outbound express: Union dep 17:00 (1020) -> Station A arr 17:30 (1050) => 30 min
+            # Outbound-only Station B arr 17:48 (1068) => 48 min fallback
+            'trip_outbound_express': [
+                (1, 'UN', 1019.0, 1020.0),
+                (2, 'STA', 1050.0, 1051.0),
+                (3, 'STB', 1068.0, 1069.0),
+            ],
+        }
+
+        mins_by_stop, line_by_stop = mod.compute_go_inbound_union_mins(stops, rail_trips, trip_stops)
+        self.assertEqual(mins_by_stop['UN'], 0)
+        self.assertEqual(mins_by_stop['STA'], 42, 'Inbound 42 min must not be overwritten by outbound express 30 min')
+        self.assertEqual(mins_by_stop['STB'], 48, 'Outbound-only stop should fall back to outbound duration')
+        self.assertEqual(line_by_stop['STA'], 'Lakeshore West')
+
+
+V12_MOD_PATH = os.path.join(ROOT, 'scripts', 'enrich_v12_housing.py')
+v12_spec = importlib.util.spec_from_file_location('enrich_v12_housing', V12_MOD_PATH)
+v12_mod = importlib.util.module_from_spec(v12_spec)
+v12_spec.loader.exec_module(v12_mod)
+
+
+class TestV12HousingHelpers(unittest.TestCase):
+    def test_interpolate_bracket_median(self):
+        brackets = [
+            (0, 100000, 10),
+            (100000, 200000, 40),
+            (200000, 300000, 50),
+        ]
+        # Total=100, median at 50 -> end of 100k-200k bracket => 200,000
+        self.assertEqual(v12_mod.interpolate_bracket_median(brackets), 200000)
+        self.assertIsNone(v12_mod.interpolate_bracket_median([(0, 100000, 0)]))
+
+    def test_classify_housing_confidence(self):
+        self.assertEqual(v12_mod.classify_housing_confidence('census_tract', 'zone', 'a', True, True), 'high')
+        self.assertEqual(v12_mod.classify_housing_confidence('neighbourhood', 'zone', 'b', True, True), 'high')
+        self.assertEqual(v12_mod.classify_housing_confidence('census_tract', 'cma', 'a', True, True), 'medium')
+        self.assertEqual(v12_mod.classify_housing_confidence('census_tract', 'zone', 'd', True, True), 'medium')
+        self.assertEqual(v12_mod.classify_housing_confidence('municipality', 'zone', 'a', True, True), 'low')
+
+    def test_parse_cmhc_rmr_workbook_real_toronto_if_cached(self):
+        path = os.path.join(ROOT, 'scripts', 'raw', 'v12', 'rmr-toronto-2026-en.xlsx')
+        if not os.path.isfile(path):
+            self.skipTest('CMHC Toronto workbook not cached locally')
+        with open(path, 'rb') as f:
+            parsed = v12_mod.parse_cmhc_rmr_workbook(f.read())
+        z1 = parsed['zones'].get('Zone 1 - Toronto (Central)')
+        self.assertIsNotNone(z1)
+        self.assertGreater(z1['rents']['br2'], 2000)
+        self.assertIn('Peel Region', parsed['condoRents'])
+
+
+V13_MOD_PATH = os.path.join(ROOT, 'scripts', 'enrich_v13_routing.py')
+v13_spec = importlib.util.spec_from_file_location('enrich_v13_routing', V13_MOD_PATH)
+v13_mod = importlib.util.module_from_spec(v13_spec)
+v13_spec.loader.exec_module(v13_mod)
+
+
+class TestV13RoutingHelpers(unittest.TestCase):
+    def test_reverse_csa_multi_agency_transfer_and_no_missed_connection(self):
+        # Synthetic 2-agency morning timetable:
+        # Bus A (dep 08:00 S1 -> arr 08:15 S2)
+        # Footpath transfer S2 -> S3 takes 5 min (arr 08:15 -> ready 08:20)
+        # Rail B (dep 08:22 S3 -> arr 08:40 S4) reaches target 08:45 (egress 3 min -> latest 08:42)
+        # Rail B too-early (dep 08:18 S3 -> arr 08:30 S4) must NOT connect with Bus A arriving 08:15 + 5m = 08:20
+        conns = [
+            (480, 495, 'A:S1', 'A:S2', 'A:t1', 'AgencyA'),
+            (498, 510, 'B:S3', 'B:S4', 'B:early', 'AgencyB'),
+            (502, 520, 'B:S3', 'B:S4', 'B:good', 'AgencyB'),
+        ]
+        conns.sort(key=lambda x: x[0], reverse=True)
+        incoming = {
+            'B:S3': [('A:S2', 5)],
+        }
+        dest = [('B:S4', 3)]
+        reached = v13_mod.route_reverse_csa(conns, incoming, dest, target_arr_min=525)
+        self.assertIn('A:S1', reached)
+        latest_dep, transfers, agencies = reached['A:S1']
+        self.assertEqual(latest_dep, 480)
+        self.assertEqual(transfers, 1)
+        self.assertEqual(agencies, frozenset({'AgencyA', 'AgencyB'}))
+        # Direct Rail B trip should pick latest feasible departure (08:22 = 502) with 0 transfers
+        self.assertEqual(reached['B:S3'][0], 502)
+        self.assertEqual(reached['B:S3'][1], 0)
+
+
+V14_MOD_PATH = os.path.join(ROOT, 'scripts', 'enrich_v14_geo_amenities.py')
+v14_spec = importlib.util.spec_from_file_location('enrich_v14_geo_amenities', V14_MOD_PATH)
+v14_mod = importlib.util.module_from_spec(v14_spec)
+v14_spec.loader.exec_module(v14_mod)
+
+
+class TestV14GeoAmenitiesHelpers(unittest.TestCase):
+    def test_douglas_peucker_simplifies_collinear_points(self):
+        line = [[0.0, 0.0], [0.5, 0.0001], [1.0, 0.0], [1.0, 1.0]]
+        simp = v14_mod.douglas_peucker(line, epsilon=0.001)
+        self.assertEqual(simp, [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]])
+
+    def test_geometry_area_ha_handles_holes(self):
+        # Approx 1 km x 1 km square at lat 45 (~100 ha) with a ~0.5 km x 0.5 km hole (~25 ha)
+        dlat = 1.0 / 111.195
+        dlon = 1.0 / (111.195 * 0.70710678)
+        outer = [[ -75.0, 45.0 ], [ -75.0 + dlon, 45.0 ], [ -75.0 + dlon, 45.0 + dlat ], [ -75.0, 45.0 + dlat ], [ -75.0, 45.0 ]]
+        hole = [[ -75.0 + 0.25 * dlon, 45.0 + 0.25 * dlat ], [ -75.0 + 0.75 * dlon, 45.0 + 0.25 * dlat ], [ -75.0 + 0.75 * dlon, 45.0 + 0.75 * dlat ], [ -75.0 + 0.25 * dlon, 45.0 + 0.75 * dlat ], [ -75.0 + 0.25 * dlon, 45.0 + 0.25 * dlat ]]
+        full_ha = v14_mod.geometry_area_ha({'type': 'Polygon', 'coordinates': [outer]})
+        net_ha = v14_mod.geometry_area_ha({'type': 'Polygon', 'coordinates': [outer, hole]})
+        self.assertAlmostEqual(full_ha, 100.0, delta=1.0)
+        self.assertAlmostEqual(net_ha, 75.0, delta=1.0)
+
+    def test_scale_pmd_score_bounds_and_monotonicity(self):
+        self.assertIsNone(v14_mod.scale_pmd_score(None, 0.2))
+        self.assertEqual(v14_mod.scale_pmd_score(0.0, 0.2), 0)
+        self.assertEqual(v14_mod.scale_pmd_score(0.2, 0.2), 100)
+        self.assertEqual(v14_mod.scale_pmd_score(0.5, 0.2), 100)
+        low = v14_mod.scale_pmd_score(0.02, 0.2)
+        mid = v14_mod.scale_pmd_score(0.08, 0.2)
+        self.assertTrue(0 < low < mid < 100)
+
+
+if __name__ == '__main__':
+    unittest.main()

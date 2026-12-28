@@ -1,0 +1,25 @@
+{
+  "name": "canlive",
+  "version": "1.5.0",
+  "description": "Canadian Livability & Neighbourhood Explorer — zero-server open-data explorer across 708 official areas in 6 Canadian metros (companion to canpop)",
+  "main": "server.js",
+  "license": "MIT",
+  "homepage": "https://sm86-git.github.io/canlive/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sm86-git/canlive.git"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "build:site": "node scripts/build_site.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server.js && node --check public/affordability.js && node --check public/scoring.js && node --check public/url-state.js && node --check public/renderers.js && node --check public/app.js && node --check scripts/build_site.mjs && npm test"
+  },
+  "dependencies": {
+    "compression": "^1.7.5",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

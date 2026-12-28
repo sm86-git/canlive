@@ -1,0 +1,126 @@
+# Canadian Livability & Neighbourhood Explorer (`canlive`) — Methodology & Engineering Notes
+
+## 1. Companion Relationship to `canpop`
+
+[`sm86-git/canpop`](https://github.com/sm86-git/canpop) tracks **macro** Canadian demographic and economic balance across all 13 provinces and territories using 17 Statistics Canada tables (population components, interprovincial corridors, housing starts, shelter inflation, real GDP per capita, crime severity, and healthcare access).
+
+**`canlive`** is its **micro** urban follow-on: given that you have narrowed in on a Canadian metro, how do its **708 official neighbourhoods, boroughs, wards, communities, and municipalities** compare across housing stress, property taxes, transit commute, safety, schools, parks, winter climate, and civic access? Both projects share the same engineering guardrails:
+
+- **Zero backend server & zero API keys** (GitHub Pages static bundle + optional Express dev server).
+- **Reproducible, verifiable data artifacts** with SHA-256 checksums in `site/data/manifest.json`.
+- **Transparent period & geography labelling** — never fabricating sub-city precision where only municipal or CMA figures exist.
+
+---
+
+## 2. Anchored Benchmark Scoring (vs. Triple-Ranked Percentiles)
+
+Naive neighbourhood scorers often percentile-rank every raw metric *within* a city, combine those percentiles into a composite, and then rank the composite again. That amplifies tiny noise near the median and breaks cross-metro comparability (e.g., an average neighbourhood in a safe city can look "low safety").
+
+[`public/scoring.js`](../public/scoring.js) instead maps every metric linearly onto a fixed **0–100 Canadian benchmark anchor** (`anchor(x, low, high, invert)`), clamped strictly to `[0, 100]`. Missing inputs are excluded from the numerator and denominator (`weightedAvg`), preventing missing data from dragging an area down or inventing values.
+
+### Dimension Benchmarks & Weights
+
+| Dimension | Inputs & Fixed Anchors (`0 → 100`) | Mode / Context Adjustments |
+| :--- | :--- | :--- |
+| **`housing`** | 2026 tax rate (`1.58% → 0.72%`), owner shelter stress (`38% → 14%`), renter stress (`56% → 28%`), owner-estimated median dwelling value (`\$1.95M → \$480k`; house `\$2.10M → \$550k`; apt/condo `\$1.15M → \$320k`), `priceToIncome` (`16× → 4.5×`; condo `11.5× → 3.5×`; house `17× → 4.5×`), CMHC Oct 2026 zone-level bedroom rent (Studio `\$950–\$2,100`, 1BR `\$1,050–\$2,350`, 2BR `\$1,300–\$2,850`, 3BR+ `\$1,550–\$3,400`), zone vacancy rate (`0.5% → 4.5%`), separated legal tenure (`ownerPct`/`renterPct`), condominium status (`condoPct`), and structural type | **`all`:** 0.25 tax, 0.20 owner stress, 0.20 renter stress, 0.15 value, 0.12 CMHC zone rent, 0.08 price/income<br>**`rent`:** 0.35 renter stress, 0.35 CMHC bedroom rent, 0.20 renter share, 0.10 vacancy<br>**`condo`:** 0.22 condo/owner-apt share, 0.22 tax, 0.20 condo price/income, 0.18 owner stress, 0.18 apt value<br>**`freehold`:** 0.26 owner ground-oriented share, 0.22 tax, 0.20 house price/income, 0.16 owner stress, 0.16 house value<br>*(2021 Census median rent is shown as dated historical context only and is never mixed into CMHC rent scoring.)* |
+| **`transit`** | Morning-peak multi-agency GTFS timetable minutes (`88 → 10` downtown; `80 → 10` alternate anchors) or OSM/OSRM peak driving minutes (`65 → 8`), nearest station distance (`12 km → 0.3 km`), stations inside bonus (`25` base; `62 + 12×count` capped at `100`), transit commute mode share (`12% → 52%`) | Preset workplace anchors across all 6 metros load on-demand `data/routing/<metro>-routing.json` bundles (11 GTFS agencies via Reverse CSA across `08:15–09:00` arrivals, `≤3` transfers, cross-agency footpath transfers; OSM/OSRM driving `+22%` peak calibration). **Transit/Best:** 0.50 commute, 0.18 station dist, 0.17 inside bonus, 0.15 mode share. **Drive:** 0.70 drive mins, 0.15 station dist, 0.15 inside bonus. Custom clicked `area:<id>` anchors disclose straight-line heuristics explicitly. |
+| **`safety`** | $\log_{10}(\max(18, \text{CSI}_{2025}))$ anchored `2.22 → 1.38` | Log-scaling prevents extreme downtown commercial CSI outliers from crushing variation among residential neighbourhoods |
+| **`schools`** | Elementary exam % (`50 → 92`), elementary OLS value-add (`-14 → +14`), high school exam % (ON/AB `52 → 95`; BC `36 → 84`), high school OLS value-add (`-16 → +16`), French-language school bonus (`90` vs `50`) | **0.32** elem, **0.20** elem VA, **0.24** HS, **0.16** HS VA, **0.08** French. When *both* elem & HS exam scores are `null` (Montréal & Halifax), score is strictly neutral **`50/100`** |
+| **`green`** | Public park share (`1% → 32%`), $\log_{10}(\text{park ha} + 1)$ (`0.4 → 3.0`), and StatCan PMD walkable park proximity (`0–100`) | 0.50 share + 0.35 log hectares + 0.15 PMD parks; strictly neutral `50` where municipal GIS park feeds are absent (`4` Vancouver + `7` Montréal regional-only municipalities) |
+| **`winterClimate`** | ECCC Jan mean temp (`-11.5°C → +4.5°C`), Jan days below `-10°C` (`24 → 0.5`), walk/bike commute share (`1.5% → 34%`), and StatCan PMD `walkAccessScore` (`0–100`) | 0.35 Jan mean + 0.20 cold days + 0.20 walk/bike + 0.25 PMD `walkAccessScore` |
+| **`civic`** | Nearest acute-care hospital (`16 km → 0.8 km`), nearest library branch (`3.0 km → 0.3 km`), mean of StatCan PMD daily amenities (`grocery`, `pharmacy`, `healthcare`, `childcare`), and bilingual share (`3% → 15%`) | 0.35 hospital + 0.15 library + 0.40 PMD daily amenities + 0.10 bilingual |
+
+The overall **Fit Score** is the weighted mean of the 7 dimensions using user-controlled weights (`0 = Ignore` to `5 = Crucial`). Separate intra-metro percentile ranks (`P0–P100`) are displayed *alongside* — never replacing — the anchored score.
+
+---
+
+## 3. Non-Compensatory Hard Deal-Breaker Guardrails
+
+Weighted averages allow an exceptionally high score in one dimension to mask a non-negotiable flaw in another. `canlive` enforces **11 explicit hard vetoes** in `evaluateVetoes()`:
+
+1. `maxTaxRate` — Max 2026 combined residential property tax rate (%)
+2. `maxUnionMins` — Max commute minutes to active workplace anchor (min)
+3. `maxCsi2025` — Max 2025 Crime Severity Index
+4. `minEqaoPct` — Min Elementary exam score (EQAO / FSA / PAT %)
+5. `minHsEqaoPct` — Min High School exam score (EQAO / Grad / Diploma %)
+6. `minFreeholdPct` — Min ground-oriented structural dwelling share (detached/semi/row, %)
+7. `minParkPct` — Min public parkland / reserve share (%; skipped when municipal park GIS is pending/`null`)
+8. `maxHospitalKm` — Max distance to nearest acute-care hospital (km)
+9. `requireStationInside` — At least 1 rapid transit station inside boundary
+10. `noFlightPath` — Exclude airport proximity radius zone (screening proxy)
+11. `requireFrenchSchool` — Require a local French-language school
+
+Areas breaching any active guardrail (or the optional hard monthly cost cap in the `Budget` tab) are marked **`Vetoed`**, dimmed on the choropleth, listed with exact failure reasons, and sorted below all passing areas regardless of fit score. Missing-data guards prevent pending GIS fields (such as unmatched regional-only suburban municipalities where `publicParkPct` is `null`) from being coerced to zero and falsely vetoing areas.
+
+---
+
+## 4. Provincial School Exam Methodology & Data Ethics
+
+`canlive` uses **only official Open-Government-Licensed provincial exam datasets** and public school directories — no proprietary third-party rankings are reproduced, scraped, or linked.
+
+### Ontario — Separate Elementary & Secondary OLS Value-Add (GTA & Ottawa)
+Raw test scores correlate heavily with household income. Using Ontario Ministry of Education 2024–25 Final EQAO and school demographic data, [`build_gta_open_data.py`](../scripts/build_gta_open_data.py) and [`build_canada_metros.py`](../scripts/build_canada_metros.py) fit separate ordinary least squares (OLS) regressions predicting expected exam score from each school's percentage of students in low-income households:
+
+$$\text{expected} = \hat{\beta}_0 + \hat{\beta}_1 \times \text{LowIncome\%}, \qquad \text{ValueAdd} = \text{Actual} - \text{Expected}$$
+
+Fitted models in the current release:
+
+| Metro | Level | Equation | Schools (`n`) |
+| :--- | :--- | :--- | ---: |
+| **GTA** | Elementary (Gr. 3/6) | $\text{expected} = 78.51\% - 0.771 \times \text{LI\%}$ | 1,548 |
+| **GTA** | Secondary (Gr. 9 Math & OSSLT) | $\text{expected} = 83.63\% - 1.180 \times \text{LI\%}$ | 286 |
+| **Ottawa** | Elementary (Gr. 3/6) | $\text{expected} = 81.53\% - 0.904 \times \text{LI\%}$ | 235 |
+| **Ottawa** | Secondary (Gr. 9 Math & OSSLT) | $\text{expected} = 83.43\% - 1.178 \times \text{LI\%}$ | 55 |
+
+### British Columbia — FSA & Graduation Assessments (`Msk` Suppression Handling)
+- **Source files:** `bc_fsa_2021_2026.csv` (Gr. 4/7 Foundation Skills Assessment, 2025/2026) and `bc_grad_assessments.csv` (Numeracy 10, Literacy 10 & Literacy 12, 2024/2025), decoded as `cp1252` and joined to `bc_k12_schools.csv` via zero-padded 8-digit `MINCODE` → `SCHOOL_NUMBER`.
+- **Complementary suppression trap:** BC masks small cells (`Msk`). At very high-performing secondary schools, both `NUMBER_EMERGING` and `NUMBER_EXTENDING` can be masked simultaneously even when `PROFICIENT` and total `WRITERS` are published. Treating masked `EXTENDING` as `0` would systematically under-score top schools.
+- **Solution:** Exact unmasked counts are used whenever present. When masked, a provincial OLS calibration fitted on unmasked rows maps `SCORE / WRITERS` (Grad Assessments) or `AVG_SCORE` (FSA) to `% Proficient+` / `% On-Track+`, **strictly clamped** inside exact mathematical bounds inferred from the unmasked columns.
+- **Coverage:** `450/512` Metro Vancouver elementary schools and `72/77` public secondary schools scored across `42/42` areas.
+
+### Alberta — PAT & Diploma Exams (Calgary)
+- **Source files:** `ab_pat_multiyear_sch.xlsx` (Gr. 6/9 Provincial Achievement Tests) and `ab_diploma_multiyear_sch.xlsx` (Diploma Exams).
+- **Year selection:** PAT uses `2025/2026` (`2026` preference). Diploma Exams use the full-year `2024/2025` (`2025`) release because the January 2026 diploma administration was cancelled.
+- **Regular-school filtering:** Raw `senior_h == 'Y'` in Calgary's directory contains outreach, weekend/private, mental-health, and alternative programs; filtering to regular public (CBE), Catholic, and Francophone senior high schools yields **32/32 scored regular senior high schools** (plus `268/319` elementary/junior-high schools) across `223/223` communities.
+
+### Québec & Nova Scotia — Transparent Neutral Directories
+Neither Québec nor Nova Scotia publishes an open, school-level standardized provincial exam CSV under an Open Government Licence. Rather than inventing proxies or scraping restricted rankings:
+- **Montréal** maps **118 Island of Montreal public secondary schools** from Statistics Canada ODEF v2.1 (excluding private `Installation` facilities and off-island suburbs, repairing encoding accents) with `eqaoAvgPct = null` and strictly neutral **`50/100`**.
+- **Halifax** maps **17 HRCE English high school catchments** (normalizing a mislabelled `Fairview Junior High` polygon whose official URL points to Halifax West High) with `eqaoAvgPct = null` and strictly neutral **`50/100`**.
+
+---
+
+## 5. Unified 2025 Crime Severity Index (CSI) Calibration
+
+- **Toronto (158 hoods):** Official 2025 Toronto Police Service neighbourhood crime rates calibrated to Toronto's official StatCan 2025 CSI (`60.0`).
+- **York Region (9 municipalities):** 48,009 official 2024 York Regional Police occurrences per capita calibrated to York's official StatCan 2025 CSI (`50.3`).
+- **Peel, Halton, Caledon OPP & Durham:** Official 2025 StatCan Police Service CSI (Table `35-10-0188-01`): Peel `59.4`, Halton `30.6`, Caledon OPP `38.9`, Durham `43.2`.
+- **Other 5 Metros:** Official 2025 StatCan CMA CSI (Table `35-10-0026-01`): Vancouver `83.5`, Montréal `61.3`, Calgary `61.7`, Ottawa (ON part) `50.6`, Halifax `68.6`.
+
+---
+
+## 6. Household Affordability & Monthly Cost Model (`v1.5`)
+
+[`public/affordability.js`](../public/affordability.js) provides a zero-dependency client-side planning calculator combining shelter and commute costs into an estimated monthly household budget:
+
+- **Canadian Mortgage Compounding:** Uses statutory semi-annual compounding ($r_{\text{mo}} = (1 + r_{\text{ann}}/2)^{1/6} - 1$), 25-year amortization, minimum Canadian down-payment tiers (`5%` up to `$500k`, `10%` on `$500k–$1.5M`, `20%` at `$1.5M+`), and CMHC default insurance (`2.8% / 3.1% / 4.0%`, `$0` when `≥20%` down or `≥$1.5M`).
+- **OSFI B-20 Stress Test:** Evaluates Gross Debt Service (GDS) at $\max(5.25\%, r + 2.0\%)$ against `39%` of gross monthly income (mortgage P&I + municipal property tax + heating + `50%` condo fee where applicable).
+- **2026 Federal & Provincial Net Take-Home:** Applies progressive 2026 brackets, Basic Personal Amounts, Ontario surtax, Quebec `16.5%` federal abatement, CPP/QPP, CPP2/QPP2, and EI payroll deductions across `ON`, `BC`, `QC`, `AB`, and `NS`, split evenly when `commuters = 2`.
+- **Commute Costs:** Uses published adult monthly transit pass baselines (`GTA` TTC `$156` / GO distance-scaled up to `$365`, `Vancouver` `$107 / $143 / $194`, `Montréal` STM `$100` / exo `$160`, `Calgary` `$118`, `Ottawa` `$135`, `Halifax` `$90`). Driving mode adds `$0.24/km` marginal cost (`21` workdays/mo round-trip), `$380/mo` baseline vehicle fixed cost, and `$180/mo` downtown parking when commuting to the default downtown anchor.
+- **Status Thresholds:** `comfortable` (total `≤ 32%` gross and buying GDS `≤ 32%`), `stretched` (`32–40%` rent / `32–42%` buy or GDS `32–39%`), and `over_budget` (exceeds enabled hard monthly cap, down-payment shortfall, GDS `> 39%`, or gross share `> 40%` rent / `> 42%` buy).
+
+*Caveat:* These figures are planning estimates built from public benchmarks — not lender pre-approval, mortgage quotes, or tax advice.
+
+---
+
+## 7. Geographic Scale Transparency & Known Caveats
+
+- **Sub-city vs. municipal scale:** Across all 6 metros, **schools, rapid transit overlays, public parks (where municipal GIS is published), hospitals, and airport proximity zones** are spatially joined to exact area polygons, and sub-city household income and population are spatially joined from 2021 Census Tracts (`98-10-0014`, `98-10-0058`). Municipal property tax rates and shelter stress reflect citywide totals where tract-level tables are not published.
+- **Housing precision & confidence indicators (`v1.2`):** Sub-city household income and population are spatially joined from 3,814 Statistics Canada 2021 Census Tract centroids across 8 CMAs (`98-10-0014`, `98-10-0058`). Legal tenure (`98-10-0240`), condominium status (`98-10-0256` / Toronto 158-model), owner-estimated median dwelling values (`98-10-0257` / `98-10-0256`), and structural dwelling type are stored separately. CMHC October 2026 zone-level rents cover Studio, 1BR, 2BR, and 3BR+ units plus vacancy rates and rental condo benchmarks (falling back to Oct 2025 only where an Oct 2026 cell is suppressed `**`). Each area reports an explicit housing confidence badge: **`high`** (neighbourhood/CT income + zone-level rent with quality `a`/`b` + dwelling value + tenure), **`medium`** (neighbourhood/CT income + dwelling value), or **`low`** (municipal/CMA-level housing inputs).
+- **Geographic precision, parks GIS & StatCan PMD (`v1.4`):**
+  - **Rapid transit overlays:** 10 GeoJSON overlays generated directly from cached GTFS `shapes.txt` and `stops.txt` (`scripts/enrich_v14_geo_amenities.py`), simplified with Douglas-Peucker (`ε = 0.0004°`, 4-decimal rounding) for Vancouver (SkyTrain, WCE, SeaBus), Montréal (STM Métro, exo Rail), Calgary (CTrain), Ottawa (O-Train), and Halifax (Ferries, Corridor Bus routes `1, 2, 3, 4, 8, 9A, 9B, 10`).
+  - **Non-GTA park polygons:** Excludes retired parks, private spaces, cemeteries, and golf courses. Small/medium parks (`≤ 25 ha`) assign by centroid point-in-polygon (nearest fallback `≤ 150 m`); large parks (`> 25 ha`) distribute area across enclosing polygons using a `16×16` interior grid divided by total points inside the park polygon (preventing spillover outside city boundaries from inflating edge neighbourhoods). Coverage: Calgary `223/223`, Ottawa `115/115`, Halifax `16/16`, Vancouver `38/42`, Montréal `27/34`.
+  - **Population-weighted amenities:** Joins `118,837` Statistics Canada Proximity Measures Database (PMD, Cat. `17-26-0002`, 2020) Dissemination Blocks across 8 CMAs (`83,336` matched inside polygons; `6` areas using 5-nearest-DB fallback within `2 km`). Raw `DBPOP`-weighted indices are converted to `0–100` via $\text{round}\!\left(100 \cdot \min\!\left(1,\; \frac{\ln(1 + 40 x)}{\ln(1 + 40 \cdot \text{cap})}\right)\right)$ using calibrated Pan-Canadian P98 caps: `grocery=0.2844`, `pharmacy=0.2403`, `healthcare=0.1769`, `childcare=0.2887`, `parks=0.2701`, `library=0.2255`, `transit=0.0911`, `employment=0.3648`. `walkAccessScore` weights `0.30` grocery, `0.20` pharmacy, `0.20` parks, `0.15` childcare, `0.15` library (re-normalizing if a sub-index is `null`).
+- **Publication lags:** 2021 Census attributes reflect May 2021; CMHC Rental Market Report zone rents reflect October 2026 (with Oct 2025 fallback on suppressed cells); StatCan PMD reflects the 2020 Dissemination Block release; school datasets reflect 2024–25 (ON, BC Grad, AB Diploma) or 2025–26 (BC FSA, AB PAT); ECCC AQHI is fetched live hourly in the browser.
+- **Cross-province exam scales are not identical:** Ontario EQAO, BC FSA/Grad Assessments, and Alberta PAT/Diploma Exams measure different provincial standards and grades. Compare schools primarily *within* the same metro rather than treating a BC `%` as directly equivalent to an Ontario `%`.
+- **Decision support, not advice:** Anchored fit scores summarize public indicators under user-chosen weights; they do not predict future property values, school admissions, or safety at the block level.

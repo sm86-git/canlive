@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+function loadModules() {
+  const sandbox = { window: {}, Math, Number, Object, Array, Infinity };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'public', 'affordability.js'), 'utf8'), sandbox, { filename: 'public/affordability.js' });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'public', 'scoring.js'), 'utf8'), sandbox, { filename: 'public/scoring.js' });
+  return { A: sandbox.window.CanliveAffordability, S: sandbox.window.CanliveScoring };
+}
+
+const { A, S } = loadModules();
+
+test('Canadian semi-annual mortgage compounding matches Bank Act formula', () => {
+  const pmt = A.canadianMonthlyMortgage(500000, 5.0, 25);
+  assert.ok(Math.abs(pmt - 2908.02) < 0.05, `Expected ~$2,908.02, got ${pmt.toFixed(2)}`);
+  assert.equal(A.canadianMonthlyMortgage(0, 5.0, 25), 0);
+  assert.equal(Math.round(A.canadianMonthlyMortgage(300000, 0, 25)), 1000);
+});
+
+test('Canadian minimum down payment and CMHC premium tiers (incl. $1.5M uninsured cap)', () => {
+  assert.equal(A.minimumCanadianDownPayment(400000), 20000);
+  assert.equal(A.minimumCanadianDownPayment(500000), 25000);
+  assert.equal(A.minimumCanadianDownPayment(800000), 55000);
+  assert.equal(A.minimumCanadianDownPayment(1499999), 125000);
+  assert.equal(A.minimumCanadianDownPayment(1500000), 300000);
+
+  assert.equal(A.cmhcInsurancePremium(500000, 25000), 19000);   // 4.0% on 475k
+  assert.equal(A.cmhcInsurancePremium(800000, 80000), 22320);   // 3.1% on 720k
+  assert.equal(A.cmhcInsurancePremium(800000, 120000), 19040);  // 2.8% on 680k
+  assert.equal(A.cmhcInsurancePremium(800000, 160000), 0);      // 20% down -> $0
+  assert.equal(A.cmhcInsurancePremium(1600000, 160000), 0);     // >= $1.5M uninsured -> $0
+});
+
+test('2026 federal/provincial net take-home reflects progressive brackets, dual-earner splitting, and QC abatement', () => {
+  const on1 = A.estimateMonthlyNetIncome(120000, 'ON', 1);
+  const on2 = A.estimateMonthlyNetIncome(120000, 'ON', 2);
+  const ab1 = A.estimateMonthlyNetIncome(120000, 'AB', 1);
+  const bc1 = A.estimateMonthlyNetIncome(120000, 'BC', 1);
+  const qc1 = A.estimateMonthlyNetIncome(120000, 'QC', 1);
+  const ns1 = A.estimateMonthlyNetIncome(120000, 'NS', 1);
+
+  assert.ok(on2 > on1, 'Dual-earner household must keep more net income than single-earner');
+  assert.ok(ab1 > on1, 'AB must yield higher net income than ON at $120k');
+  assert.ok(ab1 > ns1 && bc1 > ns1 && on1 > ns1, 'NS must be lower than AB/BC/ON at $120k');
+  assert.ok(ab1 > qc1 && on1 > qc1 && bc1 > qc1, 'QC must be lower than AB/ON/BC at $120k');
+  for (const val of [on1, on2, ab1, bc1, qc1, ns1]) {
+    assert.ok(Number.isFinite(val) && val > 5000 && val < 9500, `Unexpected monthly net income ${val}`);
+  }
+});
+
+test('transit vs driving monthly commute cost scales properly across all 6 metros', () => {
+  const gtaGo = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['GO'], distKm: 30, isGtfsUnion: true }, 'gta', 1);
+  const gtaTtc = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['TTC'], distKm: 8, isGtfsUnion: true }, 'gta', 1);
+  const gtaDrive = A.computeCommuteMonthlyCost({ effectiveMode: 'drive', driveKm: 20, isGtfsUnion: true }, 'gta', 1);
+  const gtaDrive2 = A.computeCommuteMonthlyCost({ effectiveMode: 'drive', driveKm: 20, isGtfsUnion: true }, 'gta', 2);
+
+  assert.ok(gtaGo.monthly > gtaTtc.monthly, 'GO regional pass must exceed TTC pass');
+  assert.ok(gtaDrive.monthly > gtaGo.monthly, 'Downtown driving + parking must exceed GO pass');
+  assert.ok(gtaDrive2.monthly > gtaDrive.monthly, '2 commuters must cost more than 1');
+
+  const van1 = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', distKm: 5 }, 'vancouver', 1);
+  const van3 = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', distKm: 24 }, 'vancouver', 1);
+  assert.ok(van3.monthly > van1.monthly, 'TransLink 3-zone must exceed 1-zone');
+
+  const mtlLocal = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['STM'], distKm: 6 }, 'montreal', 1);
+  const mtlExo = A.computeCommuteMonthlyCost({ effectiveMode: 'transit', agencies: ['STM', 'exo'], distKm: 22 }, 'montreal', 1);
+  assert.ok(mtlExo.monthly > mtlLocal.monthly, 'exo commuter rail must exceed STM Zone A');
+});
+
+test('hard monthly budget cap veto fires when enabled and skips when enforceCap is false', () => {
+  const gta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gta-real.json'), 'utf8'));
+  const sample = gta.neighbourhoods.slice(0, 15);
+  const weights = { housing: 3, transit: 3, safety: 3, schools: 3, green: 3, winterClimate: 3, civic: 3 };
+
+  const uncapped = S.scoreAll(sample, weights, {}, {
+    metroId: 'gta',
+    housingMode: 'rent',
+    budget: { ...A.DEFAULT_BUDGET, enforceCap: false, maxMonthlyCost: 1500 }
+  });
+  assert.equal(uncapped.filter((n) => n.isVetoed).length, 0);
+
+  const capped = S.scoreAll(sample, weights, {}, {
+    metroId: 'gta',
+    housingMode: 'rent',
+    budget: { ...A.DEFAULT_BUDGET, enforceCap: true, maxMonthlyCost: 1500 }
+  });
+  assert.equal(capped.filter((n) => n.isVetoed).length, sample.length);
+  assert.ok(capped[0].vetoReasons.some((r) => r.includes('exceeds $1,500/mo budget')));
+});
+
+test('all 708 areas x 4 housing modes yield finite affordability outputs and valid statuses', () => {
+  const metros = ['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax'];
+  const validStatuses = new Set(['comfortable', 'stretched', 'over_budget']);
+  const weights = { housing: 3, transit: 3, safety: 3, schools: 3, green: 3, winterClimate: 3, civic: 3 };
+  let total = 0;
+
+  for (const metroId of metros) {
+    const dataPath = metroId === 'gta'
+      ? path.join(ROOT, 'data', 'gta-real.json')
+      : path.join(ROOT, 'data', 'metros', `${metroId}-real.json`);
+    const routingPath = path.join(ROOT, 'data', 'routing', `${metroId}-routing.json`);
+    const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    const routing = JSON.parse(fs.readFileSync(routingPath, 'utf8'));
+    total += data.neighbourhoods.length;
+
+    for (const housingMode of ['all', 'rent', 'condo', 'freehold']) {
+      const scored = S.scoreAll(data.neighbourhoods, weights, {}, {
+        metroId,
+        housingMode,
+        routingMatrix: routing,
+        commuteAnchor: routing.anchors[0],
+        budget: A.DEFAULT_BUDGET
+      });
+      for (const n of scored) {
+        const af = n.affordability;
+        assert.ok(af, `${metroId}:${n.id}:${housingMode} missing affordability`);
+        assert.ok(validStatuses.has(af.status), `${metroId}:${n.id}:${housingMode} invalid status ${af.status}`);
+        for (const field of ['grossMonthly', 'netMonthly', 'housingMonthly', 'commuteMonthly', 'totalMonthly', 'leftoverMonthly', 'grossSharePct', 'netSharePct']) {
+          assert.ok(Number.isFinite(af[field]), `${metroId}:${n.id}:${housingMode} non-finite ${field}=${af[field]}`);
+        }
+        assert.ok(af.totalMonthly > 500 && af.totalMonthly < 30000, `${metroId}:${n.id}:${housingMode} implausible totalMonthly=${af.totalMonthly}`);
+      }
+    }
+  }
+  assert.equal(total, 708);
+});

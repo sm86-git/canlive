@@ -1,0 +1,468 @@
+'use strict';
+
+/**
+ * canlive — Pure Canadian Household Affordability & Monthly Cost Engine (v1.5)
+ *
+ * Models monthly housing + commute outlays using:
+ *   - Exact Canadian semi-annual mortgage compounding (Bank Act / Interest Act)
+ *   - Canadian minimum down-payment rules & $1.5M CMHC insured-mortgage cap
+ *   - OSFI B-20 stress test (max(5.25%, contractRate + 2.0%), GDS <= 39%)
+ *   - 2026 Federal + Provincial (ON, BC, QC, AB, NS) progressive income tax,
+ *     CPP/QPP, CPP2/QPP2, and EI payroll deductions (split by earners=1|2)
+ *   - Published adult monthly transit pass baselines & driving operating costs
+ *
+ * Zero external dependencies. Attaches window.CanliveAffordability.
+ */
+(function (global) {
+  const DEFAULT_BUDGET = Object.freeze({
+    grossIncome: 120000,
+    downPayment: 100000,
+    interestRate: 4.5,
+    commuters: 1,
+    enforceCap: false,
+    maxMonthlyCost: null
+  });
+
+  const PROVINCE_BY_METRO = Object.freeze({
+    gta: 'ON',
+    vancouver: 'BC',
+    montreal: 'QC',
+    calgary: 'AB',
+    ottawa: 'ON',
+    halifax: 'NS'
+  });
+
+  const TRANSIT_PASS_BY_METRO = Object.freeze({
+    gta: { local: 156, regionalBase: 156, regionalPerKm: 6.0, regionalCap: 365 },
+    vancouver: { local: 107, zone2: 143, zone3: 194 },
+    montreal: { local: 100, regional: 160 },
+    calgary: { local: 118 },
+    ottawa: { local: 135 },
+    halifax: { local: 90 }
+  });
+
+  const CONDO_FEE_BY_BEDROOM = Object.freeze({
+    studio: 420,
+    '1br': 540,
+    '2br': 720,
+    '3br': 920
+  });
+
+  const DRIVE_ASSUMPTIONS = Object.freeze({
+    workdaysPerMonth: 21,
+    marginalPerKm: 0.24,
+    fixedVehicleMonthly: 380,
+    downtownParkingMonthly: 180
+  });
+
+  const RENT_KEY_BY_BEDROOM = Object.freeze({
+    studio: 'studio',
+    '1br': 'br1',
+    '2br': 'br2',
+    '3br': 'br3'
+  });
+
+  // 2026 Federal + Provincial progressive bracket tables (lower-bound thresholds)
+  const FEDERAL_2026 = {
+    bpa: 16129,
+    bpaRate: 0.15,
+    brackets: [
+      [0, 0.15],
+      [57375, 0.205],
+      [114750, 0.26],
+      [177882, 0.29],
+      [253414, 0.33]
+    ]
+  };
+
+  const PROV_2026 = {
+    ON: {
+      bpa: 12747,
+      bpaRate: 0.0505,
+      brackets: [
+        [0, 0.0505],
+        [52886, 0.0915],
+        [105775, 0.1116],
+        [150000, 0.1216],
+        [220000, 0.1316]
+      ],
+      surtax: [
+        [5710, 0.20],
+        [7307, 0.36]
+      ]
+    },
+    BC: {
+      bpa: 12932,
+      bpaRate: 0.0506,
+      brackets: [
+        [0, 0.0506],
+        [49279, 0.077],
+        [98560, 0.105],
+        [113158, 0.1229],
+        [137407, 0.147],
+        [186306, 0.168],
+        [259829, 0.205]
+      ]
+    },
+    QC: {
+      bpa: 18571,
+      bpaRate: 0.14,
+      brackets: [
+        [0, 0.14],
+        [53255, 0.19],
+        [106495, 0.24],
+        [129590, 0.2575]
+      ]
+    },
+    AB: {
+      bpa: 22323,
+      bpaRate: 0.08,
+      brackets: [
+        [0, 0.08],
+        [60000, 0.10],
+        [151234, 0.12],
+        [181481, 0.13],
+        [241974, 0.14],
+        [362961, 0.15]
+      ]
+    },
+    NS: {
+      bpa: 11744,
+      bpaRate: 0.0879,
+      brackets: [
+        [0, 0.0879],
+        [30507, 0.1495],
+        [61015, 0.1667],
+        [95883, 0.175],
+        [154650, 0.21]
+      ]
+    }
+  };
+
+  function progressiveTax(income, brackets) {
+    if (income <= 0) return 0;
+    let tax = 0;
+    for (let i = 0; i < brackets.length; i++) {
+      const lower = brackets[i][0];
+      const rate = brackets[i][1];
+      const upper = i + 1 < brackets.length ? brackets[i + 1][0] : Infinity;
+      if (income <= lower) break;
+      const slice = Math.min(income, upper) - lower;
+      if (slice > 0) tax += slice * rate;
+    }
+    return tax;
+  }
+
+  function estimateSingleEarnerTaxAndPayroll(income, province) {
+    if (income <= 0) return 0;
+    const prov = PROV_2026[province] ? province : 'ON';
+    const pTable = PROV_2026[prov];
+
+    // Federal income tax (less BPA credit; apply 16.5% Quebec abatement for QC)
+    let fed = Math.max(0, progressiveTax(income, FEDERAL_2026.brackets) - FEDERAL_2026.bpa * FEDERAL_2026.bpaRate);
+    if (prov === 'QC') {
+      fed *= (1 - 0.165);
+    }
+
+    // Provincial income tax (less BPA credit; add Ontario surtax where applicable)
+    let provTax = Math.max(0, progressiveTax(income, pTable.brackets) - pTable.bpa * pTable.bpaRate);
+    if (pTable.surtax) {
+      let sur = 0;
+      for (let i = 0; i < pTable.surtax.length; i++) {
+        const thresh = pTable.surtax[i][0];
+        const sRate = pTable.surtax[i][1];
+        if (provTax > thresh) sur += (provTax - thresh) * sRate;
+      }
+      provTax += sur;
+    }
+
+    // CPP / QPP + CPP2 / QPP2
+    const cppBaseRate = prov === 'QC' ? 0.064 : 0.0595;
+    const cppBase = Math.max(0, Math.min(income, 71300) - 3500) * cppBaseRate;
+    const cpp2 = Math.max(0, Math.min(income, 81200) - 71300) * 0.04;
+
+    // EI (lower employee rate in QC)
+    const eiRate = prov === 'QC' ? 0.0131 : 0.0164;
+    const ei = Math.max(0, Math.min(income, 65700)) * eiRate;
+
+    return fed + provTax + cppBase + cpp2 + ei;
+  }
+
+  function estimateMonthlyNetIncome(grossIncome, province = 'ON', earners = 1) {
+    const gross = Number(grossIncome);
+    if (!Number.isFinite(gross) || gross <= 0) return 0;
+    const nEarners = earners === 2 ? 2 : 1;
+    const perEarner = gross / nEarners;
+    const totalTax = estimateSingleEarnerTaxAndPayroll(perEarner, province) * nEarners;
+    return Math.round(Math.max(0, gross - totalTax) / 12);
+  }
+
+  /**
+   * Exact Canadian semi-annual compounding monthly mortgage payment.
+   */
+  function canadianMonthlyMortgage(principal, annualRatePct, amortYears = 25) {
+    const p = Number(principal);
+    const r = Number(annualRatePct);
+    const yrs = Number(amortYears) || 25;
+    if (!Number.isFinite(p) || p <= 0) return 0;
+    const n = yrs * 12;
+    if (!Number.isFinite(r) || r <= 0) return p / n;
+    const rSemi = (r / 100) / 2;
+    const rMonth = Math.pow(1 + rSemi, 1 / 6) - 1;
+    const factor = Math.pow(1 + rMonth, n);
+    return p * (rMonth * factor) / (factor - 1);
+  }
+
+  /**
+   * Canadian minimum down-payment rules (including Dec 2024 $1.5M insured cap).
+   */
+  function minimumCanadianDownPayment(price) {
+    const p = Number(price);
+    if (!Number.isFinite(p) || p <= 0) return 0;
+    if (p <= 500000) return Math.round(p * 0.05);
+    if (p < 1500000) return Math.round(25000 + (p - 500000) * 0.10);
+    return Math.round(p * 0.20);
+  }
+
+  /**
+   * CMHC mortgage default insurance premium (0 when >=20% down or >=$1.5M price).
+   */
+  function cmhcInsurancePremium(price, downPayment) {
+    const p = Number(price);
+    const dp = Number(downPayment);
+    if (!Number.isFinite(p) || p <= 0 || p >= 1500000) return 0;
+    if (!Number.isFinite(dp) || dp >= p * 0.20) return 0;
+    const loan = Math.max(0, p - Math.max(0, dp));
+    const ltv = loan / p;
+    const rate = ltv <= 0.85 ? 0.028 : ltv <= 0.90 ? 0.031 : 0.040;
+    return Math.round(loan * rate);
+  }
+
+  function computeCommuteMonthlyCost(commute, metroId = 'gta', commuters = 1) {
+    const nComm = commuters === 2 ? 2 : 1;
+    const cm = commute || {};
+    const passCfg = TRANSIT_PASS_BY_METRO[metroId] || TRANSIT_PASS_BY_METRO.gta;
+
+    if (cm.effectiveMode === 'drive') {
+      const oneWayKm = cm.driveKm != null && Number.isFinite(cm.driveKm)
+        ? cm.driveKm
+        : (Number.isFinite(cm.distKm) ? cm.distKm : 10) * 1.24;
+      const monthlyKm = Math.round(oneWayKm * 2 * DRIVE_ASSUMPTIONS.workdaysPerMonth);
+      const fuelMaint = Math.round(monthlyKm * DRIVE_ASSUMPTIONS.marginalPerKm) * nComm;
+      const parking = (cm.isGtfsUnion ? DRIVE_ASSUMPTIONS.downtownParkingMonthly : 0) * nComm;
+      const vehicleFixed = DRIVE_ASSUMPTIONS.fixedVehicleMonthly;
+      const monthly = fuelMaint + parking + vehicleFixed;
+      return {
+        monthly,
+        mode: 'drive',
+        label: nComm === 2 ? 'Driving (2 commuters)' : 'Driving (1 car)',
+        breakdown: { oneWayKm: Math.round(oneWayKm * 10) / 10, monthlyKm, fuelMaint, parking, vehicleFixed }
+      };
+    }
+
+    const agencies = Array.isArray(cm.agencies) ? cm.agencies : [];
+    const distKm = Number.isFinite(cm.distKm) ? cm.distKm : 10;
+    let singlePass = passCfg.local;
+
+    if (metroId === 'gta') {
+      if (agencies.includes('GO')) {
+        singlePass = Math.min(passCfg.regionalCap, Math.round(passCfg.regionalBase + Math.max(0, distKm - 10) * passCfg.regionalPerKm));
+      } else {
+        singlePass = passCfg.local;
+      }
+    } else if (metroId === 'vancouver') {
+      singlePass = distKm >= 18 ? passCfg.zone3 : distKm >= 8 ? passCfg.zone2 : passCfg.local;
+    } else if (metroId === 'montreal') {
+      singlePass = agencies.includes('exo') ? passCfg.regional : passCfg.local;
+    }
+
+    return {
+      monthly: singlePass * nComm,
+      mode: 'transit',
+      label: nComm === 2 ? `Transit pass ($${singlePass} × 2)` : `Transit pass ($${singlePass})`,
+      breakdown: { singlePass, commuters: nComm }
+    };
+  }
+
+  function normalizeBudget(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const grossIncome = Number.isFinite(Number(r.grossIncome)) && Number(r.grossIncome) > 0
+      ? Math.round(Number(r.grossIncome))
+      : DEFAULT_BUDGET.grossIncome;
+    const downPayment = Number.isFinite(Number(r.downPayment)) && Number(r.downPayment) >= 0
+      ? Math.round(Number(r.downPayment))
+      : DEFAULT_BUDGET.downPayment;
+    const interestRate = Number.isFinite(Number(r.interestRate)) && Number(r.interestRate) >= 0
+      ? Math.round(Number(r.interestRate) * 10) / 10
+      : DEFAULT_BUDGET.interestRate;
+    const commuters = Number(r.commuters) === 2 ? 2 : 1;
+    const enforceCap = Boolean(r.enforceCap);
+    const maxMonthlyCost = Number.isFinite(Number(r.maxMonthlyCost)) && Number(r.maxMonthlyCost) > 0
+      ? Math.round(Number(r.maxMonthlyCost))
+      : null;
+    return { grossIncome, downPayment, interestRate, commuters, enforceCap, maxMonthlyCost };
+  }
+
+  function computeHouseholdCost(n, commute, options = {}) {
+    const budget = normalizeBudget(options.budget);
+    const housingMode = ['all', 'rent', 'condo', 'freehold'].includes(options.housingMode)
+      ? options.housingMode
+      : 'all';
+    const rentBedrooms = Object.prototype.hasOwnProperty.call(RENT_KEY_BY_BEDROOM, options.rentBedrooms)
+      ? options.rentBedrooms
+      : '2br';
+    const metroId = PROVINCE_BY_METRO[options.metroId] ? options.metroId : 'gta';
+    const province = PROVINCE_BY_METRO[metroId] || 'ON';
+
+    const c = (n && n.census) || {};
+    const h = (n && n.housing) || null;
+    const grossMonthly = Math.round(budget.grossIncome / 12);
+    const netMonthly = estimateMonthlyNetIncome(budget.grossIncome, province, budget.commuters);
+    const commuteCost = computeCommuteMonthlyCost(commute, metroId, budget.commuters);
+
+    // 1. Rent scenario
+    const bKey = RENT_KEY_BY_BEDROOM[rentBedrooms] || 'br2';
+    const monthlyRent = (h && h.rents && h.rents[bKey] != null)
+      ? h.rents[bKey]
+      : (h && h.rents && h.rents.br2 != null ? h.rents.br2 : (c.cmhcRent2Br2025 != null ? c.cmhcRent2Br2025 : 2000));
+    const rentUtilities = 135;
+    const rentHousingMonthly = Math.round(monthlyRent + rentUtilities);
+    const rentTotalMonthly = rentHousingMonthly + commuteCost.monthly;
+
+    // 2. Ownership scenario
+    let price = c.medianDwellingValue;
+    if (housingMode === 'condo') {
+      price = c.medianApartmentValue != null ? c.medianApartmentValue : c.medianDwellingValue;
+    } else if (housingMode === 'freehold') {
+      price = c.medianGroundOrientedValue != null ? c.medianGroundOrientedValue : c.medianDwellingValue;
+    }
+    price = Number.isFinite(Number(price)) && Number(price) > 0 ? Math.round(Number(price)) : 750000;
+
+    const minDown = minimumCanadianDownPayment(price);
+    const downShortfall = Math.max(0, minDown - budget.downPayment);
+    const effectiveDown = Math.min(price, budget.downPayment);
+    const cmhcPremium = downShortfall === 0 ? cmhcInsurancePremium(price, effectiveDown) : 0;
+    const principal = Math.max(0, price - effectiveDown + cmhcPremium);
+    const mortgageMonthly = Math.round(canadianMonthlyMortgage(principal, budget.interestRate, 25));
+    const stressRate = Math.round(Math.max(5.25, budget.interestRate + 2.0) * 10) / 10;
+    const stressMortgageMonthly = Math.round(canadianMonthlyMortgage(principal, stressRate, 25));
+    const taxRate = (n && Number.isFinite(n.taxRate2026)) ? n.taxRate2026 : 1.0;
+    const propertyTaxMonthly = Math.round((price * (taxRate / 100)) / 12);
+    const isCondoOwn = housingMode === 'condo' || (housingMode === 'all' && (c.apartmentPct || 0) >= 60);
+    const condoFeeMonthly = isCondoOwn ? (CONDO_FEE_BY_BEDROOM[rentBedrooms] || 720) : 0;
+    const utilitiesMaintMonthly = isCondoOwn ? 165 : 530;
+    const heatingForGds = isCondoOwn ? 85 : 175;
+    const gdsPct = grossMonthly > 0
+      ? Math.round(((stressMortgageMonthly + propertyTaxMonthly + heatingForGds + 0.5 * condoFeeMonthly) / grossMonthly) * 1000) / 10
+      : 0;
+    const ownHousingMonthly = mortgageMonthly + propertyTaxMonthly + condoFeeMonthly + utilitiesMaintMonthly;
+    const ownTotalMonthly = ownHousingMonthly + commuteCost.monthly;
+
+    // 3. Active scenario selection
+    const activeIsRent = housingMode === 'rent';
+    const housingMonthly = activeIsRent ? rentHousingMonthly : ownHousingMonthly;
+    const totalMonthly = activeIsRent ? rentTotalMonthly : ownTotalMonthly;
+    const leftoverMonthly = netMonthly - totalMonthly;
+    const grossSharePct = grossMonthly > 0 ? Math.round((totalMonthly / grossMonthly) * 1000) / 10 : 0;
+    const netSharePct = netMonthly > 0 ? Math.round((totalMonthly / netMonthly) * 1000) / 10 : 0;
+
+    let status = 'comfortable';
+    if (budget.enforceCap && budget.maxMonthlyCost > 0 && totalMonthly > budget.maxMonthlyCost) {
+      status = 'over_budget';
+    } else if (!activeIsRent && (downShortfall > 0 || gdsPct > 39.0 || grossSharePct > 42.0)) {
+      status = 'over_budget';
+    } else if (activeIsRent && grossSharePct > 40.0) {
+      status = 'over_budget';
+    } else if (grossSharePct > 32.0 || (!activeIsRent && gdsPct > 32.0)) {
+      status = 'stretched';
+    }
+
+    return {
+      activeMode: housingMode,
+      activeIsRent,
+      province,
+      grossMonthly,
+      netMonthly,
+      housingMonthly,
+      commuteMonthly: commuteCost.monthly,
+      totalMonthly,
+      leftoverMonthly,
+      grossSharePct,
+      netSharePct,
+      status,
+      rentTotalMonthly,
+      ownTotalMonthly,
+      rent: {
+        monthlyRent: Math.round(monthlyRent),
+        utilities: rentUtilities,
+        totalHousing: rentHousingMonthly
+      },
+      own: {
+        price,
+        isCondoOwn,
+        minDown,
+        downShortfall,
+        cmhcPremium,
+        principal,
+        mortgageMonthly,
+        stressRate,
+        stressMortgageMonthly,
+        propertyTaxMonthly,
+        condoFeeMonthly,
+        utilitiesMaintMonthly,
+        gdsPct,
+        totalHousing: ownHousingMonthly
+      },
+      commute: commuteCost
+    };
+  }
+
+  /**
+   * Binary-search max purchase price satisfying Canadian min down payment and
+   * OSFI B-20 stress-test GDS <= 39% (assuming $175/mo heat & avgTaxRate).
+   */
+  function estimateMaxAffordablePrice(budget, province = 'ON', avgTaxRate = 1.0) {
+    const b = normalizeBudget(budget);
+    const grossMonthly = b.grossIncome / 12;
+    if (grossMonthly <= 0) return 0;
+    const stressRate = Math.max(5.25, b.interestRate + 2.0);
+    const taxRate = Number.isFinite(Number(avgTaxRate)) && Number(avgTaxRate) > 0 ? Number(avgTaxRate) : 1.0;
+
+    function feasible(price) {
+      const minDown = minimumCanadianDownPayment(price);
+      if (minDown > b.downPayment) return false;
+      const effDown = Math.min(price, b.downPayment);
+      const cmhc = cmhcInsurancePremium(price, effDown);
+      const principal = Math.max(0, price - effDown + cmhc);
+      const stressPmt = canadianMonthlyMortgage(principal, stressRate, 25);
+      const propTax = (price * (taxRate / 100)) / 12;
+      const gds = (stressPmt + propTax + 175) / grossMonthly;
+      return gds <= 0.39;
+    }
+
+    if (!feasible(100000)) return 0;
+    let lo = 100000;
+    let hi = 4000000;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (feasible(mid)) lo = mid;
+      else hi = mid;
+    }
+    return Math.round(lo / 5000) * 5000;
+  }
+
+  global.CanliveAffordability = {
+    DEFAULT_BUDGET,
+    PROVINCE_BY_METRO,
+    TRANSIT_PASS_BY_METRO,
+    CONDO_FEE_BY_BEDROOM,
+    DRIVE_ASSUMPTIONS,
+    canadianMonthlyMortgage,
+    minimumCanadianDownPayment,
+    cmhcInsurancePremium,
+    estimateMonthlyNetIncome,
+    computeCommuteMonthlyCost,
+    computeHouseholdCost,
+    estimateMaxAffordablePrice
+  };
+})(window);
