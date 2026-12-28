@@ -573,9 +573,115 @@
     return 'Below benchmark';
   }
 
+  const VALID_MAP_LAYERS = ['fit', 'monthly_cost', 'leftover', 'price', 'commute', 'evidence', 'guardrails'];
+
+  const MAP_LAYER_LEGENDS = {
+    fit: {
+      title: 'Anchored Fit Score',
+      labels: ['<45', '55', '66+'],
+      colors: ['#C84B31', '#D4842A', '#6C7C8C', '#247896', '#0F5C6E'],
+      showVeto: true
+    },
+    monthly_cost: {
+      title: 'Est. Monthly Cost',
+      labels: ['$6k+', '$4.5k', '≤$2.2k'],
+      colors: ['#C84B31', '#D4842A', '#6C7C8C', '#247896', '#0F5C6E'],
+      note: 'Gray = insufficient data'
+    },
+    leftover: {
+      title: 'Monthly Leftover',
+      labels: ['<$0', '$800', '$3.5k+'],
+      colors: ['#C84B31', '#D4842A', '#6C7C8C', '#247896', '#0F5C6E'],
+      note: 'Gray = insufficient data'
+    },
+    price: {
+      title: 'Purchase Benchmark',
+      labels: ['$1.3M+', '$750k', '≤$400k'],
+      colors: ['#C84B31', '#D4842A', '#6C7C8C', '#247896', '#0F5C6E'],
+      note: 'Adapts to Housing mode'
+    },
+    commute: {
+      title: 'Morning Commute',
+      labels: ['75m+', '45m', '≤25m'],
+      colors: ['#C84B31', '#D4842A', '#6C7C8C', '#247896', '#0F5C6E'],
+      note: 'Gray = no transit route'
+    },
+    evidence: {
+      title: 'Housing Evidence',
+      labels: ['Low', 'Medium', 'High'],
+      colors: ['#C84B31', '#D4842A', '#0F5C6E'],
+      note: 'High = local price + zone rent'
+    },
+    guardrails: {
+      title: 'Passes Guardrails',
+      labels: ['Vetoed', '', 'Passing'],
+      colors: ['#C84B31', '#0F5C6E'],
+      note: 'All active deal-breakers'
+    }
+  };
+
+  function mapLayerColor(n, layerId = 'fit', housingMode = 'all') {
+    if (!n) return '#CBD5E1';
+    if (layerId === 'monthly_cost') {
+      const m = n.affordability && n.affordability.totalMonthly;
+      if (m == null) return '#94A3B8';
+      if (m <= 2200) return '#0F5C6E';
+      if (m <= 3200) return '#247896';
+      if (m <= 4500) return '#6C7C8C';
+      if (m <= 6000) return '#D4842A';
+      return '#C84B31';
+    }
+    if (layerId === 'leftover') {
+      const lv = n.affordability && n.affordability.leftoverMonthly;
+      if (lv == null) return '#94A3B8';
+      if (lv >= 3500) return '#0F5C6E';
+      if (lv >= 2000) return '#247896';
+      if (lv >= 800) return '#6C7C8C';
+      if (lv >= 0) return '#D4842A';
+      return '#C84B31';
+    }
+    if (layerId === 'price') {
+      const c = n.census || {};
+      const p = housingMode === 'condo'
+        ? (c.medianApartmentValue ?? c.medianDwellingValue)
+        : housingMode === 'freehold'
+        ? (c.medianGroundOrientedValue ?? c.medianDwellingValue)
+        : c.medianDwellingValue;
+      if (p == null || !Number.isFinite(p)) return '#94A3B8';
+      if (p <= 400000) return '#0F5C6E';
+      if (p <= 600000) return '#247896';
+      if (p <= 900000) return '#6C7C8C';
+      if (p <= 1300000) return '#D4842A';
+      return '#C84B31';
+    }
+    if (layerId === 'commute') {
+      const cm = n.commute;
+      if (cm && cm.status === 'no_transit_route') return '#94A3B8';
+      const mins = cm ? cm.mins : (n.transit && n.transit.doorToUnionMins);
+      if (mins == null || !Number.isFinite(mins)) return '#94A3B8';
+      if (mins <= 25) return '#0F5C6E';
+      if (mins <= 40) return '#247896';
+      if (mins <= 55) return '#6C7C8C';
+      if (mins <= 75) return '#D4842A';
+      return '#C84B31';
+    }
+    if (layerId === 'evidence') {
+      const conf = (n.housing && n.housing.confidence) || (n.dataPrecision && n.dataPrecision.housingConfidence) || 'low';
+      if (conf === 'high') return '#0F5C6E';
+      if (conf === 'medium') return '#D4842A';
+      return '#C84B31';
+    }
+    if (layerId === 'guardrails') {
+      return n.isVetoed ? '#C84B31' : '#0F5C6E';
+    }
+    return n.isVetoed ? '#B8422B' : scoreColor(n.fitScore);
+  }
+
   global.CanliveScoring = {
     COMMUTE_ANCHORS,
     RENT_BEDROOM_ANCHORS,
+    VALID_MAP_LAYERS,
+    MAP_LAYER_LEGENDS,
     resolveActiveRentInfo,
     resolveActiveRent,
     computeCommuteEstimate,
@@ -583,6 +689,7 @@
     evaluateVetoes,
     scoreAll,
     scoreColor,
+    mapLayerColor,
     scoreBandLabel
   };
 })(window);

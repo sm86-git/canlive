@@ -268,16 +268,50 @@ def main():
                         assert 'Ontario avg = 57.2' not in cal_txt, 'Calgary dossier must not leak Ontario CSI avg'
                         print('  [ok] Calgary dossier free of Ontario MPAC/CSI leaks')
 
-            # 6b. Test bilingual EN/FR toggle and quick affordability onboarding
+            # 6b. Test comprehensive bilingual EN/FR toggle and quick affordability onboarding
             page.locator('#btn-lang').click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(300)
             assert page.locator('#btn-lang').inner_text().strip() == 'EN', 'Lang toggle must switch to EN label in FR mode'
             assert 'Classés' in page.locator('#tab-list').inner_text(), 'Ranked tab must translate to Classés in FR mode'
+            assert 'Priorités' in page.locator('#tab-persona').inner_text(), 'Priorities tab must translate to Priorités'
+            assert 'Critères' in page.locator('#tab-vetoes').inner_text(), 'Guardrails tab must translate to Critères'
+            sidebar_fr = page.locator('.sidebar-sticky').inner_text().upper()
+            for expected_fr in ('Logement', 'Trajet', 'Équilibré', 'Locatif', 'Transport', 'Plus rapide'):
+                assert expected_fr.upper() in sidebar_fr, f'Sidebar missing FR label: {expected_fr}'
+            layer_opt_fr = page.locator('#map-layer-select option[value="fit"]').text_content()
+            assert 'Couche : Indice' in layer_opt_fr, f'Map layer dropdown not FR: {layer_opt_fr}'
+            assert 'INDICE D’ADÉQUATION' in page.locator('#map-legend').inner_text().upper(), 'Map legend title not FR'
+            ov_fr = page.locator('#map-overlays-bar').inner_text()
+            assert 'Transport rapide' in ov_fr and 'Écoles secondaires' in ov_fr, f'Overlay pills not FR: {ov_fr}'
+            list_fr = page.locator('#neighbourhood-list').inner_text().upper()
+            assert 'TAXE 2026' in list_fr and 'IGC 2025' in list_fr and '+ COMPARER' in list_fr, 'List cards not FR'
+            dossier_fr = page.locator('#dossier-content').inner_text().upper()
+            for expected_df in ('Coût mensuel du ménage', 'Ventilation sur 7 dimensions', 'Lieu de travail', 'Contexte non pondéré'):
+                assert expected_df.upper() in dossier_fr, f'Dossier missing FR label: {expected_df}'
+            page.locator('#tab-persona').click()
+            persona_fr = page.locator('#panel-persona').inner_text().upper()
+            assert 'PROFILS DE DÉPART' in persona_fr and 'PONDÉRATION DES DIMENSIONS' in persona_fr, 'Priorities panel not FR'
+            page.locator('#tab-vetoes').click()
+            assert 'CRITÈRES ÉLIMINATOIRES STRICTS' in page.locator('#panel-vetoes').inner_text().upper(), 'Guardrails panel not FR'
+            page.locator('#tab-budget').click()
+            budget_fr = page.locator('#panel-budget').inner_text().upper()
+            for expected_bf in ('Budget du ménage', 'Revenu brut du ménage', 'Salariés', 'Navetteurs'):
+                assert expected_bf.upper() in budget_fr, f'Budget panel missing FR label: {expected_bf}'
+            page.locator('#btn-method').click()
+            page.locator('#method-modal').wait_for(state='visible', timeout=5000)
+            method_fr = page.locator('#method-modal').inner_text()
+            assert 'Sources ouvertes et méthodologie' in method_fr and 'Source officielle' in method_fr, 'Method modal not FR'
+            page.locator('#method-modal .icon-close').click()
+            page.locator('#method-modal').wait_for(state='hidden', timeout=5000)
+            page.locator('#tab-list').click()
             page.locator('#btn-lang').click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(300)
             assert page.locator('#btn-lang').inner_text().strip() == 'FR', 'Lang toggle must switch back to FR label in EN mode'
             assert 'Ranked' in page.locator('#tab-list').inner_text(), 'Ranked tab must revert to Ranked in EN mode'
-            print('  [ok] Bilingual EN/FR toggle verified')
+            assert 'ANCHORED FIT SCORE' in page.locator('#map-legend').inner_text().upper(), 'Map legend must revert to EN'
+            assert 'HOUSEHOLD MONTHLY COST' in page.locator('#dossier-content').inner_text().upper(), 'Dossier must revert to EN'
+            assert 'HOUSING' in page.locator('.sidebar-sticky').inner_text().upper(), 'Sidebar must revert to EN'
+            print('  [ok] Full bilingual EN/FR toggle verified across sidebar, legend, list, dossier, tabs, and modals')
 
             page.locator('#tab-budget').click()
             page.locator('#budget-earners [data-earners="2"]').click()
@@ -289,6 +323,20 @@ def main():
             assert page.locator('#tab-list').get_attribute('aria-selected') == 'true', 'Quick afford must switch to Ranked tab'
             assert page.locator('#budget-cap-enable').is_checked(), 'Quick afford must enable hard monthly cost cap'
             print('  [ok] Quick affordability onboarding button verified')
+
+            # 6c. v2.2 selectable MapLibre choropleth layers check
+            for lval, expected_title in [
+                ('price', 'Purchase Benchmark'),
+                ('monthly_cost', 'Est. Monthly Cost'),
+                ('evidence', 'Housing Evidence'),
+                ('guardrails', 'Passes Guardrails'),
+                ('fit', 'Anchored Fit Score'),
+            ]:
+                page.locator('#map-layer-select').select_option(lval)
+                page.wait_for_timeout(200)
+                leg_txt = page.locator('#map-legend').inner_text()
+                assert expected_title.upper() in leg_txt.upper(), f'Legend for {lval} missing {expected_title}: {leg_txt}'
+            print('  [ok] Selectable MapLibre choropleth layers & dynamic legend verified')
 
             # 7. Confirm direct subpath share URL loads Vancouver cleanly on fresh navigation
             page.goto(f'{base_url}?m=vancouver&p=family', wait_until='domcontentloaded', timeout=30000)

@@ -225,3 +225,23 @@ test('v2.0 bilingual lang parameter and new metro cross-metro tokens round-trip 
   );
   assert.deepEqual(clonePlain(multi.compareIds), ['edmonton:yeg-oliver', 'hamilton:yhm-durand', 'quebec:yqb-saint-roch']);
 });
+
+test('v2.2 mapLayer l= parameter round-trips cleanly, omits default fit, and rejects invalid values', () => {
+  const ctx = gtaContext();
+  const baseWeights = config.personas[0].weights;
+
+  const defUrl = U.serializeUrlState(
+    { metroId: 'gta', activePersona: 'balanced', weights: baseWeights, vetoes: {}, mapLayer: 'fit' },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(!defUrl.includes('l='), `default fit mapLayer should be omitted: ${defUrl}`);
+
+  const pUrl = U.serializeUrlState(
+    { metroId: 'calgary', activePersona: 'balanced', weights: baseWeights, vetoes: {}, mapLayer: 'price' },
+    { origin: 'https://sm86-git.github.io', pathname: '/canlive/', personas: config.personas, dimensions: config.dimensions }
+  );
+  assert.ok(pUrl.includes('l=price'), `expected l=price in ${pUrl}`);
+  assert.equal(U.parseUrlState(new URL(pUrl).search, ctx).mapLayer, 'price');
+  assert.equal(U.parseUrlState('?l=evidence', ctx).mapLayer, 'evidence');
+  assert.equal(U.parseUrlState('?l=bogus', ctx).mapLayer, 'fit');
+});

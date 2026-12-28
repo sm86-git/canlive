@@ -1,7 +1,7 @@
 {
   "name": "canlive",
-  "version": "2.1.0",
-  "description": "Canadian Livability & Neighbourhood Explorer — zero-server open-data explorer across 708 official areas in 6 Canadian metros (companion to canpop)",
+  "version": "2.2.0",
+  "description": "Canadian Livability & Neighbourhood Explorer - open-data explorer and household location decision engine across 1,463 official areas in 10 Canadian metros (companion to canpop)",
   "main": "server.js",
   "license": "MIT",
   "homepage": "https://sm86-git.github.io/canlive/",

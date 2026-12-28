@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>canlive — Canadian Livability &amp; Neighbourhood Explorer (GTA, Vancouver, Montréal, Calgary, Ottawa &amp; Halifax)</title>
+  <title>canlive — Canadian Livability &amp; Neighbourhood Explorer (10 Canadian Metros)</title>
   <meta name="description" content="Explore and compare 1,463 official neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across 10 Canadian metros using official Statistics Canada, CMHC, Police CSI, provincial exam, GTFS, and Environment Canada open data." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F5C6E'/%3E%3Cpath d='M16 6l8 18-8-4.5L8 24z' fill='%23F7F6F2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261227u" />
+  <link rel="stylesheet" href="./styles.css?v=20261227w" />
 </head>
 <body>
   <header class="topbar" role="banner">
@@ -86,33 +86,33 @@
 
         <div class="mode-anchor-bar">
           <div class="mode-row">
-            <span class="mode-label">Housing</span>
+            <span class="mode-label" data-i18n="housing">Housing</span>
             <div class="segmented-ctrl" id="housing-mode-bar" role="group" aria-label="Housing mode">
-              <button type="button" class="seg-btn active" data-hmode="all">Balanced</button>
-              <button type="button" class="seg-btn" data-hmode="rent">Renting</button>
-              <button type="button" class="seg-btn" data-hmode="condo">Condo</button>
-              <button type="button" class="seg-btn" data-hmode="freehold">Freehold</button>
+              <button type="button" class="seg-btn active" data-hmode="all" data-i18n="modeAll">Balanced</button>
+              <button type="button" class="seg-btn" data-hmode="rent" data-i18n="modeRent">Renting</button>
+              <button type="button" class="seg-btn" data-hmode="condo" data-i18n="modeCondo">Condo</button>
+              <button type="button" class="seg-btn" data-hmode="freehold" data-i18n="modeFreehold">Freehold</button>
             </div>
           </div>
           <div class="mode-row">
-            <span class="mode-label">Rent Unit</span>
+            <span class="mode-label" data-i18n="rentUnit">Rent Unit</span>
             <div class="segmented-ctrl" id="rent-bedrooms-bar" role="group" aria-label="CMHC bedroom category">
-              <button type="button" class="seg-btn" data-bedrooms="studio">Studio</button>
-              <button type="button" class="seg-btn" data-bedrooms="1br">1BR</button>
-              <button type="button" class="seg-btn active" data-bedrooms="2br">2BR</button>
-              <button type="button" class="seg-btn" data-bedrooms="3br">3BR+</button>
+              <button type="button" class="seg-btn" data-bedrooms="studio" data-i18n="bedStudio">Studio</button>
+              <button type="button" class="seg-btn" data-bedrooms="1br" data-i18n="bed1br">1BR</button>
+              <button type="button" class="seg-btn active" data-bedrooms="2br" data-i18n="bed2br">2BR</button>
+              <button type="button" class="seg-btn" data-bedrooms="3br" data-i18n="bed3br">3BR+</button>
             </div>
           </div>
           <div class="mode-row">
-            <label for="commute-anchor-select" class="mode-label">Commute</label>
+            <label for="commute-anchor-select" class="mode-label" data-i18n="commute">Commute</label>
             <select id="commute-anchor-select" class="anchor-select" aria-label="Commute workplace anchor"></select>
           </div>
           <div class="mode-row">
-            <span class="mode-label">Travel</span>
+            <span class="mode-label" data-i18n="travel">Travel</span>
             <div class="segmented-ctrl" id="commute-mode-bar" role="group" aria-label="Commute travel mode">
-              <button type="button" class="seg-btn active" data-cmode="transit">Transit</button>
-              <button type="button" class="seg-btn" data-cmode="drive">Driving</button>
-              <button type="button" class="seg-btn" data-cmode="best">Fastest</button>
+              <button type="button" class="seg-btn active" data-cmode="transit" data-i18n="cmodeTransit">Transit</button>
+              <button type="button" class="seg-btn" data-cmode="drive" data-i18n="cmodeDrive">Driving</button>
+              <button type="button" class="seg-btn" data-cmode="best" data-i18n="cmodeBest">Fastest</button>
             </div>
           </div>
         </div>
@@ -137,12 +137,12 @@
       <section class="sidebar-panel active" id="panel-list" role="tabpanel" aria-labelledby="tab-list">
         <div class="list-toolbar">
           <div class="active-profile-pill">
-            <span class="pill-label">Profile:</span>
+            <span class="pill-label" data-i18n="profileLabel">Profile:</span>
             <strong id="active-persona-label">Balanced</strong>
           </div>
           <label class="toggle-inline">
             <input type="checkbox" id="toggle-show-vetoed" checked />
-            <span>Show vetoed</span>
+            <span data-i18n="showVetoed">Show vetoed</span>
           </label>
         </div>
         <div class="neighbourhood-list" id="neighbourhood-list" role="list"></div>
@@ -152,17 +152,17 @@
       <section class="sidebar-panel" id="panel-persona" role="tabpanel" aria-labelledby="tab-persona">
         <div class="control-section">
           <div class="section-head">
-            <h2>Starter Profiles</h2>
+            <h2 data-i18n="starterProfiles">Starter Profiles</h2>
             <button type="button" class="link-btn" id="btn-reset-weights">Reset</button>
           </div>
-          <p class="helper-copy">Scores stay anchored to real Canadian public benchmarks rather than triple-ranked percentiles.</p>
+          <p class="helper-copy" data-i18n="starterProfilesHelp">Scores stay anchored to real Canadian public benchmarks rather than triple-ranked percentiles.</p>
           <div class="persona-grid" id="persona-grid"></div>
         </div>
 
         <div class="control-section">
           <div class="section-head">
-            <h2>Dimension Weights</h2>
-            <span class="mono-note">0 = Ignore · 5 = Crucial</span>
+            <h2 data-i18n="dimWeights">Dimension Weights</h2>
+            <span class="mono-note" data-i18n="dimWeightsNote">0 = Ignore · 5 = Crucial</span>
           </div>
           <div class="sliders-stack" id="weights-stack"></div>
         </div>
@@ -172,10 +172,10 @@
       <section class="sidebar-panel" id="panel-vetoes" role="tabpanel" aria-labelledby="tab-vetoes">
         <div class="control-section">
           <div class="section-head">
-            <h2>Hard Deal-Breaker Guardrails</h2>
+            <h2 data-i18n="hardGuardrails">Hard Deal-Breaker Guardrails</h2>
             <button type="button" class="link-btn" id="btn-clear-vetoes">Clear all</button>
           </div>
-          <p class="helper-copy">Stop high averages from masking non-negotiable flaws. Any area breaching an enabled guardrail is visibly dimmed and marked <strong>Vetoed</strong>.</p>
+          <p class="helper-copy" data-i18n-html="hardGuardrailsHelp">Stop high averages from masking non-negotiable flaws. Any area breaching an enabled guardrail is visibly dimmed and marked <strong>Vetoed</strong>.</p>
           <div class="veto-stack" id="veto-stack"></div>
         </div>
       </section>
@@ -184,17 +184,17 @@
       <section class="sidebar-panel" id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
         <div class="control-section">
           <div class="section-head">
-            <h2>Household Budget</h2>
+            <h2 data-i18n="householdBudget">Household Budget</h2>
             <button type="button" class="link-btn" id="btn-reset-budget">Reset</button>
           </div>
-          <p class="helper-copy">Estimates monthly housing + commute outlays using Canadian semi-annual mortgage compounding, 2026 federal/provincial tax brackets, and OSFI B-20 stress testing.</p>
+          <p class="helper-copy" data-i18n="householdBudgetHelp">Estimates monthly housing + commute outlays using Canadian semi-annual mortgage compounding, 2026 federal/provincial tax brackets, and OSFI B-20 stress testing.</p>
 
           <div class="budget-summary" id="budget-summary-card"></div>
 
           <div class="sliders-stack">
             <div class="slider-row">
               <div class="slider-head">
-                <label for="budget-income">Gross Household Income</label>
+                <label for="budget-income" data-i18n="grossIncome">Gross Household Income</label>
                 <span class="slider-val" id="budget-income-val">$120,000/yr</span>
               </div>
               <input type="range" id="budget-income" min="30000" max="400000" step="5000" value="120000" />
@@ -208,7 +208,7 @@
 
             <div class="slider-row">
               <div class="slider-head">
-                <label for="budget-down">Down Payment</label>
+                <label for="budget-down" data-i18n="downPayment">Down Payment</label>
                 <span class="slider-val" id="budget-down-val">$100,000</span>
               </div>
               <input type="range" id="budget-down" min="0" max="500000" step="10000" value="100000" />
@@ -216,19 +216,19 @@
 
             <div class="slider-row">
               <div class="slider-head">
-                <label for="budget-rate">Mortgage Rate (5-yr)</label>
+                <label for="budget-rate" data-i18n="mortgageRate">Mortgage Rate (5-yr)</label>
                 <span class="slider-val" id="budget-rate-val">4.5%</span>
               </div>
               <input type="range" id="budget-rate" min="2.5" max="8.0" step="0.1" value="4.5" />
             </div>
 
             <div class="mode-row" style="margin-top:4px">
-              <span class="mode-label" style="width:auto;margin-right:8px">Earners</span>
+              <span class="mode-label" style="width:auto;margin-right:8px" data-i18n="earners">Earners</span>
               <div class="segmented-ctrl" id="budget-earners" role="group" aria-label="Income earners">
                 <button type="button" class="seg-btn active" data-earners="1">1</button>
                 <button type="button" class="seg-btn" data-earners="2">2</button>
               </div>
-              <span class="mode-label" style="width:auto;margin:0 8px 0 12px">Commuters</span>
+              <span class="mode-label" style="width:auto;margin:0 8px 0 12px" data-i18n="commuters">Commuters</span>
               <div class="segmented-ctrl" id="budget-commuters" role="group" aria-label="Commuting household members">
                 <button type="button" class="seg-btn" data-commuters="0" title="Remote (no commute cost)">0</button>
                 <button type="button" class="seg-btn active" data-commuters="1">1</button>
@@ -261,7 +261,7 @@
       <div class="map-shell">
         <div id="gta-map" class="gta-map" aria-label="Interactive choropleth map of official metro areas"></div>
 
-        <div class="map-legend" aria-label="Anchored fit score legend">
+        <div class="map-legend" id="map-legend" aria-label="Map choropleth legend">
           <div class="legend-title">Anchored Fit Score</div>
           <div class="legend-scale">
             <span class="swatch s-1" title="Under 45"></span>
@@ -282,27 +282,36 @@
         </div>
 
         <div class="map-quickbar">
+          <select id="map-layer-select" class="map-chip-select" aria-label="Map colour layer">
+            <option value="fit" data-i18n="layerFit">Layer: Fit Score</option>
+            <option value="monthly_cost" data-i18n="layerMonthlyCost">Layer: Monthly Cost</option>
+            <option value="leftover" data-i18n="layerLeftover">Layer: Monthly Leftover</option>
+            <option value="price" data-i18n="layerPrice">Layer: Purchase Price</option>
+            <option value="commute" data-i18n="layerCommute">Layer: Commute Time</option>
+            <option value="evidence" data-i18n="layerEvidence">Layer: Housing Evidence</option>
+            <option value="guardrails" data-i18n="layerGuardrails">Layer: Passes Guardrails</option>
+          </select>
           <button type="button" class="map-chip" id="btn-fit-gta">Full GTA</button>
-          <button type="button" class="map-chip" id="btn-zoom-toronto">Zoom Toronto</button>
+          <button type="button" class="map-chip" id="btn-zoom-toronto" data-i18n="zoomToronto">Zoom Toronto</button>
           <span class="map-stat" id="map-summary-stat">Loading 278 official GTA areas…</span>
         </div>
 
         <div class="map-overlays-bar" id="map-overlays-bar" role="group" aria-label="Toggle map overlays">
-          <button type="button" class="overlay-pill" data-overlay="transit" aria-pressed="false" title="Subway, LRT, commuter rail, streetcar &amp; ferry overlays across all 6 Canadian metros">
+          <button type="button" class="overlay-pill" data-overlay="transit" aria-pressed="false" title="Subway, LRT, commuter rail, streetcar &amp; ferry overlays across all 10 Canadian metros">
             <span class="overlay-dot" style="background:#15803D"></span>
-            Rapid Transit
+            <span data-i18n="ovTransit">Rapid Transit</span>
           </button>
           <button type="button" class="overlay-pill" data-overlay="risk" data-gta-only="true" aria-pressed="false" title="Airport proximity radius zones (screening proxy) + TRCA/Provincial valley corridors">
             <span class="overlay-dot" style="background:#C84B31"></span>
-            Airport &amp; Valleys
+            <span data-i18n="ovRisk">Airport &amp; Valleys</span>
           </button>
           <button type="button" class="overlay-pill" data-overlay="schools" data-scored-only="true" aria-pressed="false" title="Official provincial Elementary exam pins across GTA &amp; Ottawa (EQAO), Vancouver (BC FSA), and Calgary (Alberta PAT)">
             <span class="overlay-dot" style="background:#0F5C6E"></span>
-            Elementary Schools
+            <span data-i18n="ovSchools">Elementary Schools</span>
           </button>
           <button type="button" class="overlay-pill" data-overlay="highSchools" aria-pressed="false" title="Public &amp; Catholic high schools across all 10 Canadian metros (Gr. 9 Math &amp; Gr. 10 OSSLT EQAO in Ontario)">
             <span class="overlay-dot" style="background:#6D28D9"></span>
-            High Schools
+            <span data-i18n="ovHighSchools">High Schools</span>
           </button>
         </div>
       </div>
@@ -310,8 +319,8 @@
       <!-- Area Dossier Drawer -->
       <article class="dossier" id="dossier-panel" aria-live="polite" aria-label="Selected area details">
         <div class="dossier-empty" id="dossier-empty">
-          <h1>1,463 official areas across 10 Canadian metros, built on open government data.</h1>
-          <p>Compare neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across GTA, Metro Vancouver, Greater Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg.</p>
+          <h1 data-i18n="emptyHeadline">1,463 official areas across 10 Canadian metros, built on open government data.</h1>
+          <p data-i18n="emptyCopy">Compare neighbourhoods, boroughs, quartiers, wards, communities, and municipalities across GTA, Metro Vancouver, Greater Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg.</p>
           <div class="quick-picks" id="quick-picks"></div>
         </div>
         <div class="dossier-content" id="dossier-content" hidden></div>
@@ -325,7 +334,7 @@
       <header class="modal-header">
         <div>
           <h2 id="compare-modal-title">Side-by-Side Area Comparison</h2>
-          <p class="modal-subtitle">Open-data figures alongside anchored fit scores. Geographic scale (Neighbourhood, Quartier, Ward, Community, Municipality) is labelled explicitly.</p>
+          <p class="modal-subtitle" data-i18n="compareSubtitle">Open-data figures alongside anchored fit scores. Geographic scale (Neighbourhood, Quartier, Ward, Community, Municipality) is labelled explicitly.</p>
         </div>
         <button type="button" class="icon-close" data-close="compare-modal" aria-label="Close comparison">&times;</button>
       </header>
@@ -339,31 +348,56 @@
       <header class="modal-header">
         <div>
           <h2 id="method-modal-title">Open Data Sources &amp; Scoring Methodology</h2>
-          <p class="modal-subtitle">1,463 official areas across 10 Canadian metros (GTA, Vancouver, Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg) built from federal, provincial, and municipal open data.</p>
+          <p class="modal-subtitle" data-i18n="methodSubtitle">1,463 official areas across 10 Canadian metros (GTA, Vancouver, Montréal, Calgary, Ottawa, Halifax, Edmonton, Hamilton, Québec City, and Winnipeg) built from federal, provincial, and municipal open data.</p>
         </div>
         <button type="button" class="icon-close" data-close="method-modal" aria-label="Close methodology">&times;</button>
       </header>
       <div class="modal-body method-prose">
-        <h3>1. Official Public Data Feeds</h3>
+        <h3 data-i18n="methodSec1">1. Official Public Data Feeds</h3>
         <div id="method-sources-table"></div>
 
-        <h3>2. Sub-City 905 Granularity &amp; Scale Transparency</h3>
-        <p><strong>canlive</strong> maps official sub-city boundaries across <strong>10 major 905 cities</strong> (Mississauga, Brampton, Burlington, Oakville, Markham, Vaughan, Richmond Hill, Pickering, Whitby, Ajax) alongside Toronto's 158 neighbourhoods and 14 outer towns. For every sub-city 905 polygon, <strong>schools (2024–25 EQAO &amp; value-add), GO/TTC rapid transit, public parks, acute hospitals, and airport proximity radius zones (screening proxy)</strong> are spatially joined to that exact polygon. Municipal-level 2021 Census income, structural dwelling mix, and shelter stress are transparently labelled as citywide rather than fabricated at the ward level.</p>
+        <h3 data-i18n="methodSec2">2. Sub-City 905 Granularity &amp; Scale Transparency</h3>
+        <div data-lang-only="en">
+          <p><strong>canlive</strong> maps official sub-city boundaries across <strong>10 major 905 cities</strong> (Mississauga, Brampton, Burlington, Oakville, Markham, Vaughan, Richmond Hill, Pickering, Whitby, Ajax) alongside Toronto's 158 neighbourhoods and 14 outer towns. For every sub-city 905 polygon, <strong>schools (2024–25 EQAO &amp; value-add), GO/TTC rapid transit, public parks, acute hospitals, and airport proximity radius zones (screening proxy)</strong> are spatially joined to that exact polygon. Municipal-level 2021 Census income, structural dwelling mix, and shelter stress are transparently labelled as citywide rather than fabricated at the ward level.</p>
+        </div>
+        <div data-lang-only="fr" hidden>
+          <p><strong>canlive</strong> cartographie les limites infra-municipales officielles de <strong>10 grandes villes du 905</strong> (Mississauga, Brampton, Burlington, Oakville, Markham, Vaughan, Richmond Hill, Pickering, Whitby, Ajax), ainsi que les 158 quartiers de Toronto et 14 municipalités périphériques. Pour chaque polygone, les <strong>écoles (OQRE 2024–25 et valeur ajoutée), le transport rapide GO/TTC, les parcs publics, les hôpitaux et les rayons de proximité aéroportuaire</strong> sont joints spatialement à ce polygone précis. Les données municipales du recensement 2021 sont clairement identifiées comme globales à la ville.</p>
+        </div>
 
-        <h3>3. Methodological Safeguards</h3>
-        <ul>
-          <li><strong>Housing Precision (Official CMHC 2026 Polygons &amp; Strict Unavailable States):</strong> Rental zones across all 1,463 areas are assigned via official CMHC HMIP 2026 <code>Survey_Zone</code> polygons (191 polygons) population-weighted by 124,542 Statistics Canada PMD Dissemination Blocks — preserving multi-zone weights. Suppressed bedroom cells remain strictly <code>null</code> (never replaced with 2BR rent). Missing purchase prices never fall back to hardcoded defaults. Multi-axis confidence badges reserve <code>high</code> strictly for areas with neighbourhood/CT income, observed zone-level CMHC rent (a/b), and neighbourhood-level purchase prices.</li>
-          <li><strong>Multi-Agency GTFS &amp; OSM Routing:</strong> Preset workplace anchors across all 10 metros use Reverse Connection Scan Algorithm (RCSA) morning-peak transit routing across 17 official GTFS agencies (including YRT and DRT in the GTA), each evaluated on a single concrete mid-week service date (avoiding holiday-week schedules where regular dates exist), alongside OpenStreetMap/OSRM road-network driving durations (+22% peak calibration). Strict <code>Transit</code> mode never substitutes driving when no AM-peak GTFS route exists; substitution occurs only under <code>Fastest</code>.</li>
-          <li><strong>Rapid Transit Overlays, Parks GIS &amp; Local Amenities:</strong> GTFS rapid transit line and station overlays cover all 10 metros (36 GeoJSON overlays total). Municipal and regional park polygons cover GTA (278/278), Calgary (223/223), Ottawa (115/115), Halifax (16/16), Edmonton (304/304), Hamilton (209/209), Winnipeg (207/207), Vancouver (40/42), and Montréal (27/34); the 44 unmatched areas remain <code>null</code> (neutral 50/100). Spatially joins 105,421 matched Statistics Canada Proximity Measures Database (PMD, Cat. 17-26-0002) Dissemination Blocks for walkable daily amenity access.</li>
-          <li><strong>Household Affordability Calculator:</strong> Pure client-side monthly cost calculator (<code>public/affordability.js</code>) with independent <code>Earners</code> (1|2) and <code>Commuters</code> (0 Remote | 1 | 2) controls, Canadian semi-annual mortgage compounding, $1.5M CMHC insured-mortgage rules, OSFI B-20 stress testing (<code>max(5.25%, rate + 2%)</code>, GDS ≤ 39%), and 2026 federal/provincial net take-home estimates (ON, BC, QC, AB, NS, MB). Planning estimates only — not mortgage pre-approval or tax advice.</li>
-          <li><strong>Official Open-Government Provincial Exam Data:</strong> Uses official Open-Government-Licensed datasets directly (no proprietary third-party rankings). Ontario (GTA, Ottawa &amp; Hamilton) fits separate Elementary (Gr. 3/6: <span id="method-ols-eq"></span>) and Secondary (Gr. 9 Math &amp; Gr. 10 OSSLT: <span id="method-hs-ols-eq"></span>) OLS value-add models. Metro Vancouver uses BC FSA (Gr. 4/7) &amp; Graduation Assessments (Gr. 10/12); Calgary uses Alberta PAT (Gr. 6/9) &amp; Diploma Exams. Montréal, Halifax, Edmonton, Québec City, and Winnipeg display official public secondary directories with neutral scoring (50/100).</li>
-          <li><strong>Unified 2025 Crime Severity Scale:</strong> Toronto's 158 neighbourhoods use official 2025 TPS rates calibrated to Toronto's official StatCan 2025 CSI (60.0); York Region's 9 municipalities use 48,009 official 2024 York Regional Police occurrences per capita calibrated to York's official StatCan 2025 CSI (50.3); Peel (59.4), Halton (30.6), Caledon OPP (38.9), and Durham (43.2) use official 2025 StatCan Police Service CSI. All other metros use official 2025 StatCan CMA CSI (Table 35-10-0026-01).</li>
-          <li><strong>Hard Deal-Breaker Guardrails &amp; Missing-Data Safety:</strong> Breaching any enabled guardrail vetoes the area outright instead of averaging away flaws. Unmatched municipal park GIS feeds are never coerced to zero and do not falsely trigger minimum parkland vetoes.</li>
-          <li><strong>Airport Proximity Radius Proxy:</strong> Airport flags represent distance-radius screening zones around major terminals — not official NAV CANADA runway flight tracks or Transport Canada NEF noise contours.</li>
-        </ul>
+        <h3 data-i18n="methodSec3">3. Methodological Safeguards</h3>
+        <div data-lang-only="en">
+          <ul>
+            <li><strong>Housing Precision (Official CMHC 2026 Polygons &amp; 2026 Municipal Assessments):</strong> Rental zones across all 1,463 areas are assigned via official CMHC HMIP 2026 <code>Survey_Zone</code> polygons (191 polygons) population-weighted by 124,542 Statistics Canada PMD Dissemination Blocks — preserving multi-zone weights. Suppressed bedroom cells remain strictly <code>null</code> (never replaced with 2BR rent). Local 2026 municipal property assessment rolls provide parcel-level medians (minimum 5 parcels per bucket) in <strong>Calgary</strong> (215/223 communities), <strong>Edmonton</strong> (275/304 neighbourhoods, with official names restored), <strong>Winnipeg</strong> (186/207 neighbourhoods), and <strong>City of Vancouver</strong> (21/22 Local Areas, including CD-1 strata condos with P25–P75 interquartile ranges). Missing purchase prices never fall back to hardcoded defaults. Multi-axis confidence badges reserve <code>high</code> strictly for areas with neighbourhood/CT income, observed zone-level CMHC rent (a/b), and neighbourhood-level purchase prices.</li>
+            <li><strong>Selectable MapLibre Choropleth Layers (<code>l=</code>):</strong> Switch between 7 map layers (<code>Fit Score</code>, <code>Monthly Cost</code>, <code>Monthly Leftover</code>, <code>Purchase Price</code>, <code>Commute Time</code>, <code>Housing Evidence</code>, and <code>Passes Guardrails</code>) with dynamic legends and layer-aware hover tooltips.</li>
+            <li><strong>Multi-Agency GTFS &amp; OSM Routing:</strong> Preset workplace anchors across all 10 metros use Reverse Connection Scan Algorithm (RCSA) morning-peak transit routing across 17 official GTFS agencies (including YRT and DRT in the GTA), each evaluated on a single concrete mid-week service date (avoiding holiday-week schedules where regular dates exist), alongside OpenStreetMap/OSRM road-network driving durations (+22% peak calibration). Strict <code>Transit</code> mode never substitutes driving when no AM-peak GTFS route exists; substitution occurs only under <code>Fastest</code>.</li>
+            <li><strong>Rapid Transit Overlays, Parks GIS &amp; Local Amenities:</strong> GTFS rapid transit line and station overlays cover all 10 metros (36 GeoJSON overlays total). Municipal and regional park polygons cover GTA (278/278), Calgary (223/223), Ottawa (115/115), Halifax (16/16), Edmonton (304/304), Hamilton (209/209), Winnipeg (207/207), Vancouver (40/42), and Montréal (27/34); the 44 unmatched areas remain <code>null</code> (neutral 50/100). Spatially joins 105,421 matched Statistics Canada Proximity Measures Database (PMD, Cat. 17-26-0002) Dissemination Blocks for walkable daily amenity access.</li>
+            <li><strong>Household Affordability Calculator:</strong> Pure client-side monthly cost calculator (<code>public/affordability.js</code>) with independent <code>Earners</code> (1|2) and <code>Commuters</code> (0 Remote | 1 | 2) controls, Canadian semi-annual mortgage compounding, $1.5M CMHC insured-mortgage rules, OSFI B-20 stress testing (<code>max(5.25%, rate + 2%)</code>, GDS ≤ 39%), and 2026 federal/provincial net take-home estimates (ON, BC, QC, AB, NS, MB). Planning estimates only — not mortgage pre-approval or tax advice.</li>
+            <li><strong>Official Open-Government Provincial Exam Data:</strong> Uses official Open-Government-Licensed datasets directly (no proprietary third-party rankings). Ontario (GTA, Ottawa &amp; Hamilton) fits separate Elementary (Gr. 3/6: <span id="method-ols-eq"></span>) and Secondary (Gr. 9 Math &amp; Gr. 10 OSSLT: <span id="method-hs-ols-eq"></span>) OLS value-add models. Metro Vancouver uses BC FSA (Gr. 4/7) &amp; Graduation Assessments (Gr. 10/12); Calgary uses Alberta PAT (Gr. 6/9) &amp; Diploma Exams. Montréal, Halifax, Edmonton, Québec City, and Winnipeg display official public secondary directories with neutral scoring (50/100).</li>
+            <li><strong>Unified 2025 Crime Severity Scale:</strong> Toronto's 158 neighbourhoods use official 2025 TPS rates calibrated to Toronto's official StatCan 2025 CSI (60.0); York Region's 9 municipalities use 48,009 official 2024 York Regional Police occurrences per capita calibrated to York's official StatCan 2025 CSI (50.3); Peel (59.4), Halton (30.6), Caledon OPP (38.9), and Durham (43.2) use official 2025 StatCan Police Service CSI. All other metros use official 2025 StatCan CMA CSI (Table 35-10-0026-01).</li>
+            <li><strong>Hard Deal-Breaker Guardrails &amp; Missing-Data Safety:</strong> Breaching any enabled guardrail vetoes the area outright instead of averaging away flaws. Unmatched municipal park GIS feeds are never coerced to zero and do not falsely trigger minimum parkland vetoes.</li>
+            <li><strong>Airport Proximity Radius Proxy:</strong> Airport flags represent distance-radius screening zones around major terminals — not official NAV CANADA runway flight tracks or Transport Canada NEF noise contours.</li>
+          </ul>
+        </div>
+        <div data-lang-only="fr" hidden>
+          <ul>
+            <li><strong>Précision logement (polygones SCHL 2026 et évaluations municipales 2026) :</strong> Les zones locatives des 1 463 secteurs sont attribuées à partir des 191 polygones officiels <code>Survey_Zone</code> de la SCHL, pondérés par 124 542 îlots de diffusion PMD de Statistique Canada. Les loyers supprimés restent strictement <code>null</code>. Les rôles d’évaluation municipaux 2026 fournissent des médianes locales (min. 5 parcelles) à <strong>Calgary</strong> (215/223 communautés), <strong>Edmonton</strong> (275/304 quartiers avec noms officiels rétablis), <strong>Winnipeg</strong> (186/207 quartiers) et <strong>Vancouver</strong> (21/22 secteurs locaux avec écarts interquartiles P25–P75, incluant les condos CD-1).</li>
+            <li><strong>7 couches choroplèthes MapLibre (<code>l=</code>) :</strong> Basculez entre <code>Indice</code>, <code>Coût mensuel</code>, <code>Reste à vivre</code>, <code>Prix d’achat</code>, <code>Trajet</code>, <code>Fiabilité logement</code> et <code>Critères respectés</code> avec légende et infobulles dynamiques.</li>
+            <li><strong>Itinéraires GTFS multi-agences et OSM :</strong> Les déplacements matinaux vers les pôles d’emploi reposent sur 17 flux GTFS officiels (incluant YRT et DRT) évalués à une seule date ouvrable régulière par agence, ainsi que les durées routières OSM/OSRM (+22 % en pointe). Le mode strict <code>Transport</code> ne substitue jamais la voiture au transport collectif.</li>
+            <li><strong>Parcs, transport rapide et commodités locales :</strong> 36 couches GeoJSON couvrent les 10 métropoles. Les polygones de parcs couvrent 9 métropoles (les 44 secteurs sans SIG restent <code>null</code> / neutres 50/100), joints à 105 421 îlots de diffusion StatCan PMD (Cat. 17-26-0002).</li>
+            <li><strong>Calculateur d’abordabilité :</strong> Calcul côté client (<code>public/affordability.js</code>) avec contrôles indépendants <code>Salariés</code> (1|2) et <code>Navetteurs</code> (0 télétravail | 1 | 2), capitalisation semi-annuelle canadienne, règles SCHL (1,5 M$), test de résistance BSIF B-20 et tranches fiscales fédérales/provinciales 2026 (ON, CB, QC, AB, N.-É., MB). Estimations de planification uniquement.</li>
+            <li><strong>Examens provinciaux ouverts :</strong> Seules les données sous licence gouvernementale ouverte sont utilisées (OQRE + valeur ajoutée OLS en Ontario, FSA/Grad en CB, PAT/Diploma à Calgary; répertoires neutres 50/100 à Montréal, Halifax, Edmonton, Québec et Winnipeg).</li>
+            <li><strong>Indice de gravité criminelle 2025 (IGC) :</strong> Échelle unifiée 2025 (TPS Toronto, YRP York, services régionaux Peel/Halton/Durham et StatCan Tableau 35-10-0026-01 pour les autres métropoles).</li>
+            <li><strong>Proximité aéroportuaire :</strong> Zones de dépistage par rayon uniquement — non équivalentes aux trajectoires NAV CANADA ni aux courbes de bruit NEF officielles.</li>
+          </ul>
+        </div>
 
-        <h3>4. Open Source &amp; Companion Project</h3>
-        <p><strong>canlive</strong> is a zero-server static follow-on to <a href="https://github.com/sm86-git/canpop" target="_blank" rel="noopener noreferrer"><strong>canpop</strong></a> (macro provincial demographic and economic balance). Source code, ETL scripts, SHA-256 data manifests, and full methodology notes are released under the MIT License in <a href="https://github.com/sm86-git/canlive" target="_blank" rel="noopener noreferrer"><strong>sm86-git/canlive</strong></a>.</p>
+        <h3 data-i18n="methodSec4">4. Open Source &amp; Companion Project</h3>
+        <div data-lang-only="en">
+          <p><strong>canlive</strong> is a zero-server static follow-on to <a href="https://github.com/sm86-git/canpop" target="_blank" rel="noopener noreferrer"><strong>canpop</strong></a> (macro provincial demographic and economic balance). Source code, ETL scripts, SHA-256 data manifests, and full methodology notes are released under the MIT License in <a href="https://github.com/sm86-git/canlive" target="_blank" rel="noopener noreferrer"><strong>sm86-git/canlive</strong></a>.</p>
+        </div>
+        <div data-lang-only="fr" hidden>
+          <p><strong>canlive</strong> est le prolongement statique sans serveur de <a href="https://github.com/sm86-git/canpop" target="_blank" rel="noopener noreferrer"><strong>canpop</strong></a> (équilibre démographique et économique provincial). Le code source, les scripts ETL et les manifestes SHA-256 sont publiés sous licence MIT dans <a href="https://github.com/sm86-git/canlive" target="_blank" rel="noopener noreferrer"><strong>sm86-git/canlive</strong></a>.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -371,11 +405,11 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./i18n.js?v=20261227u"></script>
-  <script src="./affordability.js?v=20261227u"></script>
-  <script src="./scoring.js?v=20261227u"></script>
-  <script src="./url-state.js?v=20261227u"></script>
-  <script src="./renderers.js?v=20261227u"></script>
-  <script src="./app.js?v=20261227u"></script>
+  <script src="./i18n.js?v=20261227w"></script>
+  <script src="./affordability.js?v=20261227w"></script>
+  <script src="./scoring.js?v=20261227w"></script>
+  <script src="./url-state.js?v=20261227w"></script>
+  <script src="./renderers.js?v=20261227w"></script>
+  <script src="./app.js?v=20261227w"></script>
 </body>
 </html>

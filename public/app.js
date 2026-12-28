@@ -6,7 +6,7 @@
   const R = window.CanliveRenderers;
   const A = window.CanliveAffordability;
   const I = window.CanliveI18n;
-  const DATA_V = '20261227u';
+  const DATA_V = '20261227w';
 
   const state = {
     metroId: 'gta',
@@ -37,6 +37,7 @@
     routingMatrix: null,
     commuteAnchorId: 'union',
     customAnchor: null,
+    mapLayer: 'fit',
     lang: 'en',
     budget: A ? { ...A.DEFAULT_BUDGET } : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, enforceCap: false, maxMonthlyCost: null },
     overlays: { transit: false, risk: false, schools: false, highSchools: false },
@@ -168,6 +169,7 @@
       ? parsed.compareIds.map((tok) => (tok.includes(':') ? tok : `${state.metroId}:${tok}`))
       : [];
     if (parsed.budget) state.budget = { ...parsed.budget };
+    if (parsed.mapLayer) state.mapLayer = parsed.mapLayer;
     if (parsed.lang) state.lang = parsed.lang;
   }
 
@@ -177,9 +179,10 @@
 
   function applyLanguage() {
     if (!I) return;
-    document.documentElement.lang = state.lang === 'fr' ? 'fr-CA' : 'en-CA';
+    const isFr = state.lang === 'fr';
+    document.documentElement.lang = isFr ? 'fr-CA' : 'en-CA';
     const langBtn = $('btn-lang');
-    if (langBtn) langBtn.textContent = state.lang === 'fr' ? 'EN' : 'FR';
+    if (langBtn) langBtn.textContent = isFr ? 'EN' : 'FR';
     const sIn = $('search-input');
     if (sIn) sIn.placeholder = tr('searchPlaceholder');
     if ($('btn-method')) $('btn-method').textContent = tr('sourcesBtn');
@@ -205,10 +208,24 @@
     if ($('btn-clear-vetoes')) $('btn-clear-vetoes').textContent = tr('clearAll');
     if ($('compare-modal-title')) $('compare-modal-title').textContent = tr('compareTitle');
     if ($('method-modal-title')) $('method-modal-title').textContent = tr('methodTitle');
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = tr(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      el.innerHTML = tr(el.dataset.i18nHtml);
+    });
+    document.querySelectorAll('[data-lang-only]').forEach((el) => {
+      el.hidden = el.dataset.langOnly !== state.lang;
+    });
+    const metroObj = state.metros.find((m) => m.id === state.metroId);
+    const metroLabel = metroObj ? metroObj.label : 'GTA';
+    const fitBtn = $('btn-fit-gta');
+    if (fitBtn) fitBtn.textContent = `${tr('fitPrefix')}${metroLabel}`;
     const lt = document.querySelector('.legend-title');
     if (lt) lt.textContent = tr('legendTitle');
     const lv = document.querySelector('.legend-veto-row span:last-child');
     if (lv) lv.textContent = tr('legendVeto');
+    renderMethodSources();
   }
 
   function parseCompareKey(key, fallbackMetro = state.metroId) {
@@ -380,14 +397,43 @@
 
       const n = state.scored.find((x) => x.featureId === fid);
       if (!n) return;
+      const isFr = state.lang === 'fr';
       const cMins = n.commute ? n.commute.mins : n.transit.doorToUnionMins;
       const cLbl = n.commute ? n.commute.anchorShort : 'Union';
       const cTxt = n.commute && n.commute.status === 'no_transit_route'
-        ? `No transit to ${escapeHtml(cLbl)}`
-        : `${cMins != null ? cMins + 'm' : 'N/A'} ${escapeHtml(cLbl)}`;
-      const status = n.isVetoed
-        ? `<div style="color:#FFB4A2;margin-top:2px">Vetoed: ${escapeHtml(n.vetoReasons[0])}</div>`
-        : `<div style="opacity:0.88;margin-top:2px">${escapeHtml(n.region)} · ${cTxt} · CSI ${n.crime.csi2025} · Tax ${n.taxRate2026.toFixed(2)}%</div>`;
+        ? (isFr ? `Sans TC vers ${escapeHtml(cLbl)}` : `No transit to ${escapeHtml(cLbl)}`)
+        : `${cMins != null ? cMins + 'm' : (isFr ? 'N/D' : 'N/A')} ${escapeHtml(cLbl)}`;
+      let layerLine = '';
+      if (state.mapLayer === 'monthly_cost') {
+        layerLine = n.affordability && n.affordability.totalMonthly != null
+          ? (isFr ? `Est. ${n.affordability.totalMonthly.toLocaleString()} $/mois` : `Est. $${n.affordability.totalMonthly.toLocaleString()}/mo`)
+          : (isFr ? 'Coût N/D (données insuff.)' : 'Cost N/A (insufficient data)');
+      } else if (state.mapLayer === 'leftover') {
+        layerLine = n.affordability && n.affordability.leftoverMonthly != null
+          ? (isFr
+              ? `${n.affordability.leftoverMonthly >= 0 ? '+' : '−'}${Math.abs(n.affordability.leftoverMonthly).toLocaleString()} $/mois rest.`
+              : `${n.affordability.leftoverMonthly >= 0 ? '+' : '−'}$${Math.abs(n.affordability.leftoverMonthly).toLocaleString()}/mo left`)
+          : (isFr ? 'Reste N/D' : 'Leftover N/A');
+      } else if (state.mapLayer === 'price') {
+        const pv = state.housingMode === 'condo'
+          ? (n.census.medianApartmentValue ?? n.census.medianDwellingValue)
+          : state.housingMode === 'freehold'
+          ? (n.census.medianGroundOrientedValue ?? n.census.medianDwellingValue)
+          : n.census.medianDwellingValue;
+        layerLine = pv
+          ? (isFr ? `Prix ${Math.round(pv / 1000).toLocaleString()} k$` : `Price $${Math.round(pv / 1000).toLocaleString()}k`)
+          : (isFr ? 'Prix N/D' : 'Price N/A');
+      } else if (state.mapLayer === 'evidence') {
+        const ev = n.housing && n.housing.evidence;
+        const conf = (n.housing && n.housing.confidence) || 'low';
+        layerLine = isFr
+          ? `Fiabilité : ${I ? I.localizeConfidence(conf, 'fr') : conf}${ev ? ` (${I ? I.localizeConfidence(ev.price, 'fr') : ev.price})` : ''}`
+          : `Evidence: ${conf}${ev ? ` (${ev.price})` : ''}`;
+      }
+      const vReason = I ? I.localizeVetoReason(n.vetoReasons[0], state.lang) : n.vetoReasons[0];
+      const status = n.isVetoed && state.mapLayer === 'fit'
+        ? `<div style="color:#FFB4A2;margin-top:2px">${escapeHtml(tr('vetoedTag'))}: ${escapeHtml(vReason)}</div>`
+        : `<div style="opacity:0.88;margin-top:2px">${layerLine ? escapeHtml(layerLine) + ' · ' : ''}${escapeHtml(n.region)} · ${cTxt} · ${isFr ? 'IGC' : 'CSI'} ${n.crime.csi2025} · ${isFr ? 'Taxe' : 'Tax'} ${n.taxRate2026.toFixed(2)}%</div>`;
 
       hoverPopup
         .setLngLat(e.lngLat)
@@ -555,7 +601,10 @@
         activePointHover = true;
         map.getCanvas().style.cursor = 'pointer';
         const p = e.features[0].properties;
-        const unionLine = p.unionMins != null ? `<br/>Scheduled to Union: <strong>${p.unionMins} min</strong>` : '';
+        const isFr = state.lang === 'fr';
+        const unionLine = p.unionMins != null
+          ? `<br/>${isFr ? 'Prévu vers Union' : 'Scheduled to Union'}: <strong>${p.unionMins} min</strong>`
+          : '';
         hoverPopup
           .setLngLat(e.features[0].geometry.coordinates)
           .setHTML(`<strong>${escapeHtml(p.name)}</strong><div style="opacity:0.9;margin-top:2px">${escapeHtml(p.mode)} · ${escapeHtml(p.line)}${unionLine}</div>`)
@@ -679,19 +728,20 @@
         activePointHover = true;
         map.getCanvas().style.cursor = 'pointer';
         const p = e.features[0].properties;
-        const frBadge = p.f ? ' <span style="color:#93C5FD">(French)</span>' : '';
+        const isFr = state.lang === 'fr';
+        const frBadge = p.f ? ` <span style="color:#93C5FD">(${isFr ? 'Français' : 'French'})</span>` : '';
         let detail = '';
         if (p.sys === 'BC') {
-          const scoreTxt = typeof p.e === 'number' ? `<strong>${p.e}%</strong> On-Track+` : 'Masked / N/A';
-          const scTxt = typeof p.sc === 'number' ? ` · Avg Scale: <strong>${p.sc}</strong>` : '';
-          detail = `Elementary · ${escapeHtml(p.m)}<br/>BC FSA (Gr. 4/7): ${scoreTxt}${scTxt}`;
+          const scoreTxt = typeof p.e === 'number' ? `<strong>${p.e}%</strong> ${isFr ? 'En voie+' : 'On-Track+'}` : (isFr ? 'Masqué / N/D' : 'Masked / N/A');
+          const scTxt = typeof p.sc === 'number' ? ` · ${isFr ? 'Échelle moy.' : 'Avg Scale'}: <strong>${p.sc}</strong>` : '';
+          detail = `${isFr ? 'Primaire' : 'Elementary'} · ${escapeHtml(p.m)}<br/>BC FSA (4e/7e) : ${scoreTxt}${scTxt}`;
         } else if (p.sys === 'AB') {
-          const scoreTxt = typeof p.e === 'number' ? `<strong>${p.e}%</strong> Acceptable` : 'N/A';
-          const exTxt = typeof p.ex === 'number' ? ` · Excellence: <strong>${p.ex}%</strong>` : '';
-          detail = `Elementary/JH · Calgary<br/>Alberta PAT (Gr. 6/9): ${scoreTxt}${exTxt}`;
+          const scoreTxt = typeof p.e === 'number' ? `<strong>${p.e}%</strong> ${isFr ? 'Acceptable' : 'Acceptable'}` : (isFr ? 'N/D' : 'N/A');
+          const exTxt = typeof p.ex === 'number' ? ` · Excellence : <strong>${p.ex}%</strong>` : '';
+          detail = `${isFr ? 'Primaire/sec. 1' : 'Elementary/JH'} · Calgary<br/>Alberta PAT (6e/9e) : ${scoreTxt}${exTxt}`;
         } else {
-          const vaTxt = typeof p.v === 'number' ? `${p.v > 0 ? '+' : ''}${p.v} pts value-add` : 'N/A';
-          detail = `Elementary · ${escapeHtml(p.m)} · EQAO: <strong>${typeof p.e === 'number' ? p.e + '%' : 'N/A'}</strong><br/>OLS Value-Add: <strong>${vaTxt}</strong>`;
+          const vaTxt = typeof p.v === 'number' ? `${p.v > 0 ? '+' : ''}${p.v} ${isFr ? 'pts VA' : 'pts value-add'}` : (isFr ? 'N/D' : 'N/A');
+          detail = `${isFr ? 'Primaire' : 'Elementary'} · ${escapeHtml(p.m)} · ${isFr ? 'OQRE' : 'EQAO'} : <strong>${typeof p.e === 'number' ? p.e + '%' : (isFr ? 'N/D' : 'N/A')}</strong><br/>${isFr ? 'Valeur ajoutée OLS' : 'OLS Value-Add'} : <strong>${vaTxt}</strong>`;
         }
         hoverPopup
           .setLngLat(e.features[0].geometry.coordinates)
@@ -743,26 +793,27 @@
         activePointHover = true;
         map.getCanvas().style.cursor = 'pointer';
         const p = e.features[0].properties;
-        const frBadge = p.f ? ' <span style="color:#C4B5FD">(French)</span>' : '';
-        const enrTxt = p.enr ? ` · ${Number(p.enr).toLocaleString()} students` : '';
-        let detail = `<div style="opacity:0.9;margin-top:2px">${escapeHtml(p.b || 'Public')} · ${escapeHtml(p.m || '')}${enrTxt}`;
+        const isFr = state.lang === 'fr';
+        const frBadge = p.f ? ` <span style="color:#C4B5FD">(${isFr ? 'Français' : 'French'})</span>` : '';
+        const enrTxt = p.enr ? ` · ${Number(p.enr).toLocaleString()} ${isFr ? 'élèves' : 'students'}` : '';
+        let detail = `<div style="opacity:0.9;margin-top:2px">${escapeHtml(p.b || (isFr ? 'Public' : 'Public'))} · ${escapeHtml(p.m || '')}${enrTxt}`;
         if (p.sys === 'BC' && typeof p.e === 'number') {
           const n10 = typeof p.c1 === 'number' ? `${p.c1}%` : '—';
           const lit = typeof p.c2 === 'number' ? `${p.c2}%` : '—';
-          const wTxt = p.w ? ` · ${Number(p.w).toLocaleString()} writers` : '';
-          detail += `<br/>Numeracy 10: <strong>${n10}</strong> · Literacy 10/12: <strong>${lit}</strong><br/>BC Grad Prof.+: <strong>${p.e}%</strong>${wTxt}`;
+          const wTxt = p.w ? ` · ${Number(p.w).toLocaleString()} ${isFr ? 'candidats' : 'writers'}` : '';
+          detail += `<br/>${isFr ? 'Numératie 10' : 'Numeracy 10'} : <strong>${n10}</strong> · ${isFr ? 'Littératie 10/12' : 'Literacy 10/12'} : <strong>${lit}</strong><br/>BC Grad Prof.+ : <strong>${p.e}%</strong>${wTxt}`;
         } else if (p.sys === 'AB' && typeof p.e === 'number') {
           const avgTxt = typeof p.c1 === 'number' ? `${p.c1}%` : '—';
           const excTxt = typeof p.c2 === 'number' ? `${p.c2}%` : '—';
-          const wTxt = p.w ? ` · ${Number(p.w).toLocaleString()} writers` : '';
-          detail += `<br/>Exam Avg: <strong>${avgTxt}</strong> · Excellence: <strong>${excTxt}</strong><br/>Diploma Pass: <strong>${p.e}%</strong>${wTxt}`;
+          const wTxt = p.w ? ` · ${Number(p.w).toLocaleString()} ${isFr ? 'candidats' : 'writers'}` : '';
+          detail += `<br/>${isFr ? 'Moy. examen' : 'Exam Avg'} : <strong>${avgTxt}</strong> · Excellence : <strong>${excTxt}</strong><br/>${isFr ? 'Réussite diplôme' : 'Diploma Pass'} : <strong>${p.e}%</strong>${wTxt}`;
         } else if (typeof p.e === 'number') {
           const g9Txt = typeof p.g9 === 'number' ? `${p.g9}%` : '—';
           const osTxt = typeof p.os === 'number' ? `${p.os}%` : '—';
-          const vaTxt = typeof p.v === 'number' ? `${p.v > 0 ? '+' : ''}${p.v} pts` : 'N/A';
-          detail += `<br/>Gr. 9 Math: <strong>${g9Txt}</strong> · Gr. 10 OSSLT: <strong>${osTxt}</strong><br/>Avg: <strong>${p.e}%</strong> · Secondary VA: <strong>${vaTxt}</strong>`;
+          const vaTxt = typeof p.v === 'number' ? `${p.v > 0 ? '+' : ''}${p.v} pts` : (isFr ? 'N/D' : 'N/A');
+          detail += `<br/>${isFr ? 'Maths 9e' : 'Gr. 9 Math'} : <strong>${g9Txt}</strong> · ${isFr ? 'TPCL 10e' : 'Gr. 10 OSSLT'} : <strong>${osTxt}</strong><br/>${isFr ? 'Moy.' : 'Avg'} : <strong>${p.e}%</strong> · ${isFr ? 'VA secondaire' : 'Secondary VA'} : <strong>${vaTxt}</strong>`;
         } else {
-          detail += `<br/>Public secondary directory (no open provincial exam CSV)`;
+          detail += `<br/>${isFr ? 'Répertoire public secondaire (sans CSV d’examens ouvert)' : 'Public secondary directory (no open provincial exam CSV)'}`;
         }
         detail += '</div>';
         hoverPopup
@@ -791,27 +842,36 @@
     });
     try {
       const sm = getSchoolMetrics();
+      const isFr = state.lang === 'fr';
       let label = '';
       if (key === 'transit') {
         await ensureTransitOverlay();
-        label = state.metroId === 'gta' ? 'GO Rail, TTC Subway & Streetcar' : 'Rapid Transit lines & stations';
+        label = state.metroId === 'gta'
+          ? (isFr ? 'GO Rail, métro et tramway TTC' : 'GO Rail, TTC Subway & Streetcar')
+          : (isFr ? 'lignes et stations de transport rapide' : 'Rapid Transit lines & stations');
       } else if (key === 'risk') {
         await ensureRiskOverlay();
-        label = 'Airport Proximity Zones & Valleys';
+        label = isFr ? 'zones aéroport et vallées' : 'Airport Proximity Zones & Valleys';
       } else if (key === 'schools') {
         const geo = await ensureSchoolsOverlay();
         const cnt = geo?.features?.length;
-        const sysName = sm.province === 'BC' ? 'BC FSA' : sm.province === 'AB' ? 'Alberta PAT' : 'EQAO';
-        label = cnt ? `${cnt.toLocaleString()} Elementary ${sysName} Schools` : `Elementary ${sysName} Schools`;
+        const sysName = sm.province === 'BC' ? 'BC FSA' : sm.province === 'AB' ? 'Alberta PAT' : (isFr ? 'OQRE' : 'EQAO');
+        label = cnt
+          ? (isFr ? `${cnt.toLocaleString()} écoles primaires (${sysName})` : `${cnt.toLocaleString()} Elementary ${sysName} Schools`)
+          : (isFr ? `écoles primaires (${sysName})` : `Elementary ${sysName} Schools`);
       } else if (key === 'highSchools') {
         const geo = await ensureHighSchoolsOverlay();
         const cnt = geo?.features?.length;
-        label = cnt ? `${cnt.toLocaleString()} High Schools` : 'High Schools';
+        label = cnt
+          ? (isFr ? `${cnt.toLocaleString()} écoles secondaires` : `${cnt.toLocaleString()} High Schools`)
+          : (isFr ? 'écoles secondaires' : 'High Schools');
       }
-      showToast(`${state.overlays[key] ? 'Showing' : 'Hid'} ${label}`);
+      showToast(isFr
+        ? `${state.overlays[key] ? 'Affichage' : 'Masquage'} : ${label}`
+        : `${state.overlays[key] ? 'Showing' : 'Hid'} ${label}`);
     } catch (err) {
       console.warn('Overlay toggle error:', err);
-      showToast('Could not load map overlay');
+      showToast(state.lang === 'fr' ? 'Impossible de charger la couche' : 'Could not load map overlay');
     }
   }
 
@@ -836,13 +896,38 @@
     }
   }
 
+  function renderMapLegend() {
+    const legEl = $('map-legend');
+    if (!legEl || !S || !S.MAP_LAYER_LEGENDS) return;
+    const baseSpec = S.MAP_LAYER_LEGENDS[state.mapLayer] || S.MAP_LAYER_LEGENDS.fit;
+    const spec = I ? I.localizeMapLegend(state.mapLayer, baseSpec, state.lang) : baseSpec;
+    const swatches = spec.colors.map((c) => `<span class="swatch" style="background:${c}"></span>`).join('');
+    const labels = spec.labels.map((l) => `<span>${escapeHtml(l)}</span>`).join('');
+    const foot = spec.showVeto
+      ? `<div class="legend-veto-row"><span class="swatch-veto"></span><span>${escapeHtml(tr('legendVeto'))}</span></div>`
+      : (spec.note ? `<div class="legend-veto-row" style="font-size:10.5px;opacity:0.85"><span>${escapeHtml(spec.note)}</span></div>` : '');
+    legEl.innerHTML = `
+      <div class="legend-title">${escapeHtml(spec.title)}</div>
+      <div class="legend-scale">${swatches}</div>
+      <div class="legend-labels">${labels}</div>
+      ${foot}
+    `;
+  }
+
   function updateMapData(visibleItems) {
     const activeCount = visibleItems.filter((n) => !n.isVetoed).length;
     const vetoedCount = visibleItems.filter((n) => n.isVetoed).length;
+    const mLbl = (state.metros.find((m) => m.id === state.metroId) || { label: 'GTA' }).label;
     $('map-summary-stat').textContent =
       vetoedCount > 0
-        ? `${activeCount} matching · ${vetoedCount} vetoed`
-        : `${visibleItems.length} official ${(state.metros.find((m) => m.id === state.metroId) || { label: 'GTA' }).label} areas`;
+        ? `${activeCount} ${tr('matchingWord')} · ${vetoedCount} ${tr('vetoedWord')}`
+        : (state.lang === 'fr'
+            ? `${visibleItems.length} ${tr('officialAreasWord')} (${mLbl})`
+            : `${visibleItems.length} ${tr('officialAreasWord')} ${mLbl} ${tr('areasWord')}`);
+
+    const sel = $('map-layer-select');
+    if (sel) sel.value = state.mapLayer || 'fit';
+    renderMapLegend();
 
     if (!mapLoaded || !state.boundariesGeo) return;
     if (!map.getSource('gta-areas')) setupMapLayers();
@@ -858,7 +943,7 @@
         const hidden = !visibleIds.has(id);
         const isSelected = id === state.selectedId;
         const isVetoed = n ? n.isVetoed : false;
-        const fillColor = !n ? '#CBD5E1' : isVetoed ? '#B8422B' : S.scoreColor(n.fitScore);
+        const fillColor = !n ? '#CBD5E1' : S.mapLayerColor(n, state.mapLayer, state.housingMode);
         return {
           ...ft,
           properties: {
@@ -882,11 +967,13 @@
     $('match-count').textContent = String(matchCount);
 
     const personaObj = state.personas.find((p) => p.id === state.activePersona);
-    const modeLabels = { rent: 'Renting', condo: 'Condo', freehold: 'Freehold' };
+    const modeLabels = { rent: tr('modeRent'), condo: tr('modeCondo'), freehold: tr('modeFreehold') };
+    const bedLabels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
     const modeTag = state.housingMode !== 'all' ? ` · ${modeLabels[state.housingMode] || state.housingMode}` : '';
-    const bedTag = state.rentBedrooms !== '2br' ? ` · ${state.rentBedrooms.toUpperCase()}` : '';
-    const trTag = state.commuteMode !== 'transit' ? ` · ${state.commuteMode === 'drive' ? 'Drive' : 'Fastest'}` : '';
-    $('active-persona-label').textContent = (personaObj ? personaObj.name : 'Custom') + modeTag + bedTag + trTag;
+    const bedTag = state.rentBedrooms !== '2br' ? ` · ${bedLabels[state.rentBedrooms] || state.rentBedrooms.toUpperCase()}` : '';
+    const trTag = state.commuteMode !== 'transit' ? ` · ${state.commuteMode === 'drive' ? tr('cmodeDrive') : tr('cmodeBest')}` : '';
+    const personaName = personaObj ? (I ? I.localizePersonaName(personaObj, state.lang) : personaObj.name) : tr('customProfile');
+    $('active-persona-label').textContent = personaName + modeTag + bedTag + trTag;
 
     const metroObj = state.metros.find((m) => m.id === state.metroId);
     listEl.innerHTML = R.renderListHtml(visibleItems, {
@@ -946,7 +1033,7 @@
       };
       renderControls();
       recomputeAndRender();
-      showToast(`Commute anchor set to ${n.name}`);
+      showToast(state.lang === 'fr' ? `Ancrage défini sur ${n.name}` : `Commute anchor set to ${n.name}`);
     });
     $('dossier-zoom-btn').addEventListener('click', () => {
       if (map) {
@@ -961,7 +1048,7 @@
         (p) => `
         <button type="button" class="persona-btn${state.activePersona === p.id ? ' active' : ''}" data-persona="${escapeHtml(p.id)}">
           <strong>${escapeHtml(I ? I.localizePersonaName(p, state.lang) : p.name)}</strong>
-          <span>${escapeHtml(p.tagline)}</span>
+          <span>${escapeHtml(I ? I.localizePersonaTagline(p, state.lang) : p.tagline)}</span>
         </button>
       `
       )
@@ -992,11 +1079,11 @@
     $('veto-stack').innerHTML = state.dealBreakers
       .map((db) => {
         const isEnabled = Object.prototype.hasOwnProperty.call(state.vetoes, db.id);
-        let dbLabel = db.label;
+        let dbLabel = I ? I.localizeDealBreakerLabel(db, state.lang) : db.label;
         if (db.id === 'maxUnionMins' && !(state.metroId === 'gta' && activeAnc.id === 'union')) {
-          dbLabel = `Max Commute to ${activeAnc.short}`;
+          dbLabel = `${tr('maxCommuteToPrefix')}${activeAnc.short}`;
         } else if (db.id === 'minParkPct' && parksPendingAll) {
-          dbLabel = `${db.label} (pending GIS — inactive here)`;
+          dbLabel = `${dbLabel}${tr('parksPendingSuffix')}`;
         }
         if (db.type === 'toggle') {
           return `
@@ -1006,7 +1093,7 @@
                   <input type="checkbox" data-veto-toggle="${db.id}" ${isEnabled ? 'checked' : ''} />
                   <span>${escapeHtml(dbLabel)}</span>
                 </label>
-                <span class="veto-readout">${isEnabled ? 'Active' : 'Off'}</span>
+                <span class="veto-readout">${isEnabled ? tr('active') : tr('off')}</span>
               </div>
             </div>
           `;
@@ -1021,7 +1108,7 @@
                 <input type="checkbox" data-veto-range-enable="${db.id}" data-default="${currentVal}" ${isEnabled ? 'checked' : ''} />
                 <span>${escapeHtml(dbLabel)}</span>
               </label>
-              <span class="veto-readout" id="vread-${db.id}">${isEnabled ? fmtVal : 'Off'}</span>
+              <span class="veto-readout" id="vread-${db.id}">${isEnabled ? fmtVal : tr('off')}</span>
             </div>
             <div class="veto-slider-wrap">
               <input
@@ -1045,7 +1132,7 @@
         ? state.meta.regions
         : ['Toronto', 'Peel', 'York', 'Halton', 'Durham'];
       const metroObj = state.metros.find((m) => m.id === state.metroId);
-      const allLabel = metroObj ? `All ${metroObj.label}` : 'All GTA';
+      const allLabel = metroObj ? `${tr('allMetroPrefix')}${metroObj.label}` : `${tr('allMetroPrefix')}GTA`;
       regBar.innerHTML = [
         `<button type="button" class="chip${state.region === 'ALL' ? ' active' : ''}" data-region="ALL">${escapeHtml(allLabel)}</button>`,
         ...regions.map(
@@ -1082,17 +1169,18 @@
   function renderBudgetControls() {
     const b = state.budget;
     if (!b) return;
+    const isFr = state.lang === 'fr';
     const incEl = $('budget-income');
     if (incEl) incEl.value = String(b.grossIncome);
     const incVal = $('budget-income-val');
-    if (incVal) incVal.textContent = `$${b.grossIncome.toLocaleString()}/yr`;
+    if (incVal) incVal.textContent = isFr ? `${b.grossIncome.toLocaleString()} $${tr('yrSuffix')}` : `$${b.grossIncome.toLocaleString()}${tr('yrSuffix')}`;
     document.querySelectorAll('.budget-preset-btn').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.inc) === b.grossIncome);
     });
     const dpEl = $('budget-down');
     if (dpEl) dpEl.value = String(b.downPayment);
     const dpVal = $('budget-down-val');
-    if (dpVal) dpVal.textContent = `$${b.downPayment.toLocaleString()}`;
+    if (dpVal) dpVal.textContent = isFr ? `${b.downPayment.toLocaleString()} $` : `$${b.downPayment.toLocaleString()}`;
     const rateEl = $('budget-rate');
     if (rateEl) rateEl.value = String(b.interestRate);
     const rateVal = $('budget-rate-val');
@@ -1112,13 +1200,18 @@
       capRng.disabled = !b.enforceCap;
       if (b.maxMonthlyCost) capRng.value = String(b.maxMonthlyCost);
     }
-    if (capOut) capOut.textContent = b.enforceCap && b.maxMonthlyCost ? `$${b.maxMonthlyCost.toLocaleString()}/mo` : 'Off';
+    if (capOut) {
+      capOut.textContent = b.enforceCap && b.maxMonthlyCost
+        ? (isFr ? `${b.maxMonthlyCost.toLocaleString()} $${tr('moSuffix')}` : `$${b.maxMonthlyCost.toLocaleString()}${tr('moSuffix')}`)
+        : tr('off');
+    }
     if (capCard) capCard.classList.toggle('enabled', Boolean(b.enforceCap));
   }
 
   function renderBudgetSummary() {
     const el = $('budget-summary-card');
     if (!el || !A) return;
+    const isFr = state.lang === 'fr';
     const prov = A.PROVINCE_BY_METRO[state.metroId] || 'ON';
     const netMo = A.estimateMonthlyNetIncome(state.budget.grossIncome, prov, state.budget.earners);
     const avgTax = state.rawNeighbourhoods.length > 0
@@ -1127,18 +1220,21 @@
     const maxPrice = A.estimateMaxAffordablePrice(state.budget, prov, avgTax);
     const comfy = state.scored.filter((n) => n.affordability && n.affordability.status === 'comfortable').length;
     const stretched = state.scored.filter((n) => n.affordability && n.affordability.status === 'stretched').length;
-    const modeLabel = state.housingMode === 'rent' ? 'Renting' : state.housingMode === 'condo' ? 'Buying Condo' : state.housingMode === 'freehold' ? 'Buying House' : 'Buying Benchmark';
+    const modeLabel = state.housingMode === 'rent' ? tr('modeRent') : state.housingMode === 'condo' ? tr('buyingCondo') : state.housingMode === 'freehold' ? tr('buyingHouse') : tr('buyingBenchmark');
+    const maxPriceStr = maxPrice > 0
+      ? (isFr ? `${Math.round(maxPrice / 1000).toLocaleString()} k$` : `$${Math.round(maxPrice / 1000).toLocaleString()}k`)
+      : tr('downPmtLimited');
     el.innerHTML = `
       <div class="budget-summary-item">
-        <span>Est. Net Take-Home (${escapeHtml(prov)})</span>
-        <strong>$${netMo.toLocaleString()}/mo</strong>
+        <span>${escapeHtml(tr('estNetTakeHome'))} (${escapeHtml(prov)})</span>
+        <strong>${isFr ? `${netMo.toLocaleString()} $${tr('moSuffix')}` : `$${netMo.toLocaleString()}${tr('moSuffix')}`}</strong>
       </div>
       <div class="budget-summary-item">
-        <span>OSFI Max Purchase</span>
-        <strong>${maxPrice > 0 ? '$' + Math.round(maxPrice / 1000).toLocaleString() + 'k' : 'Down-pmt limited'}</strong>
+        <span>${escapeHtml(tr('osfiMaxPurchase'))}</span>
+        <strong>${escapeHtml(maxPriceStr)}</strong>
       </div>
       <div class="budget-summary-wide">
-        ${escapeHtml(modeLabel)}: <strong>${comfy}</strong> comfortable · <strong>${stretched}</strong> stretched (of ${state.scored.length})
+        ${escapeHtml(modeLabel)}: <strong>${comfy}</strong> ${escapeHtml(tr('comfortableLower'))} · <strong>${stretched}</strong> ${escapeHtml(tr('stretchedLower'))} (${escapeHtml(tr('ofWord'))} ${state.scored.length})
       </div>
     `;
   }
@@ -1188,7 +1284,7 @@
       new Set(keys.map((k) => parseCompareKey(k).metroId).filter((mId) => mId !== state.metroId && !state.metroCache[mId]))
     );
     if (neededMetros.length > 0) {
-      bodyEl.innerHTML = '<p class="helper-copy">Loading comparison data for selected metros…</p>';
+      bodyEl.innerHTML = `<p class="helper-copy">${escapeHtml(tr('compareLoading'))}</p>`;
       await Promise.all(neededMetros.map((mId) => ensureMetroDataCached(mId)));
     }
     const metroMetaMap = new Map(state.metros.map((m) => [m.id, m]));
@@ -1286,7 +1382,7 @@
     if (state.meta.sources) {
       $('method-sources-table').innerHTML = `
         <table class="compare-table" style="margin-bottom:16px">
-          <thead><tr><th>Category</th><th>Official Source</th><th>Period</th></tr></thead>
+          <thead><tr><th>${escapeHtml(tr('tableCategory'))}</th><th>${escapeHtml(tr('tableOfficialSource'))}</th><th>${escapeHtml(tr('tablePeriod'))}</th></tr></thead>
           <tbody>
             ${state.meta.sources
               .map(
@@ -1331,15 +1427,17 @@
     const mLabel = mInfo ? mInfo.label : metroId.toUpperCase();
     if (idx >= 0) {
       state.compareIds.splice(idx, 1);
-      showToast('Removed from comparison');
+      showToast(state.lang === 'fr' ? 'Retiré de la comparaison' : 'Removed from comparison');
     } else {
       if (state.compareIds.length >= 3) {
-        showToast('Comparison holds up to 3 areas — remove one first');
+        showToast(state.lang === 'fr' ? 'Maximum de 3 secteurs — retirez-en un d’abord' : 'Comparison holds up to 3 areas — remove one first');
         return;
       }
       state.compareIds.push(key);
       const areaObj = metroId === state.metroId ? state.scored.find((x) => x.id === areaId) : null;
-      showToast(areaObj ? `Added ${areaObj.name} (${mLabel}) to compare` : `Added to comparison (${mLabel})`);
+      showToast(state.lang === 'fr'
+        ? (areaObj ? `${areaObj.name} (${mLabel}) ajouté à la comparaison` : `Ajouté à la comparaison (${mLabel})`)
+        : (areaObj ? `Added ${areaObj.name} (${mLabel}) to compare` : `Added to comparison (${mLabel})`));
     }
     renderCompareButton();
     renderList(getFilteredScored());
@@ -1393,8 +1491,8 @@
         state.housingMode = btn.dataset.hmode;
         renderControls();
         recomputeAndRender();
-        const names = { all: 'Balanced', rent: 'Renting', condo: 'Condo', freehold: 'Freehold' };
-        showToast(`Housing mode: ${names[state.housingMode]}`);
+        const names = { all: tr('modeAll'), rent: tr('modeRent'), condo: tr('modeCondo'), freehold: tr('modeFreehold') };
+        showToast(state.lang === 'fr' ? `Mode logement : ${names[state.housingMode]}` : `Housing mode: ${names[state.housingMode]}`);
       });
     }
 
@@ -1406,8 +1504,8 @@
         state.rentBedrooms = btn.dataset.bedrooms;
         renderControls();
         recomputeAndRender();
-        const labels = { studio: 'Studio', '1br': '1-Bedroom', '2br': '2-Bedroom', '3br': '3+ Bedroom' };
-        showToast(`CMHC rent unit: ${labels[state.rentBedrooms] || state.rentBedrooms}`);
+        const labels = { studio: tr('bedStudio'), '1br': tr('bed1br'), '2br': tr('bed2br'), '3br': tr('bed3br') };
+        showToast(state.lang === 'fr' ? `Logement SCHL : ${labels[state.rentBedrooms] || state.rentBedrooms}` : `CMHC rent unit: ${labels[state.rentBedrooms] || state.rentBedrooms}`);
       });
     }
 
@@ -1418,7 +1516,7 @@
         renderControls();
         recomputeAndRender();
         const anc = getActiveCommuteAnchor();
-        showToast(`Commute anchor: ${anc.label}`);
+        showToast(state.lang === 'fr' ? `Ancrage trajet : ${anc.label}` : `Commute anchor: ${anc.label}`);
       });
     }
 
@@ -1430,8 +1528,8 @@
         state.commuteMode = btn.dataset.cmode;
         renderControls();
         recomputeAndRender();
-        const labels = { transit: 'Transit (GTFS)', drive: 'Driving (OSM)', best: 'Fastest Mode' };
-        showToast(`Commute travel mode: ${labels[state.commuteMode] || state.commuteMode}`);
+        const labels = { transit: tr('cmodeTransit'), drive: tr('cmodeDrive'), best: tr('cmodeBest') };
+        showToast(state.lang === 'fr' ? `Mode de déplacement : ${labels[state.commuteMode] || state.commuteMode}` : `Commute travel mode: ${labels[state.commuteMode] || state.commuteMode}`);
       });
     }
 
@@ -1470,7 +1568,9 @@
       const btn = e.target.closest('[data-persona]');
       if (!btn) return;
       applyPersona(btn.dataset.persona, true);
-      showToast(`Applied "${btn.querySelector('strong').textContent}" profile`);
+      showToast(state.lang === 'fr'
+        ? `Profil « ${btn.querySelector('strong').textContent} » appliqué`
+        : `Applied "${btn.querySelector('strong').textContent}" profile`);
     });
 
     $('weights-stack').addEventListener('input', (e) => {
@@ -1481,14 +1581,14 @@
       state.weights[id] = val;
       state.activePersona = 'custom';
       const readout = $(`wval-${id}`);
-      if (readout) readout.textContent = val === 0 ? 'Ignore' : `${val} / 5`;
+      if (readout) readout.textContent = val === 0 ? tr('ignore') : `${val} / 5`;
       document.querySelectorAll('.persona-btn').forEach((b) => b.classList.remove('active'));
       recomputeAndRender();
     });
 
     $('btn-reset-weights').addEventListener('click', () => {
       applyPersona('balanced', true);
-      showToast('Reset weights & guardrails to Balanced');
+      showToast(state.lang === 'fr' ? 'Pondérations et critères réinitialisés' : 'Reset weights & guardrails to Balanced');
     });
 
     $('veto-stack').addEventListener('change', (e) => {
@@ -1537,7 +1637,7 @@
       state.vetoes = {};
       renderControls();
       recomputeAndRender();
-      showToast('Cleared all deal-breaker guardrails');
+      showToast(state.lang === 'fr' ? 'Tous les critères éliminatoires ont été effacés' : 'Cleared all deal-breaker guardrails');
     });
 
     const bInc = $('budget-income');
@@ -1619,7 +1719,18 @@
           : { grossIncome: 120000, downPayment: 100000, interestRate: 4.5, earners: 1, commuters: 1, enforceCap: false, maxMonthlyCost: null };
         renderBudgetControls();
         recomputeAndRender();
-        showToast('Reset household budget to defaults');
+        showToast(state.lang === 'fr' ? 'Budget réinitialisé' : 'Reset household budget to defaults');
+      });
+    }
+
+    const layerSel = $('map-layer-select');
+    if (layerSel) {
+      layerSel.addEventListener('change', (e) => {
+        state.mapLayer = e.target.value;
+        updateMapData(getFilteredScored());
+        const baseSpec = S && S.MAP_LAYER_LEGENDS && S.MAP_LAYER_LEGENDS[state.mapLayer];
+        const spec = baseSpec && I ? I.localizeMapLegend(state.mapLayer, baseSpec, state.lang) : baseSpec;
+        if (spec) showToast(state.lang === 'fr' ? `Couche : ${spec.title}` : `Map layer: ${spec.title}`);
       });
     }
 
@@ -1662,6 +1773,9 @@
         applyLanguage();
         renderControls();
         recomputeAndRender();
+        if (!$('compare-modal').hidden) {
+          renderCompareModal().catch((err) => console.error('Compare refresh error:', err));
+        }
       });
     }
 
@@ -1688,7 +1802,7 @@
       $('compare-modal').hidden = false;
       renderCompareModal().catch((err) => {
         console.error('Compare modal error:', err);
-        $('compare-modal-body').innerHTML = '<p class="helper-copy">Could not load one of the selected metros for comparison.</p>';
+        $('compare-modal-body').innerHTML = `<p class="helper-copy">${escapeHtml(tr('compareLoadErr'))}</p>`;
       });
     });
 
@@ -1704,10 +1818,14 @@
       const url = buildShareUrl();
       try {
         await navigator.clipboard.writeText(url);
-        showToast('Shareable link copied (includes metro, weights & guardrails)');
+        showToast(state.lang === 'fr'
+          ? 'Lien de partage copié (métropole, poids et critères inclus)'
+          : 'Shareable link copied (includes metro, weights & guardrails)');
       } catch (_err) {
         window.history.replaceState(null, '', url);
-        showToast('Updated address bar with shareable link');
+        showToast(state.lang === 'fr'
+          ? 'Barre d’adresse mise à jour avec le lien de partage'
+          : 'Updated address bar with shareable link');
       }
     });
 
@@ -1876,7 +1994,7 @@
     if (brandCount) brandCount.textContent = `${label} · ${state.rawNeighbourhoods.length}`;
 
     const fitBtn = $('btn-fit-gta');
-    if (fitBtn) fitBtn.textContent = `Fit ${label}`;
+    if (fitBtn) fitBtn.textContent = `${tr('fitPrefix')}${label}`;
     const toBtn = $('btn-zoom-toronto');
     if (toBtn) toBtn.hidden = metroId !== 'gta';
     document.querySelectorAll('#map-overlays-bar .overlay-pill[data-gta-only="true"]').forEach((btn) => {
@@ -1907,7 +2025,9 @@
     }
 
     if (!isBoot) {
-      showToast(`Switched to ${metroObj ? metroObj.full : label} (${state.rawNeighbourhoods.length} areas)`);
+      showToast(state.lang === 'fr'
+        ? `Métropole : ${metroObj ? metroObj.full : label} (${state.rawNeighbourhoods.length} secteurs)`
+        : `Switched to ${metroObj ? metroObj.full : label} (${state.rawNeighbourhoods.length} areas)`);
     }
 
     fetchLiveAqhiDirect(metroId)

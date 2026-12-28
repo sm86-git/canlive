@@ -994,6 +994,25 @@ html, body {
   color: var(--pine);
 }
 
+.map-chip-select {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.map-chip-select:hover,
+.map-chip-select:focus {
+  border-color: var(--pine);
+  outline: none;
+}
+
 .map-stat {
   background: rgba(20, 27, 34, 0.86);
   color: #FFFFFF;

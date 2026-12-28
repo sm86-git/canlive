@@ -16,7 +16,101 @@
       .replace(/"/g, '&quot;');
   }
 
+  function i18nHelper(ctx) {
+    const I = global.CanliveI18n;
+    const lang = I ? I.normLang(ctx && ctx.lang) : 'en';
+    const isFr = lang === 'fr';
+    const EN_FALLBACK = {
+      noMatchCopy: 'No areas match your current search or filters. Try relaxing a deal-breaker or resetting region filters.',
+      toPrefix: 'To ',
+      noTransit: 'No transit',
+      dataNA: 'Data N/A',
+      tax2026: '2026 Tax',
+      csi2025: '2025 CSI',
+      vetoedTag: 'Vetoed',
+      inCompare: 'In Compare',
+      addCompare: '+ Compare',
+      addedToCompare: '✓ Added to Compare',
+      compareThisArea: '+ Compare this area',
+      setAsWorkplace: 'Set as workplace',
+      zoomMapHere: 'Zoom map here',
+      anchoredFitRange: 'Anchored Fit (0–100)',
+      percentileLabel: 'Percentile',
+      vetoBannerTitle: 'Vetoed by your active Deal-Breaker guardrails:',
+      kpiTax: '2026 Property Tax',
+      kpiIncome: '2021 Median Income',
+      kpiCrime: '2025 Crime (CSI)',
+      kpiAqhi: 'Live ECCC Air Quality',
+      kpiLocalHs: 'Local High Schools',
+      liveFeed: 'Live feed',
+      residentialRate: 'residential rate',
+      rentHere: 'Rent here',
+      ownHere: 'Own here',
+      grossShare: 'Gross share',
+      affordDisclaimer: 'Planning estimate using 2026 federal/provincial tax brackets, Canadian semi-annual compounding, CMHC Oct 2026 rents, and published transit/driving baselines. Not mortgage or tax advice.',
+      ignoredTag: 'Ignored',
+      localNearbyHsTitle: 'Local & Nearby High Schools',
+      airportProxyTitle: 'Airport Proximity (Radius Proxy)',
+      airportProxyDisclaimer: 'Distance-radius screening proxy — not official NAV CANADA runway tracks or NEF noise contours.',
+      ecccWinterTitle: 'ECCC Winter Normals',
+      acuteHospitalTitle: 'Acute Hospital Access',
+      metricHeader: 'Official Open-Data Metric',
+      removeBtn: 'Remove',
+      crossMetroTitle: 'Cross-Metro Comparison',
+      compareEmpty: 'Select 2 or 3 areas to compare side by side.',
+      cmpFitScore: 'Anchored Fit Score',
+      cmpMonthlyCost: 'Est. Monthly Cost (Housing + Commute)',
+      cmpScalePop: 'Geographic Scale & Pop.',
+      cmpTaxRate: '2026 Property Tax Rate',
+      cmpIncomeStress: '2021 Median Income & Stress',
+      cmpValuePi: 'Owner-Estimated / Assessed Value & P/I',
+      cmpTenureConf: 'Tenure, Condo & Housing Confidence',
+      cmpStructural: 'Ground-Oriented / Multi-Unit Apt (Structural)',
+      cmpCommuteCross: 'Morning Commute (to Metro Anchor)',
+      cmpCrime: '2025 Crime Severity (CSI)',
+      cmpElemExam: 'Elementary School Exam',
+      cmpHsExam: 'High School Exam',
+      cmpParks: 'Public Parks & Reserves',
+      cmpAmenities: 'Walkable Amenities (StatCan PMD)',
+      cmpWinterHosp: 'Winter Jan Mean & Hospital',
+      schoolsNA: 'Schools N/A',
+      hsInside: 'HS inside',
+      kmToHs: 'km to HS',
+      inArea: 'In area',
+      studentsLabel: 'students',
+      directoryOnlyNote: 'Official directory pin (no open exam CSV)',
+      noTransitRoute: 'No transit route',
+      pendingGisNeutral: 'Pending GIS (neutral)',
+      suppressedNA: 'Suppressed / N/A',
+      unavailable: 'Unavailable',
+      rentShort: 'Rent',
+      ownShort: 'Own',
+      leftShort: 'left',
+      ownerWord: 'owner',
+      renterWord: 'renter',
+      driveWord: 'Drive',
+      groceryWord: 'Grocery',
+      pharmacyWord: 'Pharmacy',
+      hospitalWord: 'Hospital',
+      statusComfortable: 'Comfortable',
+      statusStretched: 'Stretched',
+      statusOverBudget: 'Over Budget',
+      statusInsufficient: 'Insufficient data',
+      legendVeto: 'Vetoed by guardrail',
+      monthlyCostTitle: 'Household Monthly Cost',
+      breakdownTitle: '7-Dimension Open-Data Breakdown',
+      contextTitle: 'Unscored Context & Screening Proxies',
+      buyingCondo: 'Buying Condo',
+      buyingBenchmark: 'Buying Benchmark',
+      estNetTakeHome: 'Est. Net Take-Home',
+      ofWord: 'of'
+    };
+    const L = (k) => (I ? I.t(k, lang) : (EN_FALLBACK[k] || k));
+    return { I, lang, isFr, L };
+  }
+
   function buildDimensionFacts(dimId, n, ctx) {
+    const { isFr } = i18nHelper(ctx);
     const c = n.census;
     const cr = n.crime;
     const sc = n.schools;
@@ -32,68 +126,124 @@
       case 'housing': {
         const h = n.housing || null;
         const bed = (ctx && ctx.rentBedrooms) || (n.dataPrecision && n.dataPrecision.activeRentBedroom) || '2br';
-        const bedLabels = { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
+        const bedLabels = isFr
+          ? { studio: 'Studio', '1br': '1 ch.', '2br': '2 ch.', '3br': '3 ch.+' }
+          : { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
         const bedKeys = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' };
-        const modeNotes = {
-          all: 'Balanced (tax 25%, owner stress 20%, renter stress 20%, value 15%, CMHC rent 12%, price/income 8%)',
-          rent: `Renting (renter stress 35%, CMHC ${bedLabels[bed] || '2BR'} rent 35%, renter share 20%, vacancy 10%)`,
-          condo: 'Condo (condo/owner-apt share 22%, tax 22%, condo price/income 20%, owner stress 18%, apt value 18%)',
-          freehold: 'Freehold (owner ground-oriented share 26%, tax 22%, house price/income 20%, owner stress 16%, house value 16%)'
-        };
+        const modeNotes = isFr
+          ? {
+              all: 'Équilibré (taxe 25 %, effort prop. 20 %, effort loc. 20 %, valeur 15 %, loyer SCHL 12 %, prix/revenu 8 %)',
+              rent: `Locatif (effort loc. 35 %, loyer SCHL ${bedLabels[bed] || '2 ch.'} 35 %, part loc. 20 %, inoccupation 10 %)`,
+              condo: 'Condo (part condo/app. prop. 22 %, taxe 22 %, prix/revenu condo 20 %, effort prop. 18 %, valeur app. 18 %)',
+              freehold: 'Unifamilial (part prop. maison 26 %, taxe 22 %, prix/revenu maison 20 %, effort prop. 16 %, valeur maison 16 %)'
+            }
+          : {
+              all: 'Balanced (tax 25%, owner stress 20%, renter stress 20%, value 15%, CMHC rent 12%, price/income 8%)',
+              rent: `Renting (renter stress 35%, CMHC ${bedLabels[bed] || '2BR'} rent 35%, renter share 20%, vacancy 10%)`,
+              condo: 'Condo (condo/owner-apt share 22%, tax 22%, condo price/income 20%, owner stress 18%, apt value 18%)',
+              freehold: 'Freehold (owner ground-oriented share 26%, tax 22%, house price/income 20%, owner stress 16%, house value 16%)'
+            };
         const refVal = c.medianDwellingValue || 750000;
-        const refValLbl = c.medianDwellingValue ? `$${Math.round(refVal / 1000).toLocaleString()}k benchmark` : '$750k assessed';
-        const lines = [
-          `Mode: <strong>${modeNotes[housingMode] || modeNotes.all}</strong>`,
-          `2026 residential tax rate: <strong>${n.taxRate2026.toFixed(3)}%</strong> (~$${Math.round((n.taxRate2026 / 100) * refVal).toLocaleString()}/yr on ${refValLbl})`
-        ];
+        const refValLbl = c.medianDwellingValue
+          ? (isFr ? `réf. ${Math.round(refVal / 1000).toLocaleString()} k$` : `$${Math.round(refVal / 1000).toLocaleString()}k benchmark`)
+          : (isFr ? 'éval. 750 k$' : '$750k assessed');
+        const lines = isFr
+          ? [
+              `Mode : <strong>${modeNotes[housingMode] || modeNotes.all}</strong>`,
+              `Taux foncier résidentiel 2026 : <strong>${n.taxRate2026.toFixed(3)} %</strong> (~${Math.round((n.taxRate2026 / 100) * refVal).toLocaleString()} $/an sur ${refValLbl})`
+            ]
+          : [
+              `Mode: <strong>${modeNotes[housingMode] || modeNotes.all}</strong>`,
+              `2026 residential tax rate: <strong>${n.taxRate2026.toFixed(3)}%</strong> (~$${Math.round((n.taxRate2026 / 100) * refVal).toLocaleString()}/yr on ${refValLbl})`
+            ];
         const incScope = h && h.incomeScope === 'census_tract'
-          ? `2021 CT avg, ${h.ctCount} tract${h.ctCount === 1 ? '' : 's'}`
-          : (h && h.incomeScope === 'neighbourhood' ? 'neighbourhood' : escapeHtml(n.municipality));
-        const atTxt = c.afterTaxIncome ? ` · After-tax: <strong>$${c.afterTaxIncome.toLocaleString()}</strong>` : '';
-        lines.push(`Median household income (${incScope}): <strong>${c.medianIncome ? '$' + c.medianIncome.toLocaleString() : 'N/A'}</strong>${atTxt}`);
-        lines.push(`Shelter stress (≥30%): <strong>${c.renterStressPct ?? '—'}%</strong> renters, <strong>${c.ownerStressPct ?? '—'}%</strong> owners`);
+          ? (isFr ? `moy. SR 2021, ${h.ctCount} secteur${h.ctCount === 1 ? '' : 's'}` : `2021 CT avg, ${h.ctCount} tract${h.ctCount === 1 ? '' : 's'}`)
+          : (h && h.incomeScope === 'neighbourhood' ? (isFr ? 'quartier' : 'neighbourhood') : escapeHtml(n.municipality));
+        const atTxt = c.afterTaxIncome
+          ? (isFr ? ` · Après impôt : <strong>${c.afterTaxIncome.toLocaleString()} $</strong>` : ` · After-tax: <strong>$${c.afterTaxIncome.toLocaleString()}</strong>`)
+          : '';
+        lines.push(isFr
+          ? `Revenu médian du ménage (${incScope}) : <strong>${c.medianIncome ? c.medianIncome.toLocaleString() + ' $' : 'N/D'}</strong>${atTxt}`
+          : `Median household income (${incScope}): <strong>${c.medianIncome ? '$' + c.medianIncome.toLocaleString() : 'N/A'}</strong>${atTxt}`);
+        lines.push(isFr
+          ? `Effort logement (≥30 %) : <strong>${c.renterStressPct ?? '—'} %</strong> locataires, <strong>${c.ownerStressPct ?? '—'} %</strong> propriétaires`
+          : `Shelter stress (≥30%): <strong>${c.renterStressPct ?? '—'}%</strong> renters, <strong>${c.ownerStressPct ?? '—'}%</strong> owners`);
 
         if (h && h.rents) {
           const bKey = bedKeys[bed] || 'br2';
           const actRent = h.rents[bKey] != null ? h.rents[bKey] : null;
           const actSt = (h.rentStatus && h.rentStatus[bKey]) || (actRent != null ? 'observed' : 'unavailable');
-          const actQ = h.rentQuality && h.rentQuality[bKey] ? ` (quality ${h.rentQuality[bKey]})` : '';
-          const vacTxt = h.vacancyPct != null ? ` · Vacancy <strong>${h.vacancyPct}%</strong>` : '';
+          const actQ = h.rentQuality && h.rentQuality[bKey] ? (isFr ? ` (qualité ${h.rentQuality[bKey]})` : ` (quality ${h.rentQuality[bKey]})`) : '';
+          const vacTxt = h.vacancyPct != null ? (isFr ? ` · Inoccupation <strong>${h.vacancyPct} %</strong>` : ` · Vacancy <strong>${h.vacancyPct}%</strong>`) : '';
           const zoneSummary = Array.isArray(h.rentZones) && h.rentZones.length > 1
             ? h.rentZones.map((z) => `${escapeHtml(z.zone)} (${Math.round(z.weight * 100)}%)`).join(' + ')
             : escapeHtml(h.rentZone);
           const rentDisp = actRent != null
-            ? `<strong>$${actRent.toLocaleString()}/mo</strong>${actQ}${actSt === 'cma_fallback' ? ' <em>(CMA fallback)</em>' : ''}`
-            : '<strong>Unavailable (CMHC suppressed)</strong>';
-          lines.push(`CMHC ${escapeHtml(h.rentPeriod || 'Oct 2026')} <strong>${zoneSummary}</strong>: ${bedLabels[bed] || '2BR'} ${rentDisp}${vacTxt}`);
+            ? (isFr
+                ? `<strong>${actRent.toLocaleString()} $/mois</strong>${actQ}${actSt === 'cma_fallback' ? ' <em>(repli RMR)</em>' : ''}`
+                : `<strong>$${actRent.toLocaleString()}/mo</strong>${actQ}${actSt === 'cma_fallback' ? ' <em>(CMA fallback)</em>' : ''}`)
+            : (isFr ? '<strong>Indisponible (SCHL supprimé)</strong>' : '<strong>Unavailable (CMHC suppressed)</strong>');
+          lines.push(`${isFr ? 'SCHL' : 'CMHC'} ${escapeHtml(h.rentPeriod || 'Oct 2026')} <strong>${zoneSummary}</strong> : ${bedLabels[bed] || (isFr ? '2 ch.' : '2BR')} ${rentDisp}${vacTxt}`);
+          const unitNames = isFr ? ['Studio', '1 ch.', '2 ch.', '3 ch.+'] : ['Studio', '1BR', '2BR', '3BR+'];
           const parts = ['studio', 'br1', 'br2', 'br3']
-            .map((k, idx) => h.rents[k] != null ? `${['Studio', '1BR', '2BR', '3BR+'][idx]} $${h.rents[k].toLocaleString()}` : `${['Studio', '1BR', '2BR', '3BR+'][idx]} N/A`);
-          lines.push(`All unit rents: <strong>${parts.join(' · ')}</strong>`);
+            .map((k, idx) => h.rents[k] != null
+              ? (isFr ? `${unitNames[idx]} ${h.rents[k].toLocaleString()} $` : `${unitNames[idx]} $${h.rents[k].toLocaleString()}`)
+              : `${unitNames[idx]} ${isFr ? 'N/D' : 'N/A'}`);
+          lines.push(`${isFr ? 'Tous les loyers' : 'All unit rents'}: <strong>${parts.join(' · ')}</strong>`);
           if (h.condoRents && h.condoRents.br2) {
-            lines.push(`Rental condo apt avg (${escapeHtml(h.rentPeriod || 'Oct 2026')} sub-area): 2BR <strong>$${h.condoRents.br2.toLocaleString()}/mo</strong>${h.condoRents.br1 ? ` · 1BR $${h.condoRents.br1.toLocaleString()}/mo` : ''}`);
+            lines.push(isFr
+              ? `Condo locatif moy. (${escapeHtml(h.rentPeriod || 'Oct 2026')}) : 2 ch. <strong>${h.condoRents.br2.toLocaleString()} $/mois</strong>${h.condoRents.br1 ? ` · 1 ch. ${h.condoRents.br1.toLocaleString()} $/mois` : ''}`
+              : `Rental condo apt avg (${escapeHtml(h.rentPeriod || 'Oct 2026')} sub-area): 2BR <strong>$${h.condoRents.br2.toLocaleString()}/mo</strong>${h.condoRents.br1 ? ` · 1BR $${h.condoRents.br1.toLocaleString()}/mo` : ''}`);
           }
         } else if (c.cmhcRent2Br2025) {
-          lines.push(`CMHC regional 2BR avg rent: <strong>$${c.cmhcRent2Br2025.toLocaleString()}/mo</strong>`);
+          lines.push(isFr
+            ? `Loyer rég. SCHL 2 ch. : <strong>${c.cmhcRent2Br2025.toLocaleString()} $/mois</strong>`
+            : `CMHC regional 2BR avg rent: <strong>$${c.cmhcRent2Br2025.toLocaleString()}/mo</strong>`);
         }
 
         if (c.medianDwellingValue) {
-          const vScope = h && h.dwellingValueScope ? ` (${escapeHtml(h.dwellingValueScope)})` : '';
-          const ptiTxt = c.priceToIncome != null ? ` · Price/Income <strong>${c.priceToIncome}×</strong>` : '';
-          lines.push(`Owner-estimated median value${vScope}: <strong>$${c.medianDwellingValue.toLocaleString()}</strong>${ptiTxt}`);
+          const isAssess = h && h.dwellingValueScope === 'neighbourhood_assessment_2026';
+          const vLabel = isAssess
+            ? (isFr ? 'Médiane d’évaluation municipale 2026' : '2026 municipal assessment median')
+            : (isFr ? 'Valeur médiane déclarée' : 'Owner-estimated median value');
+          const vScope = isAssess
+            ? (h.priceSamples ? (isFr ? ` (${h.priceSamples.all.toLocaleString()} parcelles)` : ` (${h.priceSamples.all.toLocaleString()} parcels)`) : '')
+            : (h && h.dwellingValueScope ? ` (${escapeHtml(h.dwellingValueScope)})` : '');
+          const rangeTxt = isAssess && h.priceRange && h.priceRange.p25 && h.priceRange.p75
+            ? (isFr
+                ? ` · Écart P25–P75 ${Math.round(h.priceRange.p25 / 1000).toLocaleString()}–${Math.round(h.priceRange.p75 / 1000).toLocaleString()} k$`
+                : ` · IQR $${Math.round(h.priceRange.p25 / 1000).toLocaleString()}k–$${Math.round(h.priceRange.p75 / 1000).toLocaleString()}k`)
+            : '';
+          const ptiTxt = c.priceToIncome != null
+            ? (isFr ? ` · Prix/Revenu <strong>${c.priceToIncome}×</strong>` : ` · Price/Income <strong>${c.priceToIncome}×</strong>`)
+            : '';
+          lines.push(isFr
+            ? `${vLabel}${vScope} : <strong>${c.medianDwellingValue.toLocaleString()} $</strong>${rangeTxt}${ptiTxt}`
+            : `${vLabel}${vScope}: <strong>$${c.medianDwellingValue.toLocaleString()}</strong>${rangeTxt}${ptiTxt}`);
           if (c.medianGroundOrientedValue || c.medianApartmentValue) {
             const sub = [];
-            if (c.medianGroundOrientedValue) sub.push(`House $${c.medianGroundOrientedValue.toLocaleString()}`);
-            if (c.medianApartmentValue) sub.push(`Apt/Condo $${c.medianApartmentValue.toLocaleString()}`);
-            lines.push(`Value by structure: <strong>${sub.join(' · ')}</strong>`);
+            if (c.medianGroundOrientedValue) {
+              const gn = isAssess && h.priceSamples && h.priceSamples.ground ? ` (n=${h.priceSamples.ground.toLocaleString()})` : '';
+              sub.push(isFr ? `Maison ${c.medianGroundOrientedValue.toLocaleString()} $${gn}` : `House $${c.medianGroundOrientedValue.toLocaleString()}${gn}`);
+            }
+            if (c.medianApartmentValue) {
+              const cn = isAssess && h.priceSamples && h.priceSamples.condo ? ` (n=${h.priceSamples.condo.toLocaleString()})` : '';
+              sub.push(isFr ? `App./Condo ${c.medianApartmentValue.toLocaleString()} $${cn}` : `Apt/Condo $${c.medianApartmentValue.toLocaleString()}${cn}`);
+            }
+            lines.push(`${isFr ? 'Valeur par type' : 'Value by structure'}: <strong>${sub.join(' · ')}</strong>`);
           }
         }
         if (c.ownerPct != null && c.renterPct != null) {
           const tScope = h && h.tenureScope ? ` (${escapeHtml(h.tenureScope)})` : '';
-          const cndTxt = c.condoPct != null ? ` · Condo: <strong>${c.condoPct}%</strong> (${escapeHtml((h && h.condoScope) || 'cma')})` : '';
-          lines.push(`Tenure${tScope}: <strong>${c.ownerPct}%</strong> owner / <strong>${c.renterPct}%</strong> renter${cndTxt}`);
+          const cndTxt = c.condoPct != null ? ` · Condo : <strong>${c.condoPct}%</strong> (${escapeHtml((h && h.condoScope) || 'cma')})` : '';
+          lines.push(isFr
+            ? `Occupation${tScope} : <strong>${c.ownerPct} %</strong> prop. / <strong>${c.renterPct} %</strong> loc.${cndTxt}`
+            : `Tenure${tScope}: <strong>${c.ownerPct}%</strong> owner / <strong>${c.renterPct}%</strong> renter${cndTxt}`);
         }
         if (c.medianRent2021) {
-          lines.push(`2021 Census median rent (historical context, not scored): <strong>$${c.medianRent2021.toLocaleString()}/mo</strong>`);
+          lines.push(isFr
+            ? `Loyer médian Recensement 2021 (contexte historique, non pondéré) : <strong>${c.medianRent2021.toLocaleString()} $/mois</strong>`
+            : `2021 Census median rent (historical context, not scored): <strong>$${c.medianRent2021.toLocaleString()}/mo</strong>`);
         }
         return lines;
       }
@@ -102,71 +252,110 @@
         const lines = [];
         if (cm && (cm.transitMins != null || cm.driveMins != null) && (cm.method === 'gtfs_timetable' || cm.method === 'osm_road_network')) {
           if (cm.transitMins != null) {
-            const txTxt = cm.transfers === 0 ? 'direct' : `${cm.transfers} transfer${cm.transfers === 1 ? '' : 's'}`;
+            const txTxt = cm.transfers === 0
+              ? (isFr ? 'direct' : 'direct')
+              : (isFr ? `${cm.transfers} corresp.` : `${cm.transfers} transfer${cm.transfers === 1 ? '' : 's'}`);
             const agTxt = cm.agencies && cm.agencies.length > 0 ? cm.agencies.join(' + ') : 'GTFS';
-            lines.push(`Morning-peak GTFS transit to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.transitMins} min</strong> (${txTxt} · ${escapeHtml(agTxt)})`);
+            lines.push(isFr
+              ? `Transport collectif GTFS (pointe) vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>${cm.transitMins} min</strong> (${txTxt} · ${escapeHtml(agTxt)})`
+              : `Morning-peak GTFS transit to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.transitMins} min</strong> (${txTxt} · ${escapeHtml(agTxt)})`);
           } else {
-            lines.push(`Morning-peak GTFS transit to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>No scheduled route ≤ 150 min</strong>`);
+            lines.push(isFr
+              ? `Transport collectif GTFS (pointe) vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>Aucun trajet prévu ≤ 150 min</strong>`
+              : `Morning-peak GTFS transit to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>No scheduled route ≤ 150 min</strong>`);
           }
           if (cm.driveMins != null) {
-            lines.push(`OSM road-network driving to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.driveMins} min peak</strong> (${cm.driveFreeFlowMins}m free-flow · ${cm.driveKm} km road)`);
+            lines.push(isFr
+              ? `Conduite réseau OSM vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>${cm.driveMins} min pointe</strong> (${cm.driveFreeFlowMins}m fluide · ${cm.driveKm} km route)`
+              : `OSM road-network driving to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.driveMins} min peak</strong> (${cm.driveFreeFlowMins}m free-flow · ${cm.driveKm} km road)`);
           }
         } else if (cm && cm.method === 'straight_line_heuristic') {
-          lines.push(`<strong>Heuristic estimate (non-timetable)</strong> to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; blended road/rail speed approximation)`);
+          lines.push(isFr
+            ? `<strong>Estimation heuristique (hors horaire)</strong> vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>${cm.mins} min</strong> (~${cm.distKm} km direct)`
+            : `<strong>Heuristic estimate (non-timetable)</strong> to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; blended road/rail speed approximation)`);
         } else if (cm && cm.method === 'station_estimate') {
-          lines.push(`Estimated commute to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; station-based estimate)`);
+          lines.push(isFr
+            ? `Trajet estimé vers <strong>${escapeHtml(cm.anchorLabel)}</strong> : <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; est. par station)`
+            : `Estimated commute to <strong>${escapeHtml(cm.anchorLabel)}</strong>: <strong>${cm.mins} min</strong> (~${cm.distKm} km direct; station-based estimate)`);
         }
-        lines.push(`Primary rapid transit: <strong>${escapeHtml(tr.nearestStation)}</strong> (${escapeHtml(tr.nearestMode)} · ${tr.stationDistKm} km from area centre)`);
+        lines.push(isFr
+          ? `Transport rapide principal : <strong>${escapeHtml(tr.nearestStation)}</strong> (${escapeHtml(tr.nearestMode)} · ${tr.stationDistKm} km du centre)`
+          : `Primary rapid transit: <strong>${escapeHtml(tr.nearestStation)}</strong> (${escapeHtml(tr.nearestMode)} · ${tr.stationDistKm} km from area centre)`);
         if (tr.stationsInside && tr.stationsInside.length > 0) {
-          lines.push(`Stations inside area (${tr.stationsInsideCount}): <strong>${escapeHtml(tr.stationsInside.slice(0, 4).join(', '))}</strong>`);
+          lines.push(isFr
+            ? `Stations dans le secteur (${tr.stationsInsideCount}) : <strong>${escapeHtml(tr.stationsInside.slice(0, 4).join(', '))}</strong>`
+            : `Stations inside area (${tr.stationsInsideCount}): <strong>${escapeHtml(tr.stationsInside.slice(0, 4).join(', '))}</strong>`);
         } else if (c.transitModePct != null) {
-          lines.push(`2021 Census commute: <strong>${c.transitModePct}%</strong> transit · <strong>${c.commuteUnder30Pct}%</strong> under 30 min`);
+          lines.push(isFr
+            ? `Navetteurs Recensement 2021 : <strong>${c.transitModePct} %</strong> transport collectif · <strong>${c.commuteUnder30Pct} %</strong> sous 30 min`
+            : `2021 Census commute: <strong>${c.transitModePct}%</strong> transit · <strong>${c.commuteUnder30Pct}%</strong> under 30 min`);
         }
         return lines;
       }
       case 'safety': {
         if (cr.totalRate2025 != null) {
-          return [
-            `2025 Calibrated CSI: <strong>${cr.csi2025}</strong> · Total major crime: <strong>${Math.round(cr.totalRate2025)}/100k</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% YoY)`,
-            `Violent: <strong>${Math.round(cr.violentRate2025)}/100k</strong> (Assault ${Math.round(cr.assaultRate2025)}, Robbery ${Math.round(cr.robberyRate2025)})`,
-            `Property: <strong>${Math.round(cr.propertyRate2025)}/100k</strong> (B&amp;E ${Math.round(cr.breakEnterRate2025)}, Auto theft ${Math.round(cr.autoTheftRate2025)})`
-          ];
+          return isFr
+            ? [
+                `IGC calibré 2025 : <strong>${cr.csi2025}</strong> · Total crimes majeurs : <strong>${Math.round(cr.totalRate2025)}/100k</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct} % sur 1 an)`,
+                `Violents : <strong>${Math.round(cr.violentRate2025)}/100k</strong> (Voies de fait ${Math.round(cr.assaultRate2025)}, Vol qualifié ${Math.round(cr.robberyRate2025)})`,
+                `Biens : <strong>${Math.round(cr.propertyRate2025)}/100k</strong> (Effraction ${Math.round(cr.breakEnterRate2025)}, Vol auto ${Math.round(cr.autoTheftRate2025)})`
+              ]
+            : [
+                `2025 Calibrated CSI: <strong>${cr.csi2025}</strong> · Total major crime: <strong>${Math.round(cr.totalRate2025)}/100k</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% YoY)`,
+                `Violent: <strong>${Math.round(cr.violentRate2025)}/100k</strong> (Assault ${Math.round(cr.assaultRate2025)}, Robbery ${Math.round(cr.robberyRate2025)})`,
+                `Property: <strong>${Math.round(cr.propertyRate2025)}/100k</strong> (B&amp;E ${Math.round(cr.breakEnterRate2025)}, Auto theft ${Math.round(cr.autoTheftRate2025)})`
+              ];
         }
         if (cr.yrpOccurrences2024 != null) {
-          return [
-            `2025 Calibrated Municipal CSI: <strong>${cr.csi2025}</strong> — <strong>${escapeHtml(n.municipality)}</strong> (anchored to York Region StatCan 2025 CSI 50.3)`,
-            `2024 York Regional Police occurrences: <strong>${cr.yrpOccurrences2024.toLocaleString()}</strong> (<strong>${Math.round(cr.yrpRatePer100k).toLocaleString()}/100k</strong> residents)`,
-            `York Region StatCan 2025 Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% YoY)`
-          ];
+          return isFr
+            ? [
+                `IGC municipal calibré 2025 : <strong>${cr.csi2025}</strong> — <strong>${escapeHtml(n.municipality)}</strong> (ancré à York StatCan 2025 : 50,3)`,
+                `Événements police de York 2024 : <strong>${cr.yrpOccurrences2024.toLocaleString()}</strong> (<strong>${Math.round(cr.yrpRatePer100k).toLocaleString()}/100k</strong> hab.)`,
+                `IGC violent 2025 : <strong>${cr.violentCsi2025}</strong> · Non violent : <strong>${cr.nonViolentCsi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct} % sur 1 an)`
+              ]
+            : [
+                `2025 Calibrated Municipal CSI: <strong>${cr.csi2025}</strong> — <strong>${escapeHtml(n.municipality)}</strong> (anchored to York Region StatCan 2025 CSI 50.3)`,
+                `2024 York Regional Police occurrences: <strong>${cr.yrpOccurrences2024.toLocaleString()}</strong> (<strong>${Math.round(cr.yrpRatePer100k).toLocaleString()}/100k</strong> residents)`,
+                `York Region StatCan 2025 Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% YoY)`
+              ];
         }
         const csiBench = sm.province === 'ON' ? 'Ontario avg = 57.2, Canada = 75.0' : 'Canada avg = 75.0';
-        return [
-          `2025 Official CSI: <strong>${cr.csi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% vs 2024) — <strong>${escapeHtml(cr.policeService)}</strong>`,
-          `Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (${csiBench})`,
-          `Scale note: Regional police service average covering ${escapeHtml(n.region)} municipalities.`
-        ];
+        const csiBenchFr = sm.province === 'ON' ? 'moy. Ontario = 57,2, Canada = 75,0' : 'moy. Canada = 75,0';
+        return isFr
+          ? [
+              `IGC officiel 2025 : <strong>${cr.csi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct} % vs 2024) — <strong>${escapeHtml(cr.policeService)}</strong>`,
+              `IGC violent : <strong>${cr.violentCsi2025}</strong> · Non violent : <strong>${cr.nonViolentCsi2025}</strong> (${csiBenchFr})`,
+              `Échelle : moyenne du service de police régional couvrant ${escapeHtml(n.region)}.`
+            ]
+          : [
+              `2025 Official CSI: <strong>${cr.csi2025}</strong> (${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% vs 2024) — <strong>${escapeHtml(cr.policeService)}</strong>`,
+              `Violent CSI: <strong>${cr.violentCsi2025}</strong> · Non-Violent CSI: <strong>${cr.nonViolentCsi2025}</strong> (${csiBench})`,
+              `Scale note: Regional police service average covering ${escapeHtml(n.region)} municipalities.`
+            ];
       }
       case 'schools': {
         const hs = n.highSchools || null;
         if (sc.unavailableNote) {
-          const lines = [`<strong>${escapeHtml(sc.unavailableNote)}</strong>`];
+          const lines = [`<strong>${escapeHtml(isFr ? 'Aucun CSV d’examens provinciaux ouvert (indice neutre 50/100)' : sc.unavailableNote)}</strong>`];
           if (hs && hs.list && hs.list.length > 0) {
             const topHs = hs.list.slice(0, 2).map((h) => h.name).join(', ');
-            lines.push(`Public high schools: <strong>${hs.insideCount} inside</strong> (${hs.list.length} nearest listed · closest ${hs.nearestDistKm} km): ${escapeHtml(topHs)}`);
+            lines.push(isFr
+              ? `Écoles secondaires publiques : <strong>${hs.insideCount} dans le secteur</strong> (${hs.list.length} proches · min. ${hs.nearestDistKm} km) : ${escapeHtml(topHs)}`
+              : `Public high schools: <strong>${hs.insideCount} inside</strong> (${hs.list.length} nearest listed · closest ${hs.nearestDistKm} km): ${escapeHtml(topHs)}`);
           }
           lines.push(
             sc.hasFrenchSchool || (hs && hs.hasFrenchHighSchool)
-              ? 'French-language / immersion secondary options serve this area'
-              : 'Check local provincial school board catchments directly'
+              ? (isFr ? 'Options francophones / d’immersion disponibles dans ce secteur' : 'French-language / immersion secondary options serve this area')
+              : (isFr ? 'Vérifiez directement les bassins des commissions scolaires locales' : 'Check local provincial school board catchments directly')
           );
           return lines;
         }
         const elemLabel = sc.metricLabel || sm.elemLabel;
         const elemDetail = sc.valueAddPts != null
-          ? `${sc.valueAddPts > 0 ? '+' : ''}${sc.valueAddPts} pts vs income-expected`
-          : (sc.fsaAvgScore != null ? `avg scale ${sc.fsaAvgScore}` : (sc.patExcPct != null ? `${sc.patExcPct}% excellence` : 'official exam release'));
+          ? (isFr ? `${sc.valueAddPts > 0 ? '+' : ''}${sc.valueAddPts} pts vs attendu` : `${sc.valueAddPts > 0 ? '+' : ''}${sc.valueAddPts} pts vs income-expected`)
+          : (sc.fsaAvgScore != null ? (isFr ? `échelle moy. ${sc.fsaAvgScore}` : `avg scale ${sc.fsaAvgScore}`) : (sc.patExcPct != null ? `${sc.patExcPct}% excellence` : (isFr ? 'données officielles' : 'official exam release')));
         const lines = [
-          `${escapeHtml(elemLabel)}: <strong>${sc.eqaoAvgPct != null ? sc.eqaoAvgPct + '%' : 'N/A'}</strong> (${sc.usedNearbyFallback ? `${sc.nearbySchoolCount} nearby` : `${sc.schoolCount} schools`} · ${elemDetail})`
+          `${escapeHtml(elemLabel)}: <strong>${sc.eqaoAvgPct != null ? sc.eqaoAvgPct + '%' : (isFr ? 'N/D' : 'N/A')}</strong> (${sc.usedNearbyFallback ? (isFr ? `${sc.nearbySchoolCount} proches` : `${sc.nearbySchoolCount} nearby`) : (isFr ? `${sc.schoolCount} écoles` : `${sc.schoolCount} schools`)} · ${elemDetail})`
         ];
         if (hs && hs.eqaoAvgPct != null) {
           const hsLabel = hs.metricLabel || sm.hsLabel;
@@ -175,78 +364,112 @@
             const lit = hs.ossltPct != null ? `${hs.ossltPct}% Lit 10/12` : 'Lit —';
             lines.push(`${escapeHtml(hsLabel)}: <strong>${hs.eqaoAvgPct}%</strong> (${n10} · ${lit})`);
           } else if (sm.province === 'AB') {
-            const avg = hs.grade9MathPct != null ? `${hs.grade9MathPct}% exam avg` : 'avg —';
+            const avg = hs.grade9MathPct != null ? `${hs.grade9MathPct}% ${isFr ? 'moy.' : 'exam avg'}` : 'avg —';
             const exc = hs.ossltPct != null ? `${hs.ossltPct}% excellence` : 'exc —';
             lines.push(`${escapeHtml(hsLabel)}: <strong>${hs.eqaoAvgPct}%</strong> (${avg} · ${exc})`);
           } else {
             const hsVa = hs.valueAddPts != null
               ? `${hs.valueAddPts > 0 ? '+' : ''}${hs.valueAddPts} pts VA`
-              : 'VA N/A';
+              : (isFr ? 'VA N/D' : 'VA N/A');
             const g9 = hs.grade9MathPct != null ? `${hs.grade9MathPct}% Math` : 'Math —';
             const os = hs.ossltPct != null ? `${hs.ossltPct}% OSSLT` : 'OSSLT —';
-            lines.push(`High Schools (Gr. 9/10): <strong>${hs.eqaoAvgPct}%</strong> (${g9} · ${os} · ${hsVa})`);
+            lines.push(`${isFr ? 'Écoles secondaires (9e/10e)' : 'High Schools (Gr. 9/10)'}: <strong>${hs.eqaoAvgPct}%</strong> (${g9} · ${os} · ${hsVa})`);
           }
         } else if (hs && hs.list && hs.list.length > 0) {
-          lines.push(`High Schools: <strong>${hs.insideCount} inside</strong> (${hs.nearestDistKm} km to nearest)`);
+          lines.push(isFr
+            ? `Écoles secondaires : <strong>${hs.insideCount} dans le secteur</strong> (${hs.nearestDistKm} km la plus proche)`
+            : `High Schools: <strong>${hs.insideCount} inside</strong> (${hs.nearestDistKm} km to nearest)`);
         }
-        lines.push(`French Elem/HS access: <strong>${sc.hasFrenchSchool || (hs && hs.hasFrenchHighSchool) ? 'Yes' : 'No'}</strong> · Top Elem: <strong>${sc.topSchools && sc.topSchools.length > 0 ? escapeHtml(sc.topSchools.slice(0, 2).join(', ')) : 'Verify catchment'}</strong>`);
+        lines.push(isFr
+          ? `Accès francophone : <strong>${sc.hasFrenchSchool || (hs && hs.hasFrenchHighSchool) ? 'Oui' : 'Non'}</strong> · Top prim. : <strong>${sc.topSchools && sc.topSchools.length > 0 ? escapeHtml(sc.topSchools.slice(0, 2).join(', ')) : 'Vérifier le bassin'}</strong>`
+          : `French Elem/HS access: <strong>${sc.hasFrenchSchool || (hs && hs.hasFrenchHighSchool) ? 'Yes' : 'No'}</strong> · Top Elem: <strong>${sc.topSchools && sc.topSchools.length > 0 ? escapeHtml(sc.topSchools.slice(0, 2).join(', ')) : 'Verify catchment'}</strong>`);
         return lines;
       }
       case 'green': {
         const am = n.amenities || null;
         if (gr.publicParkPct == null) {
           const lines = [
-            '<strong>Municipal park polygon GIS feed pending</strong> (scored neutrally at 50/100; parkland deal-breaker skipped)',
-            `Source status: <strong>${escapeHtml(gr.sourceLevel)}</strong>`
+            isFr
+              ? '<strong>Flux SIG des parcs municipaux en attente</strong> (score neutre 50/100 ; critère parcs ignoré)'
+              : '<strong>Municipal park polygon GIS feed pending</strong> (scored neutrally at 50/100; parkland deal-breaker skipped)',
+            `${isFr ? 'Statut source' : 'Source status'}: <strong>${escapeHtml(gr.sourceLevel)}</strong>`
           ];
           if (am && am.parks != null) {
-            lines.push(`Walkable park proximity (StatCan PMD): <strong>${am.parks}/100</strong>`);
+            lines.push(isFr
+              ? `Proximité piétonne parcs (StatCan PMD) : <strong>${am.parks}/100</strong>`
+              : `Walkable park proximity (StatCan PMD): <strong>${am.parks}/100</strong>`);
           }
           return lines;
         }
         const pmdParkTxt = am && am.parks != null
-          ? ` · Walkable park access (StatCan PMD): <strong>${am.parks}/100</strong>`
+          ? (isFr ? ` · Accès piéton parcs (PMD) : <strong>${am.parks}/100</strong>` : ` · Walkable park access (StatCan PMD): <strong>${am.parks}/100</strong>`)
           : '';
-        return [
-          `Mapped public parkland/reserves: <strong>${gr.publicParkPct}%</strong> (<strong>${gr.publicParkHa.toLocaleString()} ha</strong> · ${gr.parkCount} areas)${pmdParkTxt}`,
-          `Source: <strong>${escapeHtml(gr.sourceLevel)}</strong>`,
-          gr.majorParks && gr.majorParks.length > 0
-            ? `Notable spaces: <strong>${escapeHtml(gr.majorParks.join(', '))}</strong>`
-            : 'Excludes private golf courses & cemeteries'
-        ];
+        return isFr
+          ? [
+              `Parcs/réserves cartographiés : <strong>${gr.publicParkPct} %</strong> (<strong>${gr.publicParkHa.toLocaleString()} ha</strong> · ${gr.parkCount} espaces)${pmdParkTxt}`,
+              `Source : <strong>${escapeHtml(gr.sourceLevel)}</strong>`,
+              gr.majorParks && gr.majorParks.length > 0
+                ? `Espaces notables : <strong>${escapeHtml(gr.majorParks.join(', '))}</strong>`
+                : 'Exclut les golfs privés et cimetières'
+            ]
+          : [
+              `Mapped public parkland/reserves: <strong>${gr.publicParkPct}%</strong> (<strong>${gr.publicParkHa.toLocaleString()} ha</strong> · ${gr.parkCount} areas)${pmdParkTxt}`,
+              `Source: <strong>${escapeHtml(gr.sourceLevel)}</strong>`,
+              gr.majorParks && gr.majorParks.length > 0
+                ? `Notable spaces: <strong>${escapeHtml(gr.majorParks.join(', '))}</strong>`
+                : 'Excludes private golf courses & cemeteries'
+            ];
       }
       case 'winterClimate': {
         const lines = [
-          `ECCC Normals (${escapeHtml(cl.stationName.replace(' (ECCC)', ''))}): Jan mean <strong>${cl.janMeanC}°C</strong> · <strong>${cl.janDaysBelowMinus10}</strong> days &lt; −10°C`,
+          isFr
+            ? `Normales ECCC (${escapeHtml(cl.stationName.replace(' (ECCC)', ''))}) : moy. janv. <strong>${cl.janMeanC} °C</strong> · <strong>${cl.janDaysBelowMinus10}</strong> j &lt; −10 °C`
+            : `ECCC Normals (${escapeHtml(cl.stationName.replace(' (ECCC)', ''))}): Jan mean <strong>${cl.janMeanC}°C</strong> · <strong>${cl.janDaysBelowMinus10}</strong> days &lt; −10°C`,
           aq
-            ? `Live ECCC Air Quality (${escapeHtml(aq.name)}): <strong>AQHI ${aq.aqhi}</strong>`
-            : 'Live ECCC Air Quality: loading station feed…'
+            ? (isFr ? `Qualité de l’air ECCC en direct (${escapeHtml(aq.name)}) : <strong>CAS ${aq.aqhi}</strong>` : `Live ECCC Air Quality (${escapeHtml(aq.name)}): <strong>AQHI ${aq.aqhi}</strong>`)
+            : (isFr ? 'Qualité de l’air ECCC en direct : chargement…' : 'Live ECCC Air Quality: loading station feed…')
         ];
         if (n.amenities) {
-          lines.push(`Walkable daily amenities (StatCan PMD): <strong>${n.amenities.walkAccessScore}/100</strong> (${n.amenities.amenityDensePct}% in amenity-dense blocks · ${n.amenities.dbCount} blocks)`);
+          lines.push(isFr
+            ? `Commodités à pied (StatCan PMD) : <strong>${n.amenities.walkAccessScore}/100</strong> (${n.amenities.amenityDensePct} % denses · ${n.amenities.dbCount} îlots)`
+            : `Walkable daily amenities (StatCan PMD): <strong>${n.amenities.walkAccessScore}/100</strong> (${n.amenities.amenityDensePct}% in amenity-dense blocks · ${n.amenities.dbCount} blocks)`);
         }
         if (c.walkBikeModePct != null) {
-          lines.push(`2021 Census walk/bike commuters: <strong>${c.walkBikeModePct}%</strong> · Density: <strong>${c.densityPerKm2.toLocaleString()}/km²</strong>`);
+          lines.push(isFr
+            ? `Marche/vélo (Recensement 2021) : <strong>${c.walkBikeModePct} %</strong> · Densité : <strong>${c.densityPerKm2.toLocaleString()}/km²</strong>`
+            : `2021 Census walk/bike commuters: <strong>${c.walkBikeModePct}%</strong> · Density: <strong>${c.densityPerKm2.toLocaleString()}/km²</strong>`);
         } else {
-          lines.push(`2021 Density: <strong>${c.densityPerKm2.toLocaleString()}/km²</strong> · Jan snow days: <strong>${cl.janSnowDays}</strong>`);
+          lines.push(isFr
+            ? `Densité 2021 : <strong>${c.densityPerKm2.toLocaleString()}/km²</strong> · Jours neige janv. : <strong>${cl.janSnowDays}</strong>`
+            : `2021 Density: <strong>${c.densityPerKm2.toLocaleString()}/km²</strong> · Jan snow days: <strong>${cl.janSnowDays}</strong>`);
         }
         return lines;
       }
       case 'civic': {
         const lines = [
-          `Nearest acute hospital: <strong>${escapeHtml(cv.nearestHospital)}</strong> (${cv.hospitalDistKm} km from urban centre)`
+          isFr
+            ? `Hôpital de soins aigus le plus proche : <strong>${escapeHtml(cv.nearestHospital)}</strong> (${cv.hospitalDistKm} km du centre)`
+            : `Nearest acute hospital: <strong>${escapeHtml(cv.nearestHospital)}</strong> (${cv.hospitalDistKm} km from urban centre)`
         ];
         if (n.amenities) {
           const fmt = (v) => (v != null ? `<strong>${v}</strong>` : '—');
-          lines.push(`Local access (StatCan PMD): Grocery ${fmt(n.amenities.grocery)} · Pharmacy ${fmt(n.amenities.pharmacy)} · Healthcare ${fmt(n.amenities.healthcare)} · Childcare ${fmt(n.amenities.childcare)} · Library ${fmt(n.amenities.library)}`);
+          lines.push(isFr
+            ? `Accès local (StatCan PMD) : Épicerie ${fmt(n.amenities.grocery)} · Pharmacie ${fmt(n.amenities.pharmacy)} · Santé ${fmt(n.amenities.healthcare)} · Garderie ${fmt(n.amenities.childcare)} · Bibl. ${fmt(n.amenities.library)}`
+            : `Local access (StatCan PMD): Grocery ${fmt(n.amenities.grocery)} · Pharmacy ${fmt(n.amenities.pharmacy)} · Healthcare ${fmt(n.amenities.healthcare)} · Childcare ${fmt(n.amenities.childcare)} · Library ${fmt(n.amenities.library)}`);
         }
         if (cv.libraryDistKm != null) {
-          lines.push(`Nearest library: <strong>${escapeHtml(cv.nearestLibrary)}</strong> (${cv.libraryDistKm} km · ${cv.librariesWithin2km} within 2 km)`);
+          lines.push(isFr
+            ? `Bibliothèque la plus proche : <strong>${escapeHtml(cv.nearestLibrary)}</strong> (${cv.libraryDistKm} km · ${cv.librariesWithin2km} à ≤2 km)`
+            : `Nearest library: <strong>${escapeHtml(cv.nearestLibrary)}</strong> (${cv.libraryDistKm} km · ${cv.librariesWithin2km} within 2 km)`);
         } else {
-          lines.push(`Public library system: <strong>${escapeHtml(cv.nearestLibrary)}</strong>`);
+          lines.push(isFr
+            ? `Réseau de bibliothèques : <strong>${escapeHtml(cv.nearestLibrary)}</strong>`
+            : `Public library system: <strong>${escapeHtml(cv.nearestLibrary)}</strong>`);
         }
         if (c.bilingualPct != null) {
-          lines.push(`English–French bilingual residents: <strong>${c.bilingualPct}%</strong>`);
+          lines.push(isFr
+            ? `Résidents bilingues français–anglais : <strong>${c.bilingualPct} %</strong>`
+            : `English–French bilingual residents: <strong>${c.bilingualPct}%</strong>`);
         }
         return lines;
       }
@@ -256,13 +479,14 @@
   }
 
   function renderListHtml(visibleItems, ctx) {
+    const { isFr, L } = i18nHelper(ctx);
     const S = global.CanliveScoring;
     if (!visibleItems || visibleItems.length === 0) {
-      return `<p class="helper-copy" style="padding:12px 4px">No ${escapeHtml(ctx.metroLabel || 'metro')} areas match your current search or filters. Try relaxing a deal-breaker or resetting region filters.</p>`;
+      return `<p class="helper-copy" style="padding:12px 4px">${escapeHtml(L('noMatchCopy'))}</p>`;
     }
 
     const anc = ctx.activeCommuteAnchor || { id: 'union', short: 'Downtown' };
-    const commColLabel = anc.id === 'union' ? (anc.short || 'Downtown') : `To ${anc.short}`;
+    const commColLabel = anc.id === 'union' ? (anc.short || 'Downtown') : `${L('toPrefix')}${anc.short}`;
     const sm = ctx.schoolMetrics || { province: 'ON' };
     const compareIds = Array.isArray(ctx.compareIds) ? ctx.compareIds : [];
 
@@ -278,12 +502,12 @@
           : `Pop. ${n.census.population2025.toLocaleString()}`;
         const commMins = n.commute ? n.commute.mins : n.transit.doorToUnionMins;
         const commDisplay = n.commute && n.commute.status === 'no_transit_route'
-          ? 'No transit'
-          : (commMins != null ? `${commMins} min` : 'N/A');
+          ? L('noTransit')
+          : (commMins != null ? `${commMins} min` : (isFr ? 'N/D' : 'N/A'));
         const budgetPillHtml = n.affordability
           ? (n.affordability.totalMonthly != null
-              ? ` · <span class="budget-pill ${escapeHtml(n.affordability.status)}" title="Est. monthly housing + commute (${escapeHtml(n.affordability.activeIsRent ? 'renting' : 'buying')})">$${n.affordability.totalMonthly.toLocaleString()}/mo</span>`
-              : ` · <span class="budget-pill insufficient_evidence" title="${escapeHtml(n.affordability.unavailableReason || 'Insufficient data')}">Data N/A</span>`)
+              ? ` · <span class="budget-pill ${escapeHtml(n.affordability.status)}" title="${escapeHtml(isFr ? 'Coût mensuel est.' : `Est. monthly housing + commute (${n.affordability.activeIsRent ? 'renting' : 'buying'})`)}">${isFr ? `${n.affordability.totalMonthly.toLocaleString()} $/mois` : `$${n.affordability.totalMonthly.toLocaleString()}/mo`}</span>`
+              : ` · <span class="budget-pill insufficient_evidence" title="${escapeHtml(n.affordability.unavailableReason || L('statusInsufficient'))}">${escapeHtml(L('dataNA'))}</span>`)
           : '';
         return `
           <div class="n-card${selectedClass}${vetoClass}" role="listitem" data-id="${escapeHtml(n.id)}">
@@ -295,35 +519,35 @@
                   ${escapeHtml(popLabel)}${budgetPillHtml}
                 </div>
               </div>
-              <div class="score-pill" style="background:${pillColor}" title="Anchored Fit Score: ${n.fitScore}/100 (${escapeHtml(ctx.metroLabel || 'Metro')} P${n.gtaPercentile})">
+              <div class="score-pill" style="background:${pillColor}" title="${escapeHtml(L('anchoredFitRange'))}: ${n.fitScore}/100 (${escapeHtml(ctx.metroLabel || 'Metro')} P${n.gtaPercentile})">
                 ${n.fitScore}
               </div>
             </div>
             <div class="n-card-stats">
-              <div class="mini-stat"><span>2026 Tax</span><strong>${n.taxRate2026.toFixed(2)}%</strong></div>
+              <div class="mini-stat"><span>${escapeHtml(L('tax2026'))}</span><strong>${n.taxRate2026.toFixed(2)}%</strong></div>
               <div class="mini-stat"><span>${escapeHtml(commColLabel)}</span><strong>${commDisplay}</strong></div>
-              <div class="mini-stat"><span>2025 CSI</span><strong>${n.crime.csi2025}</strong></div>
+              <div class="mini-stat"><span>${escapeHtml(L('csi2025'))}</span><strong>${n.crime.csi2025}</strong></div>
             </div>
             <div class="n-card-footer">
               ${
                 n.isVetoed
-                  ? `<span class="veto-tag">Vetoed (${n.vetoReasons.length})</span>`
+                  ? `<span class="veto-tag">${escapeHtml(L('vetoedTag'))} (${n.vetoReasons.length})</span>`
                   : `<span class="vibe-tag">${escapeHtml(n.transit.nearestStation)} · ${
                       n.schools.eqaoAvgPct != null
                         ? (() => {
-                            const eTag = sm.province === 'BC' ? 'FSA' : sm.province === 'AB' ? 'PAT' : 'Elem';
-                            const hTag = sm.province === 'BC' ? 'Grad' : sm.province === 'AB' ? 'Dip' : 'HS';
+                            const eTag = sm.province === 'BC' ? 'FSA' : sm.province === 'AB' ? 'PAT' : (isFr ? 'Prim.' : 'Elem');
+                            const hTag = sm.province === 'BC' ? 'Grad' : sm.province === 'AB' ? 'Dip' : (isFr ? 'Sec.' : 'HS');
                             return n.highSchools && n.highSchools.eqaoAvgPct != null
                               ? `${eTag} ${n.schools.eqaoAvgPct}% · ${hTag} ${n.highSchools.eqaoAvgPct}%`
                               : `${eTag} ${n.schools.eqaoAvgPct}%`;
                           })()
                         : (n.highSchools && n.highSchools.list && n.highSchools.list.length > 0
-                            ? `${n.highSchools.insideCount > 0 ? n.highSchools.insideCount + ' HS inside' : n.highSchools.nearestDistKm + ' km to HS'}`
-                            : 'Schools N/A')
+                            ? `${n.highSchools.insideCount > 0 ? n.highSchools.insideCount + ' ' + L('hsInside') : n.highSchools.nearestDistKm + ' ' + L('kmToHs')}`
+                            : escapeHtml(L('schoolsNA')))
                     }</span>`
               }
               <button type="button" class="compare-mini-btn${compared ? ' active' : ''}" data-compare="${escapeHtml(n.id)}">
-                ${compared ? 'In Compare' : '+ Compare'}
+                ${escapeHtml(compared ? L('inCompare') : L('addCompare'))}
               </button>
             </div>
           </div>
@@ -333,6 +557,7 @@
   }
 
   function renderDossierHtml(n, ctx) {
+    const { I, lang, isFr, L } = i18nHelper(ctx);
     const S = global.CanliveScoring;
     const c = n.census;
     const cr = n.crime;
@@ -348,36 +573,50 @@
       : 0;
     const h = n.housing || null;
     const stockNote = c.ownerPct != null && c.renterPct != null
-      ? `Tenure (${(h && h.tenureScope) || 'muni'}): ${c.ownerPct}% owner / ${c.renterPct}% renter${c.condoPct != null ? ` · Condo ${c.condoPct}% (${(h && h.condoScope) || 'cma'})` : ''}`
+      ? (isFr
+          ? `Occupation (${(h && h.tenureScope) || 'muni'}) : ${c.ownerPct} % prop. / ${c.renterPct} % loc.${c.condoPct != null ? ` · Condo ${c.condoPct} % (${(h && h.condoScope) || 'rmr'})` : ''}`
+          : `Tenure (${(h && h.tenureScope) || 'muni'}): ${c.ownerPct}% owner / ${c.renterPct}% renter${c.condoPct != null ? ` · Condo ${c.condoPct}% (${(h && h.condoScope) || 'cma'})` : ''}`)
       : (c.apartmentPct >= 75
-        ? `Multi-unit dominant (${c.highrisePct}% high-rise); structural type only.`
+        ? (isFr ? `Multi-logements dominant (${c.highrisePct} % tours) ; type structural seulement.` : `Multi-unit dominant (${c.highrisePct}% high-rise); structural type only.`)
         : c.freeholdPct >= 70
-        ? `Ground-oriented dominant (${c.freeholdPct}% detached/semi/row); structural type only.`
-        : `Mixed structural stock (${c.freeholdPct}% ground-oriented / ${c.apartmentPct}% multi-unit apt).`);
+        ? (isFr ? `Unifamilial/rangée dominant (${c.freeholdPct} %) ; type structural seulement.` : `Ground-oriented dominant (${c.freeholdPct}% detached/semi/row); structural type only.`)
+        : (isFr ? `Parc mixte (${c.freeholdPct} % maison / ${c.apartmentPct} % immeuble).` : `Mixed structural stock (${c.freeholdPct}% ground-oriented / ${c.apartmentPct}% multi-unit apt).`));
     const bed = ctx.rentBedrooms || '2br';
-    const bedLblMap = { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
+    const bedLblMap = isFr
+      ? { studio: 'Studio', '1br': '1 ch.', '2br': '2 ch.', '3br': '3 ch.+' }
+      : { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' };
     const bedKeyMap = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' };
     const activeRent = h && h.rents ? (h.rents[bedKeyMap[bed] || 'br2'] != null ? h.rents[bedKeyMap[bed] || 'br2'] : null) : (bed === '2br' ? c.cmhcRent2Br2025 : null);
 
     const anc = ctx.activeCommuteAnchor || { id: 'union', short: 'Downtown' };
     const modeTag = n.commute && n.commute.method === 'osm_road_network'
-      ? 'Drive'
+      ? (isFr ? 'Auto' : 'Drive')
       : (n.commute && n.commute.method === 'gtfs_timetable' ? 'GTFS' : '');
-    const commuteKpiLabel = `${modeTag ? modeTag + ' to ' : 'To '}${escapeHtml(n.commute ? n.commute.anchorShort : anc.short)}`;
+    const commuteKpiLabel = isFr
+      ? `${modeTag ? modeTag + ' vers ' : 'Vers '}${escapeHtml(n.commute ? n.commute.anchorShort : anc.short)}`
+      : `${modeTag ? modeTag + ' to ' : 'To '}${escapeHtml(n.commute ? n.commute.anchorShort : anc.short)}`;
     const commuteKpiVal = n.commute && n.commute.status === 'no_transit_route'
-      ? 'No transit'
+      ? L('noTransit')
       : `${n.commute && n.commute.mins != null ? n.commute.mins : (tr.doorToUnionMins ?? '—')} min`;
     const commuteKpiSub = n.commute && n.commute.status === 'no_transit_route'
-      ? `No AM-peak GTFS ≤150m${n.commute.driveMins != null ? ` · Drive ${n.commute.driveMins}m` : ''}`
+      ? (isFr
+          ? `Aucun GTFS pointe ≤150m${n.commute.driveMins != null ? ` · Auto ${n.commute.driveMins}m` : ''}`
+          : `No AM-peak GTFS ≤150m${n.commute.driveMins != null ? ` · Drive ${n.commute.driveMins}m` : ''}`)
       : n.commute && n.commute.method === 'osm_road_network'
-      ? `${n.commute.driveKm} km road${n.commute.transitMins != null ? ` · Transit ${n.commute.transitMins}m` : ' · No GTFS ≤150m'}`
+      ? (isFr
+          ? `${n.commute.driveKm} km route${n.commute.transitMins != null ? ` · TC ${n.commute.transitMins}m` : ' · Aucun GTFS ≤150m'}`
+          : `${n.commute.driveKm} km road${n.commute.transitMins != null ? ` · Transit ${n.commute.transitMins}m` : ' · No GTFS ≤150m'}`)
       : n.commute && n.commute.method === 'gtfs_timetable'
-      ? `${n.commute.agencies && n.commute.agencies.length ? escapeHtml(n.commute.agencies.join('+')) + ' · ' : ''}${n.commute.driveMins != null ? `Drive ${n.commute.driveMins}m (${n.commute.driveKm} km)` : `${escapeHtml(tr.nearestStation)}`}`
+      ? `${n.commute.agencies && n.commute.agencies.length ? escapeHtml(n.commute.agencies.join('+')) + ' · ' : ''}${n.commute.driveMins != null ? `${isFr ? 'Auto' : 'Drive'} ${n.commute.driveMins}m (${n.commute.driveKm} km)` : `${escapeHtml(tr.nearestStation)}`}`
       : n.commute && n.commute.method === 'straight_line_heuristic'
-      ? `~${n.commute.distKm} km (heuristic est., non-timetable)`
+      ? (isFr ? `~${n.commute.distKm} km (est. heuristique)` : `~${n.commute.distKm} km (heuristic est., non-timetable)`)
       : n.commute && n.commute.method === 'station_estimate'
-      ? `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km · station est.)`
+      ? `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km · ${isFr ? 'est. station' : 'station est.'})`
       : `${escapeHtml(tr.nearestStation)} (${tr.stationDistKm} km)`;
+
+    const bandText = n.isVetoed
+      ? L('legendVeto')
+      : (I ? I.localizeScoreBand(n.fitScore, lang) : S.scoreBandLabel(n.fitScore));
 
     return `
       <div class="dossier-header">
@@ -387,19 +626,19 @@
             <span class="n-card-fsa">${escapeHtml(n.geoLevel)}</span>
             <span>${escapeHtml(n.subArea)}</span>
             <span>·</span>
-            <span>${c.popIsCityWide ? `${escapeHtml(n.municipality)} 2025 Pop.` : '2025 Pop.'} <strong>${c.population2025.toLocaleString()}</strong> (${popGrowth >= 0 ? '+' : ''}${popGrowth}% since 2021)</span>
+            <span>${c.popIsCityWide ? `${escapeHtml(n.municipality)} Pop. 2025` : 'Pop. 2025'} <strong>${c.population2025.toLocaleString()}</strong> (${popGrowth >= 0 ? '+' : ''}${popGrowth}% ${isFr ? 'depuis 2021' : 'since 2021'})</span>
             <span>·</span>
             <span>${n.areaKm2.toLocaleString()} km²</span>
           </div>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn ${compared ? 'btn-primary' : 'btn-subtle'}" id="dossier-compare-btn">
-              ${compared ? '✓ Added to Compare' : '+ Compare this area'}
+              ${escapeHtml(compared ? L('addedToCompare') : L('compareThisArea'))}
             </button>
             <button type="button" class="btn btn-subtle" id="dossier-workplace-btn">
-              Set as workplace
+              ${escapeHtml(L('setAsWorkplace'))}
             </button>
             <button type="button" class="btn btn-subtle" id="dossier-zoom-btn">
-              Zoom map here
+              ${escapeHtml(L('zoomMapHere'))}
             </button>
           </div>
         </div>
@@ -407,9 +646,9 @@
         <div class="dossier-score-box">
           <div class="big-score" style="background:${scoreBg}">${n.fitScore}</div>
           <div class="score-meta-col">
-            <strong>${n.isVetoed ? 'Vetoed by guardrail' : S.scoreBandLabel(n.fitScore)}</strong>
-            <span>Anchored Fit (0–100)</span><br />
-            <span>${escapeHtml(ctx.metroLabel || 'GTA')} Percentile: <strong>P${n.gtaPercentile}</strong> of ${ctx.totalAreas}</span>
+            <strong>${escapeHtml(bandText)}</strong>
+            <span>${escapeHtml(L('anchoredFitRange'))}</span><br />
+            <span>${escapeHtml(ctx.metroLabel || 'GTA')} ${escapeHtml(L('percentileLabel'))} : <strong>P${n.gtaPercentile}</strong> ${escapeHtml(L('ofWord'))} ${ctx.totalAreas}</span>
           </div>
         </div>
       </div>
@@ -417,8 +656,8 @@
       ${
         n.isVetoed
           ? `<div class="veto-banner" role="alert">
-               <strong>Vetoed by your active Deal-Breaker guardrails:</strong>
-               ${n.vetoReasons.map((r) => `• ${escapeHtml(r)}`).join('<br />')}
+               <strong>${escapeHtml(L('vetoBannerTitle'))}</strong>
+               ${n.vetoReasons.map((r) => `• ${escapeHtml(I ? I.localizeVetoReason(r, lang) : r)}`).join('<br />')}
              </div>`
           : ''
       }
@@ -426,29 +665,35 @@
       ${
         cr.visitorSkewFlag
           ? `<div class="visitor-banner">
-               <strong>Daytime Visitor Footfall Note:</strong> ${escapeHtml(n.name)} is a major downtown, campus, or commercial hub. Official Toronto Police per-100,000 rates divide incidents by <em>resident</em> population only, which elevates apparent crime relative to quiet residential blocks.
+               ${isFr
+                 ? `<strong>Note d’achalandage diurne :</strong> ${escapeHtml(n.name)} est un pôle commercial, universitaire ou du centre-ville. Les taux policiers par 100 000 résidents gonflent la criminalité apparente par rapport aux secteurs résidentiels calmes.`
+                 : `<strong>Daytime Visitor Footfall Note:</strong> ${escapeHtml(n.name)} is a major downtown, campus, or commercial hub. Official Toronto Police per-100,000 rates divide incidents by <em>resident</em> population only, which elevates apparent crime relative to quiet residential blocks.`}
              </div>`
           : n.censusScale === 'Municipality' && n.geoLevel !== 'Municipality'
           ? `<div class="visitor-banner">
-               ${ctx.metroId === 'gta' ? `<strong>Sub-City Scale Note:</strong> Schools (2024–25 EQAO), GO/TTC transit, public parks, hospitals, and airport proximity zones are spatially computed for <strong>${escapeHtml(n.name)}</strong> specifically; 2021 Census income, housing mix, and shelter stress reflect ${escapeHtml(n.municipality)} citywide totals.` : `<strong>Sub-City Scale Note:</strong> Official provincial schools, transit proximity, and parks are spatially computed for <strong>${escapeHtml(n.name)}</strong> specifically; 2021 Census income, housing mix, and shelter stress reflect ${escapeHtml(n.municipality)} citywide totals.`}
+               ${isFr
+                 ? `<strong>Note d’échelle infra-municipale :</strong> Les écoles, le transport rapide et les parcs sont calculés spécifiquement pour <strong>${escapeHtml(n.name)}</strong> ; le revenu, le parc immobilier et l’effort logement du Recensement 2021 reflètent l’ensemble de ${escapeHtml(n.municipality)}.`
+                 : (ctx.metroId === 'gta' ? `<strong>Sub-City Scale Note:</strong> Schools (2024–25 EQAO), GO/TTC transit, public parks, hospitals, and airport proximity zones are spatially computed for <strong>${escapeHtml(n.name)}</strong> specifically; 2021 Census income, housing mix, and shelter stress reflect ${escapeHtml(n.municipality)} citywide totals.` : `<strong>Sub-City Scale Note:</strong> Official provincial schools, transit proximity, and parks are spatially computed for <strong>${escapeHtml(n.name)}</strong> specifically; 2021 Census income, housing mix, and shelter stress reflect ${escapeHtml(n.municipality)} citywide totals.`)}
              </div>`
           : n.geoLevel === 'Municipality'
           ? `<div class="visitor-banner">
-               <strong>Municipal Scale Note:</strong> ${escapeHtml(n.name)} is mapped at official lower-tier municipality level (${n.areaKm2} km²). Distances to transit, hospitals, and weather stations are measured from its school-weighted urban centre rather than its rural geometric centroid.
+               ${isFr
+                 ? `<strong>Note d’échelle municipale :</strong> ${escapeHtml(n.name)} est cartographié à l’échelle de la municipalité (${n.areaKm2} km²). Les distances sont mesurées à partir de son centre urbain pondéré par les écoles.`
+                 : `<strong>Municipal Scale Note:</strong> ${escapeHtml(n.name)} is mapped at official lower-tier municipality level (${n.areaKm2} km²). Distances to transit, hospitals, and weather stations are measured from its school-weighted urban centre rather than its rural geometric centroid.`}
              </div>`
           : ''
       }
 
       <div class="kpi-strip">
         <div class="kpi-tile">
-          <div class="kpi-label">2026 Property Tax</div>
+          <div class="kpi-label">${escapeHtml(L('kpiTax'))}</div>
           <div class="kpi-value">${n.taxRate2026.toFixed(3)}%</div>
-          <div class="kpi-sub">${escapeHtml(n.municipality)} residential rate</div>
+          <div class="kpi-sub">${escapeHtml(n.municipality)} ${escapeHtml(L('residentialRate'))}</div>
         </div>
         <div class="kpi-tile">
-          <div class="kpi-label">2021 Median Income</div>
-          <div class="kpi-value">${c.medianIncome ? '$' + Math.round(c.medianIncome / 1000).toLocaleString() + 'k' : 'N/A'}</div>
-          <div class="kpi-sub">${c.ownerStressPct ?? '—'}% owners · ${c.renterStressPct ?? '—'}% renters ≥30%</div>
+          <div class="kpi-label">${escapeHtml(L('kpiIncome'))}</div>
+          <div class="kpi-value">${c.medianIncome ? (isFr ? Math.round(c.medianIncome / 1000).toLocaleString() + ' k$' : '$' + Math.round(c.medianIncome / 1000).toLocaleString() + 'k') : (isFr ? 'N/D' : 'N/A')}</div>
+          <div class="kpi-sub">${c.ownerStressPct ?? '—'}% ${escapeHtml(L('ownerWord'))} · ${c.renterStressPct ?? '—'}% ${escapeHtml(L('renterWord'))} ≥30%</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">${commuteKpiLabel}</div>
@@ -456,36 +701,39 @@
           <div class="kpi-sub">${commuteKpiSub}</div>
         </div>
         <div class="kpi-tile">
-          <div class="kpi-label">2025 Crime (CSI)</div>
-          <div class="kpi-value">CSI ${cr.csi2025}</div>
-          <div class="kpi-sub">${escapeHtml(cr.sourceLevel)} · ${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% YoY</div>
+          <div class="kpi-label">${escapeHtml(L('kpiCrime'))}</div>
+          <div class="kpi-value">${isFr ? 'IGC' : 'CSI'} ${cr.csi2025}</div>
+          <div class="kpi-sub">${escapeHtml(cr.sourceLevel)} · ${cr.yoyChangePct > 0 ? '+' : ''}${cr.yoyChangePct}% ${isFr ? 'sur 1 an' : 'YoY'}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">${(() => {
             if (n.highSchools && (n.highSchools.hasScores || n.highSchools.hasEqao)) {
+              if (isFr) {
+                return sm.province === 'BC' ? 'BC FSA / Grad Prof.+' : sm.province === 'AB' ? 'PAT / Diplôme' : 'OQRE prim. / sec.';
+              }
               return sm.province === 'BC' ? 'BC FSA / Grad Prof.+' : sm.province === 'AB' ? 'PAT / Diploma Pass' : 'Elem / High School EQAO';
             }
-            return 'Local High Schools';
+            return escapeHtml(L('kpiLocalHs'));
           })()}</div>
           <div class="kpi-value">${
             sc.eqaoAvgPct != null
               ? (n.highSchools && n.highSchools.eqaoAvgPct != null ? `${sc.eqaoAvgPct}% / ${n.highSchools.eqaoAvgPct}%` : `${sc.eqaoAvgPct}%`)
-              : (n.highSchools && n.highSchools.list && n.highSchools.list.length > 0 ? `${n.highSchools.insideCount} inside` : 'N/A')
+              : (n.highSchools && n.highSchools.list && n.highSchools.list.length > 0 ? `${n.highSchools.insideCount} ${isFr ? 'locales' : 'inside'}` : (isFr ? 'N/D' : 'N/A'))
           }</div>
           <div class="kpi-sub">${(() => {
             const hs = n.highSchools;
             if (hs && hs.hasEqao) {
-              return `HS VA ${hs.valueAddPts != null ? (hs.valueAddPts > 0 ? '+' : '') + hs.valueAddPts + ' pts' : 'N/A'} · ${hs.insideCount} in area`;
+              return `VA sec. ${hs.valueAddPts != null ? (hs.valueAddPts > 0 ? '+' : '') + hs.valueAddPts + ' pts' : (isFr ? 'N/D' : 'N/A')} · ${hs.insideCount} ${isFr ? 'dans le secteur' : 'in area'}`;
             }
             if (hs && hs.hasScores) {
-              return `${hs.insideCount} HS inside · Open Gov ${sm.province}`;
+              return `${hs.insideCount} ${isFr ? 'éc. sec.' : 'HS inside'} · Open Gov ${sm.province}`;
             }
-            return hs && hs.list && hs.list.length > 0 ? `${hs.nearestDistKm} km nearest · Public directory` : 'Open Gov data';
+            return hs && hs.list && hs.list.length > 0 ? `${hs.nearestDistKm} km · ${isFr ? 'Répertoire public' : 'Public directory'}` : 'Open Gov data';
           })()}</div>
         </div>
         <div class="kpi-tile">
-          <div class="kpi-label">Live ECCC Air Quality</div>
-          <div class="kpi-value">${aq ? 'AQHI ' + aq.aqhi : 'Live feed'}</div>
+          <div class="kpi-label">${escapeHtml(L('kpiAqhi'))}</div>
+          <div class="kpi-value">${aq ? `${isFr ? 'CAS' : 'AQHI'} ${aq.aqhi}` : escapeHtml(L('liveFeed'))}</div>
           <div class="kpi-sub">${aq ? escapeHtml(aq.name) : 'api.weather.gc.ca'}</div>
         </div>
       </div>
@@ -495,57 +743,72 @@
           ? (() => {
               const af = n.affordability;
               const isInsufficient = af.status === 'insufficient_evidence' || af.totalMonthly == null;
-              const statusLbl = (global.CanliveI18n && ctx.lang === 'fr')
-                ? (isInsufficient ? 'Données insuff.' : af.status === 'comfortable' ? 'Confortable' : af.status === 'stretched' ? 'Serré' : 'Hors budget')
-                : (isInsufficient ? 'Insufficient data' : af.status === 'comfortable' ? 'Comfortable' : af.status === 'stretched' ? 'Stretched' : 'Over Budget');
+              const statusLbl = isInsufficient
+                ? L('statusInsufficient')
+                : af.status === 'comfortable'
+                ? L('statusComfortable')
+                : af.status === 'stretched'
+                ? L('statusStretched')
+                : L('statusOverBudget');
               const leftTxt = af.leftoverMonthly != null
                 ? (af.leftoverMonthly >= 0
-                    ? `+$${af.leftoverMonthly.toLocaleString()}/mo left`
-                    : `−$${Math.abs(af.leftoverMonthly).toLocaleString()}/mo shortfall`)
-                : 'Total unavailable';
+                    ? (isFr ? `+${af.leftoverMonthly.toLocaleString()} $/mois rest.` : `+$${af.leftoverMonthly.toLocaleString()}/mo left`)
+                    : (isFr ? `−${Math.abs(af.leftoverMonthly).toLocaleString()} $/mois déficit` : `−$${Math.abs(af.leftoverMonthly).toLocaleString()}/mo shortfall`))
+                : (isFr ? 'Total indisponible' : 'Total unavailable');
               const modeTitle = af.activeIsRent
-                ? `Renting (${escapeHtml(bedLblMap[bed] || '2BR')} CMHC)`
-                : (af.own.isCondoOwn ? 'Buying Condo Benchmark' : 'Buying House / Benchmark');
-              const commLineVal = af.commuteMonthly != null ? `$${af.commuteMonthly.toLocaleString()}/mo` : 'Unavailable';
+                ? (isFr ? `Location (${escapeHtml(bedLblMap[bed] || '2 ch.')} SCHL)` : `Renting (${escapeHtml(bedLblMap[bed] || '2BR')} CMHC)`)
+                : (af.own.isCondoOwn ? L('buyingCondo') : L('buyingBenchmark'));
+              const commLineLabel = I ? I.localizeCommuteLabel(af.commute, lang) : af.commute.label;
+              const commLineVal = af.commuteMonthly != null
+                ? (isFr ? `${af.commuteMonthly.toLocaleString()} $/mois` : `$${af.commuteMonthly.toLocaleString()}/mo`)
+                : L('unavailable');
+              const fmtMo = (v) => (isFr ? `${v.toLocaleString()} $/mois` : `$${v.toLocaleString()}/mo`);
+              const fmtPrice = (v) => (isFr ? `${v.toLocaleString()} $` : `$${v.toLocaleString()}`);
               const lines = af.activeIsRent
                 ? [
-                    [`CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} rent`, af.rent.monthlyRent != null ? `$${af.rent.monthlyRent.toLocaleString()}/mo` : 'Suppressed / N/A'],
-                    ['Utilities & tenant ins.', `$${af.rent.utilities.toLocaleString()}/mo`],
-                    [escapeHtml(af.commute.label), commLineVal]
+                    [isFr ? `Loyer SCHL ${escapeHtml(bedLblMap[bed] || '2 ch.')}` : `CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} rent`, af.rent.monthlyRent != null ? fmtMo(af.rent.monthlyRent) : L('suppressedNA')],
+                    [isFr ? 'Services et assurance loc.' : 'Utilities & tenant ins.', fmtMo(af.rent.utilities)],
+                    [escapeHtml(commLineLabel), commLineVal]
                   ]
                 : (af.ownAvailable
                     ? [
-                        ['Purchase benchmark', `$${af.own.price.toLocaleString()}`],
-                        [`Mortgage P&I (${af.own.cmhcPremium > 0 ? 'incl. CMHC' : '25yr'})`, `$${af.own.mortgageMonthly.toLocaleString()}/mo`],
-                        [`Property tax (${n.taxRate2026.toFixed(2)}%)`, `$${af.own.propertyTaxMonthly.toLocaleString()}/mo`],
-                        [af.own.isCondoOwn ? 'Est. condo fee' : 'Utilities & upkeep', `$${(af.own.isCondoOwn ? af.own.condoFeeMonthly : af.own.utilitiesMaintMonthly).toLocaleString()}/mo`],
-                        ...(af.own.isCondoOwn ? [['Hydro & condo ins.', `$${af.own.utilitiesMaintMonthly.toLocaleString()}/mo`]] : []),
-                        [escapeHtml(af.commute.label), commLineVal],
-                        [`OSFI GDS (${af.own.stressRate.toFixed(1)}% stress)`, `${af.own.gdsPct}%`]
+                        [isFr ? 'Prix de référence' : 'Purchase benchmark', fmtPrice(af.own.price)],
+                        [isFr ? `Hypothèque C+I (${af.own.cmhcPremium > 0 ? 'incl. SCHL' : '25 ans'})` : `Mortgage P&I (${af.own.cmhcPremium > 0 ? 'incl. CMHC' : '25yr'})`, fmtMo(af.own.mortgageMonthly)],
+                        [isFr ? `Taxes foncières (${n.taxRate2026.toFixed(2)} %)` : `Property tax (${n.taxRate2026.toFixed(2)}%)`, fmtMo(af.own.propertyTaxMonthly)],
+                        [af.own.isCondoOwn ? (isFr ? 'Frais de condo est.' : 'Est. condo fee') : (isFr ? 'Services et entretien' : 'Utilities & upkeep'), fmtMo(af.own.isCondoOwn ? af.own.condoFeeMonthly : af.own.utilitiesMaintMonthly)],
+                        ...(af.own.isCondoOwn ? [[isFr ? 'Électricité et ass. condo' : 'Hydro & condo ins.', fmtMo(af.own.utilitiesMaintMonthly)]] : []),
+                        [escapeHtml(commLineLabel), commLineVal],
+                        [isFr ? `ABD BSIF (stress ${af.own.stressRate.toFixed(1)} %)` : `OSFI GDS (${af.own.stressRate.toFixed(1)}% stress)`, `${af.own.gdsPct}%`]
                       ]
                     : [
-                        ['Purchase benchmark', 'Unavailable'],
-                        [escapeHtml(af.commute.label), commLineVal]
+                        [isFr ? 'Prix de référence' : 'Purchase benchmark', L('unavailable')],
+                        [escapeHtml(commLineLabel), commLineVal]
                       ]);
+              const unavailMsg = I ? I.localizeUnavailableReason(af, lang) : (af.unavailableReason || 'Insufficient verified data to estimate full monthly cost.');
               const warnHtml = isInsufficient
-                ? `<div class="afford-warn">${escapeHtml(af.unavailableReason || 'Insufficient verified data to estimate full monthly cost.')}</div>`
+                ? `<div class="afford-warn">${escapeHtml(unavailMsg)}</div>`
                 : (!af.activeIsRent && af.own.downShortfall > 0
-                    ? `<div class="afford-warn">Down payment shortfall: requires at least <strong>$${af.own.minDown.toLocaleString()}</strong> minimum Canadian down payment ($${af.own.downShortfall.toLocaleString()} short).</div>`
+                    ? `<div class="afford-warn">${isFr
+                        ? `Mise de fonds insuffisante : minimum canadien requis de <strong>${af.own.minDown.toLocaleString()} $</strong> (${af.own.downShortfall.toLocaleString()} $ manquants).`
+                        : `Down payment shortfall: requires at least <strong>$${af.own.minDown.toLocaleString()}</strong> minimum Canadian down payment ($${af.own.downShortfall.toLocaleString()} short).`}</div>`
                     : (!af.activeIsRent && af.own.gdsPct > 39.0
-                        ? `<div class="afford-warn">OSFI B-20 stress-test GDS (<strong>${af.own.gdsPct}%</strong>) exceeds the 39% insured-mortgage guideline at ${af.own.stressRate.toFixed(1)}%.</div>`
+                        ? `<div class="afford-warn">${isFr
+                            ? `Le ratio ABD BSIF B-20 (<strong>${af.own.gdsPct} %</strong>) dépasse la limite de 39 % au taux de résistance de ${af.own.stressRate.toFixed(1)} %.`
+                            : `OSFI B-20 stress-test GDS (<strong>${af.own.gdsPct}%</strong>) exceeds the 39% insured-mortgage guideline at ${af.own.stressRate.toFixed(1)}%.`}</div>`
                         : ''));
-              const rentTotStr = af.rentTotalMonthly != null ? `~$${af.rentTotalMonthly.toLocaleString()}/mo` : 'N/A';
-              const ownTotStr = af.ownTotalMonthly != null ? `~$${af.ownTotalMonthly.toLocaleString()}/mo` : 'N/A';
+              const rentTotStr = af.rentTotalMonthly != null ? (isFr ? `~${af.rentTotalMonthly.toLocaleString()} $/mois` : `~$${af.rentTotalMonthly.toLocaleString()}/mo`) : (isFr ? 'N/D' : 'N/A');
+              const ownTotStr = af.ownTotalMonthly != null ? (isFr ? `~${af.ownTotalMonthly.toLocaleString()} $/mois` : `~$${af.ownTotalMonthly.toLocaleString()}/mo`) : (isFr ? 'N/D' : 'N/A');
+              const netStr = isFr ? `${af.netMonthly.toLocaleString()} $/mois` : `$${af.netMonthly.toLocaleString()}/mo`;
               return `
-                <section class="afford-card" aria-label="Household monthly cost and affordability">
+                <section class="afford-card" aria-label="${escapeHtml(L('monthlyCostTitle'))}">
                   <div class="afford-head">
                     <div>
-                      <h2 class="afford-title">Household Monthly Cost · ${modeTitle}</h2>
-                      <div class="afford-sub">${af.netSharePct != null ? `${af.netSharePct}% of est. net take-home ($${af.netMonthly.toLocaleString()}/mo ${escapeHtml(af.province)}) · ` : `Est. net take-home $${af.netMonthly.toLocaleString()}/mo ${escapeHtml(af.province)} · `}<strong>${leftTxt}</strong></div>
+                      <h2 class="afford-title">${escapeHtml(L('monthlyCostTitle'))} · ${modeTitle}</h2>
+                      <div class="afford-sub">${af.netSharePct != null ? (isFr ? `${af.netSharePct} % du revenu net est. (${netStr} ${escapeHtml(af.province)}) · ` : `${af.netSharePct}% of est. net take-home (${netStr} ${escapeHtml(af.province)}) · `) : `${escapeHtml(L('estNetTakeHome'))} ${netStr} ${escapeHtml(af.province)} · `}<strong>${leftTxt}</strong></div>
                     </div>
                     <div style="text-align:right">
-                      <div class="afford-headline">${af.totalMonthly != null ? `$${af.totalMonthly.toLocaleString()}/mo` : 'N/A'}</div>
-                      <span class="afford-badge ${escapeHtml(af.status)}">${statusLbl}</span>
+                      <div class="afford-headline">${af.totalMonthly != null ? fmtMo(af.totalMonthly) : (isFr ? 'N/D' : 'N/A')}</div>
+                      <span class="afford-badge ${escapeHtml(af.status)}">${escapeHtml(statusLbl)}</span>
                     </div>
                   </div>
                   <div class="afford-grid">
@@ -553,10 +816,10 @@
                   </div>
                   ${warnHtml}
                   <div class="afford-foot">
-                    <span>Rent here: <strong>${rentTotStr}</strong> · Own here: <strong>${ownTotStr}</strong></span>
-                    <span>Gross share: <strong>${af.grossSharePct != null ? af.grossSharePct + '%' : 'N/A'}</strong></span>
+                    <span>${escapeHtml(L('rentHere'))} : <strong>${rentTotStr}</strong> · ${escapeHtml(L('ownHere'))} : <strong>${ownTotStr}</strong></span>
+                    <span>${escapeHtml(L('grossShare'))} : <strong>${af.grossSharePct != null ? af.grossSharePct + '%' : (isFr ? 'N/D' : 'N/A')}</strong></span>
                   </div>
-                  <div class="afford-disclaimer">Planning estimate using 2026 federal/provincial tax brackets, Canadian semi-annual compounding, CMHC Oct 2026 rents, and published transit/driving baselines. Not mortgage or tax advice.</div>
+                  <div class="afford-disclaimer">${escapeHtml(L('affordDisclaimer'))}</div>
                 </section>
               `;
             })()
@@ -565,7 +828,7 @@
 
       <div class="mix-bar-wrap">
         <div class="mix-head">
-          <span><strong>2021 Structural Dwelling Mix:</strong> ${c.freeholdPct}% Ground-Oriented (Detached/Semi/Row) · ${c.apartmentPct}% Multi-Unit Apartments (${c.highrisePct}% High-Rise)</span>
+          <span><strong>${isFr ? 'Parc résidentiel 2021 (type structural) :' : '2021 Structural Dwelling Mix:'}</strong> ${c.freeholdPct}% ${isFr ? 'Unifamilial/jumelé/rangée' : 'Ground-Oriented (Detached/Semi/Row)'} · ${c.apartmentPct}% ${isFr ? 'Immeubles' : 'Multi-Unit Apartments'} (${c.highrisePct}% ${isFr ? 'tours' : 'High-Rise'})</span>
           <span style="color:var(--ink-secondary)">${escapeHtml(stockNote)}</span>
         </div>
         <div class="mix-track" aria-hidden="true">
@@ -574,7 +837,7 @@
         </div>
       </div>
 
-      <h2 class="section-heading">7-Dimension Open-Data Breakdown</h2>
+      <h2 class="section-heading">${escapeHtml(L('breakdownTitle'))}</h2>
       <div class="dimensions-grid">
         ${ctx.dimensions
           .map((d) => {
@@ -584,18 +847,24 @@
             const col = S.scoreColor(val);
             const facts = buildDimensionFacts(d.id, n, ctx);
             const ev = n.housing && n.housing.evidence;
+            const rawConf = n.dataPrecision && n.dataPrecision.housingConfidence;
+            const confLbl = I ? I.localizeConfidence(rawConf, lang) : rawConf;
             const confTitle = ev
-              ? `Income: ${ev.income} · Rent: ${ev.rent} · Price: ${ev.price}`
+              ? (isFr
+                  ? `Revenu : ${I ? I.localizeConfidence(ev.income, lang) : ev.income} · Loyer : ${I ? I.localizeConfidence(ev.rent, lang) : ev.rent} · Prix : ${I ? I.localizeConfidence(ev.price, lang) : ev.price}`
+                  : `Income: ${ev.income} · Rent: ${ev.rent} · Price: ${ev.price}`)
               : `Housing data precision (${n.dataPrecision.housing})`;
+            const dimLabel = I ? I.localizeDimensionLabel(d, lang) : d.label;
+            const dimRes = I ? I.localizeDimensionResolution(d, lang) : d.resolution;
             return `
               <div class="dim-card">
                 <div class="dim-top">
-                  <span class="dim-name">${escapeHtml(d.label)} ${w === 0 ? '<span style="color:var(--ink-muted);font-weight:500">(Ignored)</span>' : ''}${
-                    d.id === 'housing' && n.dataPrecision && n.dataPrecision.housingConfidence
-                      ? ` <span class="conf-badge conf-${escapeHtml(n.dataPrecision.housingConfidence)}" title="${escapeHtml(confTitle)}">${escapeHtml(n.dataPrecision.housingConfidence)}</span>`
+                  <span class="dim-name">${escapeHtml(dimLabel)} ${w === 0 ? `<span style="color:var(--ink-muted);font-weight:500">(${escapeHtml(L('ignoredTag'))})</span>` : ''}${
+                    d.id === 'housing' && rawConf
+                      ? ` <span class="conf-badge conf-${escapeHtml(rawConf)}" title="${escapeHtml(confTitle)}">${escapeHtml(confLbl)}</span>`
                       : ''
                   }</span>
-                  <span class="res-badge">${escapeHtml(d.resolution)}</span>
+                  <span class="res-badge">${escapeHtml(dimRes)}</span>
                 </div>
                 <div class="dim-bar-row">
                   <div class="dim-bar-track">
@@ -619,20 +888,28 @@
           ? (() => {
               const hs = n.highSchools;
               const isScored = Boolean(hs.hasScores || hs.hasEqao);
-              const subCopy = hs.hasEqao
-                ? 'Ontario Ministry of Education 2024–25 Final EQAO — Grade 9 Math, Grade 10 OSSLT first-attempt pass rate, and Secondary OLS socioeconomic value-add.'
-                : sm.province === 'BC'
-                ? 'BC Ministry of Education Graduation Assessments (2024/25, Open Government Licence – BC) — Grade 10 Numeracy, Grade 10/12 Literacy (% Proficient/Extending), and writers.'
-                : sm.province === 'AB'
-                ? 'Alberta Education Diploma Exams (2024/25, Open Government Licence – Alberta) — writer-weighted Exam Average %, Excellence %, Acceptable Pass %, and sittings.'
-                : 'Official public secondary school directory. Open-data provincial exam CSVs are not published for this province.';
+              const subCopy = isFr
+                ? (hs.hasEqao
+                    ? 'Ministère de l’Éducation de l’Ontario (OQRE 2024–25) — Maths 9e, TPCL 10e et valeur ajoutée socioéconomique OLS.'
+                    : sm.province === 'BC'
+                    ? 'Évaluations de diplomation de la CB (2024/25, Open Government Licence – BC) — Numératie 10e, Littératie 10e/12e.'
+                    : sm.province === 'AB'
+                    ? 'Examens de diplôme de l’Alberta (2024/25, Open Government Licence – Alberta) — moyenne, excellence et réussite.'
+                    : 'Répertoire officiel des écoles secondaires publiques (aucun CSV d’examens provinciaux ouvert).')
+                : (hs.hasEqao
+                    ? 'Ontario Ministry of Education 2024–25 Final EQAO — Grade 9 Math, Grade 10 OSSLT first-attempt pass rate, and Secondary OLS socioeconomic value-add.'
+                    : sm.province === 'BC'
+                    ? 'BC Ministry of Education Graduation Assessments (2024/25, Open Government Licence – BC) — Grade 10 Numeracy, Grade 10/12 Literacy (% Proficient/Extending), and writers.'
+                    : sm.province === 'AB'
+                    ? 'Alberta Education Diploma Exams (2024/25, Open Government Licence – Alberta) — writer-weighted Exam Average %, Excellence %, Acceptable Pass %, and sittings.'
+                    : 'Official public secondary school directory. Open-data provincial exam CSVs are not published for this province.');
               return `
-                <h2 class="section-heading">Local &amp; Nearby High Schools (${hs.insideCount} inside · ${hs.list.length} shown)</h2>
+                <h2 class="section-heading">${escapeHtml(L('localNearbyHsTitle'))} (${hs.insideCount} ${isFr ? 'locales' : 'inside'} · ${hs.list.length} ${isFr ? 'affichées' : 'shown'})</h2>
                 <p class="hs-section-sub">${subCopy}</p>
                 <div class="hs-grid">
                   ${hs.list
                     .map((h) => {
-                      const isFr = h.lang && h.lang.toLowerCase().includes('french');
+                      const isFrSch = h.lang && h.lang.toLowerCase().includes('french');
                       const col4Val = sm.hasValueAdd
                         ? (h.valueAddPts != null ? `${h.valueAddPts > 0 ? '+' : ''}${h.valueAddPts}` : '—')
                         : (h.writers != null ? Number(h.writers).toLocaleString() : '—');
@@ -641,12 +918,12 @@
                         <div class="hs-card">
                           <div class="hs-card-head">
                             <h3 class="hs-name">${escapeHtml(h.name)}</h3>
-                            <span class="hs-dist${h.inside ? ' inside' : ''}">${h.inside ? 'In area' : `${h.distKm} km`}</span>
+                            <span class="hs-dist${h.inside ? ' inside' : ''}">${h.inside ? escapeHtml(L('inArea')) : `${h.distKm} km`}</span>
                           </div>
                           <div class="hs-badges">
                             <span class="hs-badge">${escapeHtml(h.board || 'Public')}</span>
-                            ${isFr ? `<span class="hs-badge french">${escapeHtml(h.lang)}</span>` : ''}
-                            ${h.enrolment ? `<span class="hs-badge">${Number(h.enrolment).toLocaleString()} students</span>` : ''}
+                            ${isFrSch ? `<span class="hs-badge french">${escapeHtml(h.lang)}</span>` : ''}
+                            ${h.enrolment ? `<span class="hs-badge">${Number(h.enrolment).toLocaleString()} ${escapeHtml(L('studentsLabel'))}</span>` : ''}
                           </div>
                           ${
                             isScored
@@ -658,7 +935,7 @@
                                   <div class="hs-metric"><span>${escapeHtml(sm.hsCol4 || 'VA pts')}</span><strong class="${col4Cls}">${col4Val}</strong></div>
                                 </div>
                               `
-                              : '<div class="hs-dir-note">Official directory pin (no open exam CSV)</div>'
+                              : `<div class="hs-dir-note">${escapeHtml(L('directoryOnlyNote'))}</div>`
                           }
                         </div>
                       `;
@@ -670,22 +947,22 @@
           : ''
       }
 
-      <h2 class="section-heading">Unscored Context &amp; Screening Proxies</h2>
+      <h2 class="section-heading">${escapeHtml(L('contextTitle'))}</h2>
       <div class="reality-grid">
         <div class="reality-card${cl.flightPathFlag ? ' flagged' : ''}">
-          <strong>Airport Proximity (Radius Proxy)</strong>
-          ${escapeHtml(cl.flightPath)}<br /><span style="font-size:11px;opacity:0.8">Distance-radius screening proxy — not official NAV CANADA runway tracks or NEF noise contours.</span>
+          <strong>${escapeHtml(L('airportProxyTitle'))}</strong>
+          ${escapeHtml(cl.flightPath)}<br /><span style="font-size:11px;opacity:0.8">${escapeHtml(L('airportProxyDisclaimer'))}</span>
         </div>
         <div class="reality-card">
-          <strong>ECCC Winter Normals</strong>
-          Jan mean ${cl.janMeanC}°C · ${cl.janSnowDays} snow days/Jan (${escapeHtml(cl.stationName)})
+          <strong>${escapeHtml(L('ecccWinterTitle'))}</strong>
+          ${isFr ? `Moy. janv. ${cl.janMeanC} °C · ${cl.janSnowDays} j neige/janv.` : `Jan mean ${cl.janMeanC}°C · ${cl.janSnowDays} snow days/Jan`} (${escapeHtml(cl.stationName)})
         </div>
         <div class="reality-card">
-          <strong>${escapeHtml((h && h.rentPeriod) || 'Oct 2026')} CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} Rent</strong>
-          ${activeRent ? '$' + activeRent.toLocaleString() + '/mo' : 'N/A'}${h && h.rentZone ? ` · ${escapeHtml(h.rentZone)}` : ''}
+          <strong>${isFr ? `Loyer SCHL ${escapeHtml(bedLblMap[bed] || '2 ch.')} (${escapeHtml((h && h.rentPeriod) || 'Oct 2026')})` : `${escapeHtml((h && h.rentPeriod) || 'Oct 2026')} CMHC ${escapeHtml(bedLblMap[bed] || '2BR')} Rent`}</strong>
+          ${activeRent ? (isFr ? `${activeRent.toLocaleString()} $/mois` : '$' + activeRent.toLocaleString() + '/mo') : (isFr ? 'N/D' : 'N/A')}${h && h.rentZone ? ` · ${escapeHtml(h.rentZone)}` : ''}
         </div>
         <div class="reality-card">
-          <strong>Acute Hospital Access</strong>
+          <strong>${escapeHtml(L('acuteHospitalTitle'))}</strong>
           ${escapeHtml(n.civic.nearestHospital)} (~${n.civic.hospitalDistKm} km)
         </div>
       </div>
@@ -693,8 +970,9 @@
   }
 
   function renderCompareTableHtml(items, ctx) {
+    const { I, lang, isFr, L } = i18nHelper(ctx);
     if (!items || items.length < 2) {
-      return '<p class="helper-copy">Select 2 or 3 areas to compare side by side.</p>';
+      return `<p class="helper-copy">${escapeHtml(L('compareEmpty'))}</p>`;
     }
 
     function winnerIdx(values, lowerIsBetter = false, minGap = 3) {
@@ -713,64 +991,72 @@
     const provSet = new Set(items.map((n) => (n._schoolMetrics && n._schoolMetrics.province) || n._province || sm.province || 'ON'));
     const isCrossProvince = provSet.size > 1;
     const commuteRowLabel = isCrossMetro
-      ? 'Morning Commute (to Metro Anchor)'
-      : (anc.id === 'union' ? `Commute to ${anc.short}` : `Commute to ${anc.short} (est.)`);
+      ? L('cmpCommuteCross')
+      : (isFr
+          ? (anc.id === 'union' ? `Trajet vers ${anc.short}` : `Trajet vers ${anc.short} (est.)`)
+          : (anc.id === 'union' ? `Commute to ${anc.short}` : `Commute to ${anc.short} (est.)`));
+    const bedLbl = (isFr
+      ? { studio: 'Studio', '1br': '1 ch.', '2br': '2 ch.', '3br': '3 ch.+' }
+      : { studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' })[ctx.rentBedrooms || '2br'] || (isFr ? '2 ch.' : '2BR');
+    const rentPeriod = (items[0] && items[0].housing && items[0].housing.rentPeriod) || 'Oct 2026';
 
     const rows = [
       {
-        label: 'Anchored Fit Score',
+        label: L('cmpFitScore'),
         fmt: (n) => {
           const pctLabel = isCrossMetro && n._metroLabel ? `${escapeHtml(n._metroLabel)} P${n.gtaPercentile}` : `P${n.gtaPercentile}`;
-          return `<strong>${n.fitScore}/100</strong> (${pctLabel})${n.isVetoed ? '<br><span style="color:var(--maple)">Vetoed</span>' : ''}`;
+          return `<strong>${n.fitScore}/100</strong> (${pctLabel})${n.isVetoed ? `<br><span style="color:var(--maple)">${escapeHtml(L('vetoedTag'))}</span>` : ''}`;
         },
         win: winnerIdx(items.map((n) => n.fitScore), false, 3)
       },
       {
-        label: 'Est. Monthly Cost (Housing + Commute)',
+        label: L('cmpMonthlyCost'),
         fmt: (n) => {
           const af = n.affordability;
-          if (!af) return 'N/A';
+          if (!af) return isFr ? 'N/D' : 'N/A';
           if (af.totalMonthly == null) {
-            return `<strong>Insufficient data</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml(af.unavailableReason || 'Missing rent/price/route')}</span>`;
+            const rsn = I ? I.localizeUnavailableReason(af, lang) : (af.unavailableReason || 'Missing rent/price/route');
+            return `<strong>${escapeHtml(L('statusInsufficient'))}</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml(rsn)}</span>`;
           }
-          const rentStr = af.rentTotalMonthly != null ? `$${af.rentTotalMonthly.toLocaleString()}` : 'N/A';
-          const ownStr = af.ownTotalMonthly != null ? `$${af.ownTotalMonthly.toLocaleString()}` : 'N/A';
+          const rentStr = af.rentTotalMonthly != null ? (isFr ? `${af.rentTotalMonthly.toLocaleString()} $` : `$${af.rentTotalMonthly.toLocaleString()}`) : (isFr ? 'N/D' : 'N/A');
+          const ownStr = af.ownTotalMonthly != null ? (isFr ? `${af.ownTotalMonthly.toLocaleString()} $` : `$${af.ownTotalMonthly.toLocaleString()}`) : (isFr ? 'N/D' : 'N/A');
           const netLine = isCrossMetro
-            ? `<br><span style="color:var(--ink-muted);font-size:11.5px">Net $${af.netMonthly.toLocaleString()}/mo (${escapeHtml(af.province)}) · ${af.leftoverMonthly >= 0 ? '+' : '−'}$${Math.abs(af.leftoverMonthly).toLocaleString()} left</span>`
+            ? `<br><span style="color:var(--ink-muted);font-size:11.5px">Net ${isFr ? af.netMonthly.toLocaleString() + ' $/mois' : '$' + af.netMonthly.toLocaleString() + '/mo'} (${escapeHtml(af.province)}) · ${af.leftoverMonthly >= 0 ? '+' : '−'}${isFr ? Math.abs(af.leftoverMonthly).toLocaleString() + ' $' : '$' + Math.abs(af.leftoverMonthly).toLocaleString()} ${escapeHtml(L('leftShort'))}</span>`
             : '';
-          return `<strong>$${af.totalMonthly.toLocaleString()}/mo</strong> (${af.netSharePct}% net)<br><span style="color:var(--ink-muted);font-size:11.5px">Rent ${rentStr} · Own ${ownStr}</span>${netLine}`;
+          return `<strong>${isFr ? af.totalMonthly.toLocaleString() + ' $/mois' : '$' + af.totalMonthly.toLocaleString() + '/mo'}</strong> (${af.netSharePct}% net)<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml(L('rentShort'))} ${rentStr} · ${escapeHtml(L('ownShort'))} ${ownStr}</span>${netLine}`;
         },
         win: winnerIdx(items.map((n) => (n.affordability && n.affordability.totalMonthly != null ? n.affordability.totalMonthly : null)), true, 150)
       },
       {
-        label: 'Geographic Scale & Pop.',
+        label: L('cmpScalePop'),
         fmt: (n) => `${escapeHtml(n.geoLevel)} · ${n.census.population2025.toLocaleString()} (${n.areaKm2} km²)`,
         win: -1
       },
       {
-        label: '2026 Property Tax Rate',
+        label: L('cmpTaxRate'),
         fmt: (n) => `<strong>${n.taxRate2026.toFixed(3)}%</strong>`,
         win: winnerIdx(items.map((n) => n.taxRate2026), true, 0.05)
       },
       {
-        label: '2021 Median Income & Stress',
+        label: L('cmpIncomeStress'),
         fmt: (n) => {
           const h = n.housing || null;
           const scope = h && h.incomeScope === 'census_tract'
-            ? ` (CT, ${h.ctCount})`
-            : (h && h.incomeScope === 'municipality' ? ' (citywide)' : '');
-          return `${n.census.medianIncome ? '$' + n.census.medianIncome.toLocaleString() : 'N/A'}${scope}<br><span style="color:var(--ink-muted);font-size:11.5px">${n.census.renterStressPct ?? '—'}% renters · ${n.census.ownerStressPct ?? '—'}% owners ≥30%</span>`;
+            ? ` (${isFr ? 'SR' : 'CT'}, ${h.ctCount})`
+            : (h && h.incomeScope === 'municipality' ? (isFr ? ' (ville)' : ' (citywide)') : '');
+          const inc = n.census.medianIncome ? (isFr ? `${n.census.medianIncome.toLocaleString()} $` : `$${n.census.medianIncome.toLocaleString()}`) : (isFr ? 'N/D' : 'N/A');
+          return `${inc}${scope}<br><span style="color:var(--ink-muted);font-size:11.5px">${n.census.renterStressPct ?? '—'}% ${escapeHtml(L('renterWord'))} · ${n.census.ownerStressPct ?? '—'}% ${escapeHtml(L('ownerWord'))} ≥30%</span>`;
         },
         win: winnerIdx(items.map((n) => n.census.renterStressPct), true, 3)
       },
       {
-        label: `CMHC ${(items[0] && items[0].housing && items[0].housing.rentPeriod) || 'Oct 2026'} ${{ studio: 'Studio', '1br': '1BR', '2br': '2BR', '3br': '3BR+' }[ctx.rentBedrooms || '2br'] || '2BR'} Rent`,
+        label: isFr ? `Loyer SCHL ${rentPeriod} (${bedLbl})` : `CMHC ${rentPeriod} ${bedLbl} Rent`,
         fmt: (n) => {
           const h = n.housing || null;
           const bedKey = { studio: 'studio', '1br': 'br1', '2br': 'br2', '3br': 'br3' }[ctx.rentBedrooms || '2br'] || 'br2';
           const rent = h && h.rents ? (h.rents[bedKey] != null ? h.rents[bedKey] : null) : (bedKey === 'br2' ? n.census.cmhcRent2Br2025 : null);
-          const vac = h && h.vacancyPct != null ? ` · ${h.vacancyPct}% vac.` : '';
-          return `<strong>${rent != null ? '$' + rent.toLocaleString() + '/mo' : 'Suppressed / N/A'}</strong>${vac}<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml((h && h.rentZone) || 'Regional')}</span>`;
+          const vac = h && h.vacancyPct != null ? ` · ${h.vacancyPct}% ${isFr ? 'inocc.' : 'vac.'}` : '';
+          return `<strong>${rent != null ? (isFr ? `${rent.toLocaleString()} $/mois` : `$${rent.toLocaleString()}/mo`) : escapeHtml(L('suppressedNA'))}</strong>${vac}<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml((h && h.rentZone) || (isFr ? 'Régional' : 'Regional'))}</span>`;
         },
         win: winnerIdx(items.map((n) => {
           const h = n.housing || null;
@@ -779,27 +1065,31 @@
         }), true, 50)
       },
       {
-        label: 'Owner-Estimated Value & P/I',
+        label: L('cmpValuePi'),
         fmt: (n) => {
           const scope = n.housing && n.housing.dwellingValueScope ? ` (${escapeHtml(n.housing.dwellingValueScope)})` : '';
-          return `<strong>${n.census.medianDwellingValue ? '$' + n.census.medianDwellingValue.toLocaleString() : 'N/A'}</strong>${scope}<br><span style="color:var(--ink-muted);font-size:11.5px">Price/Income: ${n.census.priceToIncome ?? '—'}×</span>`;
+          const val = n.census.medianDwellingValue ? (isFr ? `${n.census.medianDwellingValue.toLocaleString()} $` : `$${n.census.medianDwellingValue.toLocaleString()}`) : (isFr ? 'N/D' : 'N/A');
+          return `<strong>${val}</strong>${scope}<br><span style="color:var(--ink-muted);font-size:11.5px">${isFr ? 'Prix/Revenu' : 'Price/Income'}: ${n.census.priceToIncome ?? '—'}×</span>`;
         },
         win: winnerIdx(items.map((n) => n.census.medianDwellingValue), true, 40000)
       },
       {
-        label: 'Tenure, Condo & Housing Confidence',
+        label: L('cmpTenureConf'),
         fmt: (n) => {
           const c = n.census;
           const conf = (n.housing && n.housing.confidence) || 'low';
-          const tStr = c.ownerPct != null ? `${c.ownerPct}% owner / ${c.renterPct}% renter` : 'N/A';
-          const cStr = c.condoPct != null ? `Condo ${c.condoPct}%` : 'Condo N/A';
-          return `${tStr}<br><span style="color:var(--ink-muted);font-size:11.5px">${cStr} · <span class="conf-badge conf-${escapeHtml(conf)}">${escapeHtml(conf)}</span></span>`;
+          const confLbl = I ? I.localizeConfidence(conf, lang) : conf;
+          const tStr = c.ownerPct != null ? `${c.ownerPct}% ${L('ownerWord')} / ${c.renterPct}% ${L('renterWord')}` : (isFr ? 'N/D' : 'N/A');
+          const cStr = c.condoPct != null ? `Condo ${c.condoPct}%` : `Condo ${isFr ? 'N/D' : 'N/A'}`;
+          return `${tStr}<br><span style="color:var(--ink-muted);font-size:11.5px">${cStr} · <span class="conf-badge conf-${escapeHtml(conf)}">${escapeHtml(confLbl)}</span></span>`;
         },
         win: -1
       },
       {
-        label: 'Ground-Oriented / Multi-Unit Apt (Structural)',
-        fmt: (n) => `${n.census.freeholdPct}% Ground-Oriented / ${n.census.apartmentPct}% Apt (${n.census.highrisePct}% high-rise)`,
+        label: L('cmpStructural'),
+        fmt: (n) => isFr
+          ? `${n.census.freeholdPct} % maison/rangée / ${n.census.apartmentPct} % app. (${n.census.highrisePct} % tours)`
+          : `${n.census.freeholdPct}% Ground-Oriented / ${n.census.apartmentPct}% Apt (${n.census.highrisePct}% high-rise)`,
         win: -1
       },
       {
@@ -807,40 +1097,40 @@
         fmt: (n) => {
           const cm = n.commute;
           if (cm && cm.status === 'no_transit_route') {
-            return `<strong>No transit route</strong><br><span style="color:var(--ink-muted);font-size:11.5px">No AM-peak GTFS ≤150m${cm.driveMins != null ? ` · Drive ${cm.driveMins}m` : ''}</span>`;
+            return `<strong>${escapeHtml(L('noTransitRoute'))}</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${isFr ? 'Aucun GTFS pointe ≤150m' : 'No AM-peak GTFS ≤150m'}${cm.driveMins != null ? ` · ${escapeHtml(L('driveWord'))} ${cm.driveMins}m` : ''}</span>`;
           }
           const mins = cm ? cm.mins : n.transit.doorToUnionMins;
-          const destNote = isCrossMetro && cm && cm.anchorShort ? ` to ${escapeHtml(cm.anchorShort)}` : '';
+          const destNote = isCrossMetro && cm && cm.anchorShort ? ` ${isFr ? 'vers' : 'to'} ${escapeHtml(cm.anchorShort)}` : '';
           const sub = cm && cm.method === 'osm_road_network'
-            ? `OSM ${cm.driveKm} km${cm.transitMins != null ? ` · Transit ${cm.transitMins}m` : ''}`
+            ? `OSM ${cm.driveKm} km${cm.transitMins != null ? ` · ${isFr ? 'TC' : 'Transit'} ${cm.transitMins}m` : ''}`
             : cm && cm.method === 'gtfs_timetable'
-            ? `${cm.agencies && cm.agencies.length ? escapeHtml(cm.agencies.join('+')) + ' · ' : ''}${cm.driveMins != null ? `Drive ${cm.driveMins}m` : escapeHtml(n.transit.nearestStation)}`
+            ? `${cm.agencies && cm.agencies.length ? escapeHtml(cm.agencies.join('+')) + ' · ' : ''}${cm.driveMins != null ? `${escapeHtml(L('driveWord'))} ${cm.driveMins}m` : escapeHtml(n.transit.nearestStation)}`
             : cm && cm.method === 'straight_line_heuristic'
-            ? `~${cm.distKm} km heuristic est.`
+            ? `~${cm.distKm} km ${isFr ? 'est. heuristique' : 'heuristic est.'}`
             : `${escapeHtml(n.transit.nearestStation)} (${n.transit.stationDistKm} km)`;
-          return `<strong>${mins != null ? mins + ' min' : 'N/A'}</strong>${destNote}<br><span style="color:var(--ink-muted);font-size:11.5px">${sub}</span>`;
+          return `<strong>${mins != null ? mins + ' min' : (isFr ? 'N/D' : 'N/A')}</strong>${destNote}<br><span style="color:var(--ink-muted);font-size:11.5px">${sub}</span>`;
         },
         win: winnerIdx(items.map((n) => (n.commute ? (n.commute.status === 'no_transit_route' ? null : n.commute.mins) : n.transit.doorToUnionMins)), true, 4)
       },
       {
-        label: '2025 Crime Severity (CSI)',
-        fmt: (n) => `<strong>${n.crime.csi2025}</strong> (${n.crime.yoyChangePct > 0 ? '+' : ''}${n.crime.yoyChangePct}% YoY)<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml(n.crime.sourceLevel)}</span>`,
+        label: L('cmpCrime'),
+        fmt: (n) => `<strong>${n.crime.csi2025}</strong> (${n.crime.yoyChangePct > 0 ? '+' : ''}${n.crime.yoyChangePct}% ${isFr ? 'sur 1 an' : 'YoY'})<br><span style="color:var(--ink-muted);font-size:11.5px">${escapeHtml(n.crime.sourceLevel)}</span>`,
         win: winnerIdx(items.map((n) => n.crime.csi2025), true, 4)
       },
       {
-        label: isCrossProvince ? 'Elementary School Exam' : sm.elemLabel,
+        label: isCrossProvince ? L('cmpElemExam') : sm.elemLabel,
         fmt: (n) => {
           const sc = n.schools;
           const itemSm = n._schoolMetrics || sm;
           const sysTag = isCrossProvince
-            ? `<br><span style="color:var(--ink-muted);font-size:11px">${escapeHtml(itemSm.province === 'BC' ? 'BC FSA' : itemSm.province === 'AB' ? 'AB PAT' : itemSm.province === 'ON' ? 'ON EQAO' : 'No open CSV')}</span>`
+            ? `<br><span style="color:var(--ink-muted);font-size:11px">${escapeHtml(itemSm.province === 'BC' ? 'BC FSA' : itemSm.province === 'AB' ? 'AB PAT' : itemSm.province === 'ON' ? 'ON EQAO' : (isFr ? 'Sans CSV ouvert' : 'No open CSV'))}</span>`
             : '';
-          if (sc.eqaoAvgPct == null) return `N/A${sysTag}`;
+          if (sc.eqaoAvgPct == null) return `${isFr ? 'N/D' : 'N/A'}${sysTag}`;
           if (sc.valueAddPts != null) {
             return `<strong>${sc.eqaoAvgPct}%</strong> (${sc.valueAddPts > 0 ? '+' : ''}${sc.valueAddPts} VA)${sysTag}`;
           }
           if (sc.fsaAvgScore != null) {
-            return `<strong>${sc.eqaoAvgPct}%</strong> (scale ${sc.fsaAvgScore})${sysTag}`;
+            return `<strong>${sc.eqaoAvgPct}%</strong> (${isFr ? 'éch.' : 'scale'} ${sc.fsaAvgScore})${sysTag}`;
           }
           if (sc.patExcPct != null) {
             return `<strong>${sc.eqaoAvgPct}%</strong> (${sc.patExcPct}% exc.)${sysTag}`;
@@ -850,7 +1140,7 @@
         win: isCrossProvince ? -1 : winnerIdx(items.map((n) => n.schools.eqaoAvgPct), false, 3)
       },
       {
-        label: isCrossProvince ? 'High School Exam' : sm.hsLabel,
+        label: isCrossProvince ? L('cmpHsExam') : sm.hsLabel,
         fmt: (n) => {
           const hs = n.highSchools;
           const itemSm = n._schoolMetrics || sm;
@@ -864,49 +1154,55 @@
             if (itemSm.province === 'AB') {
               const avg = hs.grade9MathPct != null ? hs.grade9MathPct + '%' : '—';
               const exc = hs.ossltPct != null ? hs.ossltPct + '%' : '—';
-              return `<strong>${hs.eqaoAvgPct}%</strong> Pass<br><span style="color:var(--ink-muted);font-size:11.5px">${isCrossProvince ? 'AB Diploma · ' : ''}Avg ${avg} · Exc ${exc}</span>`;
+              return `<strong>${hs.eqaoAvgPct}%</strong> Pass<br><span style="color:var(--ink-muted);font-size:11.5px">${isCrossProvince ? 'AB Diploma · ' : ''}${isFr ? 'Moy.' : 'Avg'} ${avg} · Exc ${exc}</span>`;
             }
             const va = hs.valueAddPts != null ? (hs.valueAddPts > 0 ? '+' : '') + hs.valueAddPts + ' VA' : '—';
             const g9 = hs.grade9MathPct != null ? hs.grade9MathPct + '%' : '—';
             const os = hs.ossltPct != null ? hs.ossltPct + '%' : '—';
             return `<strong>${hs.eqaoAvgPct}%</strong> (${va})<br><span style="color:var(--ink-muted);font-size:11.5px">${isCrossProvince ? 'ON EQAO · ' : ''}G9 Math ${g9} · OSSLT ${os}</span>`;
           }
-          return `${hs.insideCount} inside · closest ${hs.nearestDistKm} km<br><span style="color:var(--ink-muted);font-size:11.5px">Directory only</span>`;
+          return `${hs.insideCount} ${isFr ? 'locales' : 'inside'} · min. ${hs.nearestDistKm} km<br><span style="color:var(--ink-muted);font-size:11.5px">${isFr ? 'Répertoire seulement' : 'Directory only'}</span>`;
         },
         win: isCrossProvince ? -1 : winnerIdx(items.map((n) => (n.highSchools && (n.highSchools.hasEqao || n.highSchools.hasScores) ? n.highSchools.eqaoAvgPct : null)), false, 3)
       },
       {
-        label: 'Public Parks & Reserves',
+        label: L('cmpParks'),
         fmt: (n) => n.green.publicParkPct != null
           ? `<strong>${n.green.publicParkPct}%</strong> (${n.green.publicParkHa.toLocaleString()} ha)`
-          : '<span style="color:var(--ink-muted)">Pending GIS (neutral)</span>',
+          : `<span style="color:var(--ink-muted)">${escapeHtml(L('pendingGisNeutral'))}</span>`,
         win: winnerIdx(items.map((n) => n.green.publicParkPct), false, 3)
       },
       {
-        label: 'Walkable Amenities (StatCan PMD)',
+        label: L('cmpAmenities'),
         fmt: (n) => {
           const am = n.amenities;
-          if (!am) return '<span style="color:var(--ink-muted)">N/A</span>';
-          const grTxt = am.grocery != null ? `Grocery ${am.grocery}` : 'Grocery —';
-          const phTxt = am.pharmacy != null ? `Pharmacy ${am.pharmacy}` : 'Pharmacy —';
-          return `<strong>${am.walkAccessScore}/100</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${grTxt} · ${phTxt} · ${am.amenityDensePct}% amenity-dense</span>`;
+          if (!am) return `<span style="color:var(--ink-muted)">${isFr ? 'N/D' : 'N/A'}</span>`;
+          const grTxt = am.grocery != null ? `${escapeHtml(L('groceryWord'))} ${am.grocery}` : `${escapeHtml(L('groceryWord'))} —`;
+          const phTxt = am.pharmacy != null ? `${escapeHtml(L('pharmacyWord'))} ${am.pharmacy}` : `${escapeHtml(L('pharmacyWord'))} —`;
+          return `<strong>${am.walkAccessScore}/100</strong><br><span style="color:var(--ink-muted);font-size:11.5px">${grTxt} · ${phTxt} · ${am.amenityDensePct}% ${isFr ? 'denses' : 'amenity-dense'}</span>`;
         },
         win: winnerIdx(items.map((n) => (n.amenities ? n.amenities.walkAccessScore : null)), false, 4)
       },
       {
-        label: 'Winter Jan Mean & Hospital',
-        fmt: (n) => `${n.climate.janMeanC}°C Jan · Hospital ${n.civic.hospitalDistKm} km`,
+        label: L('cmpWinterHosp'),
+        fmt: (n) => `${n.climate.janMeanC}°C ${isFr ? 'janv.' : 'Jan'} · ${escapeHtml(L('hospitalWord'))} ${n.civic.hospitalDistKm} km`,
         win: winnerIdx(items.map((n) => n.civic.hospitalDistKm), true, 1.5)
       }
     ];
 
     const crossNotice = isCrossMetro
       ? `<div class="visitor-banner" style="margin-bottom:12px">
-           <strong>Cross-Metro Comparison:</strong> Anchored Fit Scores (0–100) and monthly costs use each area's own provincial 2026 tax brackets, CMHC Oct 2026 zone rents, and metro routing bundle.${
-             isCrossProvince
-               ? ' Because provincial school exams (ON EQAO, BC FSA/Grad, AB PAT/Diploma) measure different standards, winner highlights are disabled on exam rows.'
-               : ''
-           }
+           ${isFr
+             ? `<strong>${escapeHtml(L('crossMetroTitle'))} :</strong> Les indices ancrés (0–100) et coûts mensuels utilisent les tranches fiscales 2026, les loyers SCHL oct. 2026 et les itinéraires propres à chaque métropole.${
+                 isCrossProvince
+                   ? ' Comme les examens provinciaux (OQRE ON, FSA/Grad CB, PAT/Diploma AB) mesurent des normes distinctes, la mise en évidence du meilleur résultat est désactivée.'
+                   : ''
+               }`
+             : `<strong>${escapeHtml(L('crossMetroTitle'))}:</strong> Anchored Fit Scores (0–100) and monthly costs use each area's own provincial 2026 tax brackets, CMHC Oct 2026 zone rents, and metro routing bundle.${
+                 isCrossProvince
+                   ? ' Because provincial school exams (ON EQAO, BC FSA/Grad, AB PAT/Diploma) measure different standards, winner highlights are disabled on exam rows.'
+                   : ''
+               }`}
          </div>`
       : '';
 
@@ -916,7 +1212,7 @@
         <table class="compare-table">
           <thead>
             <tr>
-              <th>Official Open-Data Metric</th>
+              <th>${escapeHtml(L('metricHeader'))}</th>
               ${items
                 .map(
                   (n) => `
@@ -924,7 +1220,7 @@
                     ${isCrossMetro && n._metroLabel ? `<span class="compare-metro-pill">${escapeHtml(n._metroLabel)} · ${escapeHtml(n._province || '')}</span><br />` : ''}
                     <strong>${escapeHtml(n.name)}</strong><br />
                     <span style="font-size:12px;color:var(--ink-muted)">${escapeHtml(n.region)} · ${escapeHtml(n.geoLevel)}</span><br />
-                    <button type="button" class="compare-remove" data-remove-compare="${escapeHtml(n._compareKey || n.id)}">Remove</button>
+                    <button type="button" class="compare-remove" data-remove-compare="${escapeHtml(n._compareKey || n.id)}">${escapeHtml(L('removeBtn'))}</button>
                   </th>
                 `
                 )

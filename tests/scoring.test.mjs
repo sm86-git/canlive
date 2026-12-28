@@ -442,3 +442,37 @@ test('v2.1 strict transit mode never substitutes driving and missing bedroom ren
   assert.equal(info.rent, null);
   assert.equal(info.status, 'unavailable');
 });
+
+test('v2.2 mapLayerColor returns valid colors across all 7 selectable choropleth layers', () => {
+  assert.deepEqual([...S.VALID_MAP_LAYERS], ['fit', 'monthly_cost', 'leftover', 'price', 'commute', 'evidence', 'guardrails']);
+  const good = {
+    fitScore: 70,
+    isVetoed: false,
+    census: { medianDwellingValue: 380000, medianApartmentValue: 320000, medianGroundOrientedValue: 550000 },
+    commute: { mins: 20, status: 'routed' },
+    affordability: { totalMonthly: 2100, leftoverMonthly: 3800 },
+    housing: { confidence: 'high' }
+  };
+  const missing = {
+    fitScore: 40,
+    isVetoed: true,
+    census: { medianDwellingValue: null },
+    commute: { mins: null, status: 'no_transit_route' },
+    affordability: { totalMonthly: null, leftoverMonthly: null },
+    housing: { confidence: 'low' }
+  };
+  assert.equal(S.mapLayerColor(good, 'fit'), '#0F5C6E');
+  assert.equal(S.mapLayerColor(missing, 'fit'), '#B8422B');
+  assert.equal(S.mapLayerColor(good, 'monthly_cost'), '#0F5C6E');
+  assert.equal(S.mapLayerColor(missing, 'monthly_cost'), '#94A3B8');
+  assert.equal(S.mapLayerColor(good, 'leftover'), '#0F5C6E');
+  assert.equal(S.mapLayerColor(missing, 'leftover'), '#94A3B8');
+  assert.equal(S.mapLayerColor(good, 'price', 'freehold'), '#247896');
+  assert.equal(S.mapLayerColor(missing, 'price'), '#94A3B8');
+  assert.equal(S.mapLayerColor(good, 'commute'), '#0F5C6E');
+  assert.equal(S.mapLayerColor(missing, 'commute'), '#94A3B8');
+  assert.equal(S.mapLayerColor(good, 'evidence'), '#0F5C6E');
+  assert.equal(S.mapLayerColor(missing, 'evidence'), '#C84B31');
+  assert.equal(S.mapLayerColor(good, 'guardrails'), '#0F5C6E');
+  assert.equal(S.mapLayerColor(missing, 'guardrails'), '#C84B31');
+});

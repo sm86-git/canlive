@@ -10,6 +10,7 @@
 (function (global) {
   const VALID_METROS = new Set(['gta', 'vancouver', 'montreal', 'calgary', 'ottawa', 'halifax', 'edmonton', 'hamilton', 'quebec', 'winnipeg']);
   const VALID_LANGS = new Set(['en', 'fr']);
+  const VALID_MAP_LAYERS = new Set(['fit', 'monthly_cost', 'leftover', 'price', 'commute', 'evidence', 'guardrails']);
   const SAFE_AREA_ID_RE = /^[a-z0-9][a-z0-9_-]{1,80}$/i;
 
   function vetoesEqual(a, b) {
@@ -78,6 +79,7 @@
       customAnchor: null,
       selectedId: null,
       compareIds: [],
+      mapLayer: 'fit',
       lang: 'en',
       budget: {
         grossIncome: 120000,
@@ -247,6 +249,11 @@
       result.budget.commuters = Number(ncRaw);
     }
 
+    const layerParam = params.get('l');
+    if (layerParam && VALID_MAP_LAYERS.has(layerParam)) {
+      result.mapLayer = layerParam;
+    }
+
     const langParam = params.get('lang');
     if (langParam && VALID_LANGS.has(langParam.toLowerCase())) {
       result.lang = langParam.toLowerCase();
@@ -271,6 +278,7 @@
     const params = new URLSearchParams();
 
     if (state.metroId && state.metroId !== 'gta') params.set('m', state.metroId);
+    if (state.mapLayer && state.mapLayer !== 'fit' && VALID_MAP_LAYERS.has(state.mapLayer)) params.set('l', state.mapLayer);
     if (state.lang && state.lang === 'fr') params.set('lang', 'fr');
     if (state.activePersona && state.activePersona !== 'balanced') params.set('p', state.activePersona);
     params.set('w', dimensions.map((d) => state.weights[d.id]).join(','));
