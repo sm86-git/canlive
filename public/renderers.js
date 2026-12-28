@@ -820,11 +820,17 @@
             ${sens && sens.rentVsBuy && sens.rentVsBuy.priceToAnnualRent != null ? `<span class="meta-chip">${escapeHtml(L('priceToRentLabel'))}: ${sens.rentVsBuy.priceToAnnualRent}×</span>` : ''}
           </div>
           ${sens && sens.rentVsBuy
-            ? `${sensLines[sens.ratePlus1 ? 1 : 0] || ''}${af.rentTotalMonthly != null && af.ownTotalMonthly != null
+            ? `${sensLines[sens.ratePlus1 ? 1 : 0] || ''}${sens.rentVsBuy.unrecoverableMinusRent != null
+                ? `<div class="sens-row"><span>${escapeHtml(L('netUnrecoverableLabel'))}</span><strong>${
+                    sens.rentVsBuy.unrecoverableMinusRent >= 0
+                      ? (isFr ? `${L('buyingCostsMore')} +${Math.abs(sens.rentVsBuy.unrecoverableMinusRent).toLocaleString()} $/mois` : `${L('buyingCostsMore')} +$${Math.abs(sens.rentVsBuy.unrecoverableMinusRent).toLocaleString()}/mo`)
+                      : (isFr ? `${L('buyingSaves')} ${Math.abs(sens.rentVsBuy.unrecoverableMinusRent).toLocaleString()} $/mois` : `${L('buyingSaves')} $${Math.abs(sens.rentVsBuy.unrecoverableMinusRent).toLocaleString()}/mo`)
+                  }</strong></div>`
+                : ''}${af.rentTotalMonthly != null && af.ownTotalMonthly != null
                 ? `<p class="helper-copy spread-note">${isFr
-                    ? `Location ${af.rentTotalMonthly.toLocaleString()} $/mois · Achat ${af.ownTotalMonthly.toLocaleString()} $/mois (logement et déplacements estimés).`
-                    : `Renting $${af.rentTotalMonthly.toLocaleString()}/mo · Buying $${af.ownTotalMonthly.toLocaleString()}/mo (estimated housing and travel).`}</p>`
-                : ''}`
+                    ? `Location ${af.rentTotalMonthly.toLocaleString()} $/mois · Achat ${af.ownTotalMonthly.toLocaleString()} $/mois (${L('cashOutlaySub').toLowerCase()}, logement et déplacements).`
+                    : `Renting $${af.rentTotalMonthly.toLocaleString()}/mo · Buying $${af.ownTotalMonthly.toLocaleString()}/mo (${L('cashOutlaySub').toLowerCase()}, housing and travel).`}</p>`
+                : ''}<p class="${sens.rentVsBuy.propertyMismatch ? 'spread-mismatch-note' : 'helper-copy spread-note'}">${escapeHtml(sens.rentVsBuy.propertyMismatch ? L('mismatchWarn') : L('sameTypeCaveat'))}</p><p class="helper-copy spread-note">${escapeHtml(L('equityCaveat'))}</p>`
             : `<p class="helper-copy spread-note">${spreadNote}</p>`}
         </section>
       `;
@@ -874,6 +880,8 @@
                 ? [
                     [isFr ? 'Prix de référence' : 'Purchase benchmark', fmtPrice(af.own.price)],
                     [isFr ? `Hypothèque C+I (${af.own.cmhcPremium > 0 ? 'incl. SCHL' : '25 ans'})` : `Mortgage P&I (${af.own.cmhcPremium > 0 ? 'incl. CMHC' : '25yr'})`, fmtMo(af.own.mortgageMonthly)],
+                    ...(af.own.principalMonthly != null ? [[escapeHtml(L('equityPaydownLabel')), `~${fmtMo(af.own.principalMonthly)}`]] : []),
+                    ...(af.own.unrecoverableTotalMonthly != null ? [[escapeHtml(L('netUnrecoverableLabel')), `~${fmtMo(af.own.unrecoverableTotalMonthly)}`]] : []),
                     [isFr ? `Taxes foncières (${n.taxRate2026.toFixed(2)} %)` : `Property tax (${n.taxRate2026.toFixed(2)}%)`, fmtMo(af.own.propertyTaxMonthly)],
                     [af.own.isCondoOwn ? (isFr ? 'Frais de condo est.' : 'Est. condo fee') : (isFr ? 'Services et entretien' : 'Utilities & upkeep'), fmtMo(af.own.isCondoOwn ? af.own.condoFeeMonthly : af.own.utilitiesMaintMonthly)],
                     ...(af.own.isCondoOwn ? [[isFr ? 'Électricité et ass. condo' : 'Hydro & condo ins.', fmtMo(af.own.utilitiesMaintMonthly)]] : []),
@@ -892,9 +900,19 @@
                     ? `Mise de fonds insuffisante : minimum canadien requis de <strong>${af.own.minDown.toLocaleString()} $</strong> (${af.own.downShortfall.toLocaleString()} $ manquants).`
                     : `Down payment shortfall: requires at least <strong>$${af.own.minDown.toLocaleString()}</strong> minimum Canadian down payment ($${af.own.downShortfall.toLocaleString()} short).`}</div>`
                 : (!af.activeIsRent && af.own.gdsPct > 39.0
-                    ? `<div class="afford-warn">${isFr
-                        ? `Le ratio ABD BSIF B-20 (<strong>${af.own.gdsPct} %</strong>) dépasse la limite de 39 % au taux de résistance de ${af.own.stressRate.toFixed(1)} %.`
-                        : `OSFI B-20 stress-test GDS (<strong>${af.own.gdsPct}%</strong>) exceeds the 39% insured-mortgage guideline at ${af.own.stressRate.toFixed(1)}%.`}</div>`
+                    ? `<div class="afford-warn">${(() => {
+                        const minIncK = af.own.minQualifyingIncome ? Math.round(af.own.minQualifyingIncome / 1000).toLocaleString() : null;
+                        const dp20K = af.own.twentyPctDown ? Math.round(af.own.twentyPctDown / 1000).toLocaleString() : null;
+                        const extraEn = minIncK
+                          ? ` Needs ~$${minIncK}k gross income at this down payment${dp20K ? ` (20% down = $${dp20K}k avoids CMHC)` : ''}.`
+                          : '';
+                        const extraFr = minIncK
+                          ? ` Nécessite ~${minIncK} k$ de revenu brut avec cette mise de fonds${dp20K ? ` (20 % = ${dp20K} k$ évite la SCHL)` : ''}.`
+                          : '';
+                        return isFr
+                          ? `Le ratio ABD BSIF B-20 (<strong>${af.own.gdsPct} %</strong>) dépasse la limite de 39 % au taux de résistance de ${af.own.stressRate.toFixed(1)} %.${extraFr}`
+                          : `OSFI B-20 stress-test GDS (<strong>${af.own.gdsPct}%</strong>) exceeds the 39% guideline at ${af.own.stressRate.toFixed(1)}%.${extraEn}`;
+                      })()}</div>`
                     : ''));
           const rentTotStr = af.rentTotalMonthly != null ? (isFr ? `~${af.rentTotalMonthly.toLocaleString()} $/mois` : `~$${af.rentTotalMonthly.toLocaleString()}/mo`) : (isFr ? 'N/D' : 'N/A');
           const ownTotStr = af.ownTotalMonthly != null ? (isFr ? `~${af.ownTotalMonthly.toLocaleString()} $/mois` : `~$${af.ownTotalMonthly.toLocaleString()}/mo`) : (isFr ? 'N/D' : 'N/A');
@@ -919,7 +937,7 @@
                 <span>${escapeHtml(L('rentHere'))} : <strong>${rentTotStr}</strong> · ${escapeHtml(L('ownHere'))} : <strong>${ownTotStr}</strong> · ${escapeHtml(L('grossShare'))} : <strong>${af.grossSharePct != null ? af.grossSharePct + '%' : (isFr ? 'N/D' : 'N/A')}</strong></span>
                 <button type="button" class="link-btn" id="dossier-budget-btn">${escapeHtml(L('adjustBudgetCta'))}</button>
               </div>
-              <div class="afford-disclaimer">${escapeHtml(L('affordDisclaimer'))}</div>
+              <div class="afford-disclaimer">${escapeHtml(L('cmhcAvgCaveat'))} ${escapeHtml(L('affordDisclaimer'))}</div>
             </section>
           `;
         })()

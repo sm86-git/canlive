@@ -11,7 +11,7 @@
   const shared = Boolean(window.location.search);
   const initialQuery = window.location.search || preferences.saved();
   let remember = !shared && Boolean(initialQuery);
-  const DATA_V = '20261228e';
+  const DATA_V = '20261228f';
 
   const state = {
     metroId: 'gta',

@@ -472,12 +472,17 @@
     let rentVsBuy = null;
     if (af && af.rentTotalMonthly != null && af.ownTotalMonthly != null && af.rent && af.own) {
       const ownMinusRent = af.ownTotalMonthly - af.rentTotalMonthly;
+      const unrecoverableMinusRent = af.own.unrecoverableTotalMonthly != null
+        ? af.own.unrecoverableTotalMonthly - af.rentTotalMonthly
+        : null;
       const priceToAnnualRent = af.rent.monthlyRent > 0 && af.own.price > 0
         ? Math.round((af.own.price / (af.rent.monthlyRent * 12)) * 10) / 10
         : null;
       rentVsBuy = {
         ownMinusRent,
-        priceToAnnualRent
+        unrecoverableMinusRent,
+        priceToAnnualRent,
+        propertyMismatch: !af.own.isCondoOwn
       };
     }
 
@@ -544,26 +549,40 @@
     let condoFeeMonthly = 0;
     let utilitiesMaintMonthly = isCondoOwn ? 165 : 530;
     let gdsPct = null;
+    let interestMonthly = null;
+    let principalMonthly = null;
+    let unrecoverableHousingMonthly = null;
+    let unrecoverableTotalMonthly = null;
+    let minQualifyingIncome = null;
+    let twentyPctDown = null;
     let ownHousingMonthly = null;
     let ownTotalMonthly = null;
 
     if (ownAvailable) {
       minDown = minimumCanadianDownPayment(price);
+      twentyPctDown = Math.round(price * 0.20);
       downShortfall = Math.max(0, minDown - budget.downPayment);
       const effectiveDown = Math.min(price, budget.downPayment);
       cmhcPremium = downShortfall === 0 ? cmhcInsurancePremium(price, effectiveDown) : 0;
       principal = Math.max(0, price - effectiveDown + cmhcPremium);
       mortgageMonthly = Math.round(canadianMonthlyMortgage(principal, budget.interestRate, 25));
+      const rMonth = budget.interestRate > 0 ? Math.pow(1 + (budget.interestRate / 100) / 2, 1 / 6) - 1 : 0;
+      interestMonthly = Math.round(principal * rMonth);
+      principalMonthly = Math.max(0, mortgageMonthly - interestMonthly);
       stressMortgageMonthly = Math.round(canadianMonthlyMortgage(principal, stressRate, 25));
       const taxRate = (n && Number.isFinite(n.taxRate2026)) ? n.taxRate2026 : 1.0;
       propertyTaxMonthly = Math.round((price * (taxRate / 100)) / 12);
       condoFeeMonthly = isCondoOwn ? (CONDO_FEE_BY_BEDROOM[rentBedrooms] || 720) : 0;
       const heatingForGds = isCondoOwn ? 85 : 175;
+      const gdsNumerator = stressMortgageMonthly + propertyTaxMonthly + heatingForGds + 0.5 * condoFeeMonthly;
       gdsPct = grossMonthly > 0
-        ? Math.round(((stressMortgageMonthly + propertyTaxMonthly + heatingForGds + 0.5 * condoFeeMonthly) / grossMonthly) * 1000) / 10
+        ? Math.round((gdsNumerator / grossMonthly) * 1000) / 10
         : 0;
+      minQualifyingIncome = Math.ceil(((gdsNumerator / 0.39) * 12) / 5000) * 5000;
       ownHousingMonthly = mortgageMonthly + propertyTaxMonthly + condoFeeMonthly + utilitiesMaintMonthly;
       ownTotalMonthly = commuteCost.available !== false ? ownHousingMonthly + commuteCost.monthly : null;
+      unrecoverableHousingMonthly = interestMonthly + propertyTaxMonthly + condoFeeMonthly + utilitiesMaintMonthly;
+      unrecoverableTotalMonthly = commuteCost.available !== false ? unrecoverableHousingMonthly + commuteCost.monthly : null;
     }
 
     // 3. Active scenario selection
@@ -640,6 +659,12 @@
         cmhcPremium,
         principal,
         mortgageMonthly,
+        interestMonthly,
+        principalMonthly,
+        unrecoverableHousingMonthly,
+        unrecoverableTotalMonthly,
+        minQualifyingIncome,
+        twentyPctDown,
         stressRate,
         stressMortgageMonthly,
         propertyTaxMonthly,

@@ -551,7 +551,14 @@
     "regionLabel": "Region / Area",
     "moreFiltersBtn": "More filters",
     "advancedBtn": "Advanced",
-    "customWeightsChip": "Custom priorities"
+    "customWeightsChip": "Custom priorities",
+    "equityPaydownLabel": "Equity built (mo 1)",
+    "netUnrecoverableLabel": "Excl. equity paydown",
+    "cmhcAvgCaveat": "CMHC average across occupied apartments (new-lease asking rents are typically higher).",
+    "mismatchWarn": "Different home types: compares CMHC apartment average rent against a house/all-home benchmark.",
+    "sameTypeCaveat": "Apartment/condo comparison; CMHC reflects average occupied rents, typically below new-lease asking rents.",
+    "equityCaveat": "Cash outlay includes equity paydown (~principal repaid); excludes down-payment opportunity cost and closing costs.",
+    "cashOutlaySub": "Monthly cash outlay"
 });
   Object.assign(STRINGS.fr, {
     "guideOpen": "Comment ça marche",
@@ -638,7 +645,14 @@
     "regionLabel": "Région / secteur",
     "moreFiltersBtn": "Plus de filtres",
     "advancedBtn": "Avancé",
-    "customWeightsChip": "Priorités personnalisées"
+    "customWeightsChip": "Priorités personnalisées",
+    "equityPaydownLabel": "Capital remboursé (1er mois)",
+    "netUnrecoverableLabel": "Hors remboursement capital",
+    "cmhcAvgCaveat": "Moyenne SCHL des logements occupés (les loyers affichés pour nouveaux baux sont généralement plus élevés).",
+    "mismatchWarn": "Types différents : compare le loyer moyen SCHL d’un appartement à une maison ou référence globale.",
+    "sameTypeCaveat": "Comparaison appartement/condo; la SCHL reflète les loyers occupés moyens, souvent sous les loyers affichés.",
+    "equityCaveat": "Le déboursé inclut le capital remboursé; exclut le coût d’opportunité de la mise de fonds et les frais de clôture.",
+    "cashOutlaySub": "Déboursé mensuel"
 });
 
   const DIM_LABELS_FR = {

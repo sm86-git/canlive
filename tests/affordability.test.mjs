@@ -248,6 +248,32 @@ test('v2.3 hybrid officeDays, 2-workplace dual commuter, and sensitivity analysi
   });
   assert.ok(af.sensitivity && af.sensitivity.ratePlus1 && af.sensitivity.rentVsBuy);
   assert.equal(af.sensitivity.ratePlus1.newRate, 5.5);
+  assert.equal(af.own.interestMonthly + af.own.principalMonthly, af.own.mortgageMonthly);
+  assert.equal(af.own.unrecoverableTotalMonthly, af.totalMonthly - af.own.principalMonthly);
+  assert.equal(af.sensitivity.rentVsBuy.propertyMismatch, true);
+
+  // Qualifying income must satisfy OSFI GDS <= 39.0% at the stress rate
+  const afFree = A.computeHouseholdCost(
+    { taxRate2026: 0.72, census: { medianDwellingValue: 1233000, medianGroundOrientedValue: 1233000, medianApartmentValue: 650000, apartmentPct: 30, freeholdPct: 70 }, housing: { rents: { br2: 1805 }, rentStatus: { br2: 'observed' } } },
+    cm1,
+    { metroId: 'gta', housingMode: 'freehold', rentBedrooms: '2br', budget: { ...A.DEFAULT_BUDGET, grossIncome: 120000, downPayment: 100000 } }
+  );
+  assert.equal(afFree.sensitivity.rentVsBuy.propertyMismatch, true);
+  assert.ok(afFree.own.minQualifyingIncome >= 250000);
+  const afQual = A.computeHouseholdCost(
+    { taxRate2026: 0.72, census: { medianDwellingValue: 1233000, medianGroundOrientedValue: 1233000, medianApartmentValue: 650000, apartmentPct: 30, freeholdPct: 70 }, housing: { rents: { br2: 1805 }, rentStatus: { br2: 'observed' } } },
+    cm1,
+    { metroId: 'gta', housingMode: 'freehold', rentBedrooms: '2br', budget: { ...A.DEFAULT_BUDGET, grossIncome: afFree.own.minQualifyingIncome, downPayment: 100000 } }
+  );
+  assert.ok(afQual.own.gdsPct <= 39.0, `Expected GDS <= 39.0 at qualifying income, got ${afQual.own.gdsPct}`);
+
+  const afCondo = A.computeHouseholdCost(
+    { taxRate2026: 0.72, census: { medianDwellingValue: 900000, medianApartmentValue: 650000, apartmentPct: 70, freeholdPct: 30 }, housing: { rents: { br2: 2300 }, rentStatus: { br2: 'observed' } } },
+    cm1,
+    { metroId: 'gta', housingMode: 'condo', rentBedrooms: '2br', budget: A.DEFAULT_BUDGET }
+  );
+  assert.equal(afCondo.sensitivity.rentVsBuy.propertyMismatch, false);
+  assert.equal(afCondo.own.interestMonthly + afCondo.own.principalMonthly, afCondo.own.mortgageMonthly);
   assert.ok(af.sensitivity.ratePlus1.deltaMonthly > 0);
   assert.equal(af.sensitivity.rentVsBuy.ownMinusRent, af.ownTotalMonthly - af.rentTotalMonthly);
   assert.ok(af.sensitivity.rentVsBuy.priceToAnnualRent > 20);
