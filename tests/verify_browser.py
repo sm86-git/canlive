@@ -162,6 +162,15 @@ def main():
             wait_for_map_settle(page, 2200)
             print('  [ok] GTA boot rendered (278 areas)')
 
+            # Check the actual first-visit panel, then leave the rest of this suite a full map.
+            page.locator('#welcome').wait_for(state='visible', timeout=5000)
+            page.locator('#btn-guide').click()
+            assert page.locator('#guide-dialog [data-example]').count() == 7
+            page.keyboard.press('Escape')
+            page.locator('#guide-dialog').wait_for(state='hidden', timeout=3000)
+            page.locator('#welcome [data-guide-action="map"]').click()
+            assert not page.locator('#welcome').is_visible()
+
             # 2. Toggle GTA overlays
             click_overlay(page, 'transit', True)
             click_overlay(page, 'schools', True)
@@ -481,6 +490,20 @@ def main():
             page.wait_for_timeout(250)
             assert page.locator('.map-shell').is_visible()
             print('  [ok] Quick Start strip & Mobile 390x844 view switcher verified')
+
+            # 10. Run a guided search with a pinned cross-metro comparison on a phone.
+            page.locator('#btn-guide').click()
+            page.locator('[data-example="rent"]').click()
+            assert page.locator('#panel-list').is_visible()
+            assert page.locator('#budget-cap-range').input_value() == '2500'
+            assert page.locator('#compare-count').inner_text() == '2'
+            page.locator('#btn-guide').click()
+            page.locator('[data-example="compare"]').click()
+            page.locator('#compare-modal-body', has_text='Monthly difference').wait_for(timeout=15000)
+            assert 'Glebe-Dows Lake' in page.locator('#compare-modal-body').inner_text()
+            page.locator('#compare-modal .icon-close').click()
+            assert page.locator('#compare-count').inner_text() == '2'
+            print('  [ok] Guided search and read-only comparison on mobile')
 
             browser.close()
     finally:
